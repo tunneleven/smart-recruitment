@@ -1,0 +1,197 @@
+{
+  "cv_id": "cv_0a1b2c02",
+  "headline": "Frontend Developer",
+  "total_years": 5.0,
+  "years_by_skill": {
+    "react": 4.5,
+    "typescript": 4.5,
+    "python": 0.5
+  },
+  "skills": [
+    {
+      "raw": "React",
+      "skill_id": "react",
+      "match_type": "exact",
+      "confidence": 1.0,
+      "years": null,
+      "level": null,
+      "evidence": "React, TypeScript, JavaScript, Redux, HTML, CSS, Node.js, MongoDB, Git",
+      "unverified": false
+    },
+    {
+      "raw": "TypeScript",
+      "skill_id": "typescript",
+      "match_type": "exact",
+      "confidence": 1.0,
+      "years": null,
+      "level": null,
+      "evidence": "React, TypeScript, JavaScript, Redux, HTML, CSS, Node.js, MongoDB, Git",
+      "unverified": false
+    },
+    {
+      "raw": "JavaScript",
+      "skill_id": "javascript",
+      "match_type": "exact",
+      "confidence": 1.0,
+      "years": null,
+      "level": null,
+      "evidence": "React, TypeScript, JavaScript, Redux, HTML, CSS, Node.js, MongoDB, Git",
+      "unverified": false
+    },
+    {
+      "raw": "Redux",
+      "skill_id": "redux",
+      "match_type": "exact",
+      "confidence": 1.0,
+      "years": null,
+      "level": null,
+      "evidence": "React, TypeScript, JavaScript, Redux, HTML, CSS, Node.js, MongoDB, Git",
+      "unverified": false
+    },
+    {
+      "raw": "HTML",
+      "skill_id": "html",
+      "match_type": "exact",
+      "confidence": 1.0,
+      "years": null,
+      "level": null,
+      "evidence": "React, TypeScript, JavaScript, Redux, HTML, CSS, Node.js, MongoDB, Git",
+      "unverified": false
+    },
+    {
+      "raw": "CSS",
+      "skill_id": "css",
+      "match_type": "exact",
+      "confidence": 1.0,
+      "years": null,
+      "level": null,
+      "evidence": "React, TypeScript, JavaScript, Redux, HTML, CSS, Node.js, MongoDB, Git",
+      "unverified": false
+    },
+    {
+      "raw": "Node.js",
+      "skill_id": "nodejs",
+      "match_type": "synonym",
+      "confidence": 1.0,
+      "years": null,
+      "level": null,
+      "evidence": "React, TypeScript, JavaScript, Redux, HTML, CSS, Node.js, MongoDB, Git",
+      "unverified": false
+    },
+    {
+      "raw": "MongoDB",
+      "skill_id": "mongodb",
+      "match_type": "exact",
+      "confidence": 1.0,
+      "years": null,
+      "level": null,
+      "evidence": "React, TypeScript, JavaScript, Redux, HTML, CSS, Node.js, MongoDB, Git",
+      "unverified": false
+    },
+    {
+      "raw": "Git",
+      "skill_id": "git",
+      "match_type": "exact",
+      "confidence": 1.0,
+      "years": null,
+      "level": null,
+      "evidence": "React, TypeScript, JavaScript, Redux, HTML, CSS, Node.js, MongoDB, Git",
+      "unverified": false
+    },
+    {
+      "raw": "Python",
+      "skill_id": "python",
+      "match_type": "exact",
+      "confidence": 1.0,
+      "years": 0.5,
+      "level": null,
+      "evidence": "Wrote Python scripts to clean CSV exports",
+      "unverified": false
+    },
+    {
+      "raw": "Docker",
+      "skill_id": "docker",
+      "match_type": "exact",
+      "confidence": 1.0,
+      "years": null,
+      "level": null,
+      "evidence": "deployed with Docker on a small VPS",
+      "unverified": false
+    },
+    {
+      "raw": "Jest",
+      "skill_id": "jest",
+      "match_type": "exact",
+      "confidence": 1.0,
+      "years": null,
+      "level": null,
+      "evidence": "wrote component tests with Jest",
+      "unverified": false
+    }
+  ],
+  "experiences": [
+    {
+      "title": "Frontend Developer",
+      "company_type": "ecommerce",
+      "start": "2022-06",
+      "end": "present",
+      "skills_used": [
+        "react",
+        "redux",
+        "typescript",
+        "rest_api",
+        "jest"
+      ],
+      "evidence": "Frontend Developer – BrightCart Ltd. (ecommerce), 06/2022 – present",
+      "unverified": false
+    },
+    {
+      "title": "Junior Python developer (internship)",
+      "company_type": null,
+      "start": "2021-01",
+      "end": "2021-06",
+      "skills_used": [
+        "python"
+      ],
+      "evidence": "Junior Python developer (internship) – DataNest, 01/2021 – 06/2021",
+      "unverified": false
+    }
+  ],
+  "education": [
+    {
+      "degree": "bachelor",
+      "major": "Computer Science",
+      "institution": "Riverside University",
+      "end": "2021",
+      "evidence": "BSc in Computer Science, Riverside University, 2017 – 2021",
+      "unverified": false
+    }
+  ],
+  "certifications": [],
+  "languages": [
+    {
+      "name": "English",
+      "level": "native",
+      "evidence": "English: native",
+      "unverified": false
+    },
+    {
+      "name": "Vietnamese",
+      "level": "basic",
+      "evidence": "Vietnamese: basic",
+      "unverified": false
+    }
+  ],
+  "projects": [
+    {
+      "name": "Personal blog platform",
+      "skills_used": [
+        "nodejs",
+        "mongodb",
+        "docker"
+      ],
+      "evidence": "Personal blog platform: Node.js and MongoDB backend, deployed with Docker on a small VPS",
+      "unverified": false
+    }
+  ]
+}

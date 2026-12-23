@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nhom3.local/schemas/label.schema.json",
+  "title": "Label",
+  "description": "Một nhãn mức phù hợp cho cặp CV–JD (M8).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "cv_id",
+    "jd_id",
+    "annotator",
+    "grade",
+    "is_final",
+    "source"
+  ],
+  "properties": {
+    "cv_id": {
+      "type": "string"
+    },
+    "jd_id": {
+      "type": "string"
+    },
+    "annotator": {
+      "type": "string",
+      "description": "Tên người chấm, 'consensus', 'dataset' (nhãn có sẵn) hoặc 'llm_draft'"
+    },
+    "grade": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3,
+      "description": "3 nên phỏng vấn ngay, 2 phù hợp cần xem thêm, 1 phù hợp yếu, 0 không phù hợp"
+    },
+    "note": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "uncertain": {
+      "type": "boolean",
+      "default": false
+    },
+    "is_final": {
+      "type": "boolean"
+    },
+    "split": {
+      "enum": [
+        "train",
+        "val",
+        "test",
+        null
+      ]
+    },
+    "source": {
+      "enum": [
+        "team",
+        "public_dataset",
+        "llm_draft"
+      ]
+    },
+    "original_label": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Nhãn gốc của bộ công khai, ví dụ 'Good Fit'"
+    },
+    "reviewed_by": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

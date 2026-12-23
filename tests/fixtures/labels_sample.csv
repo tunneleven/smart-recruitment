@@ -1,0 +1,9 @@
+cv_id,jd_id,annotator,grade,note,uncertain,is_final,split,source,original_label,reviewed_by,created_at
+cv_0a1b2c01,jd_1,Tu,3,Đủ mọi yêu cầu bắt buộc,false,false,,team,,,2026-12-23T10:00:00Z
+cv_0a1b2c01,jd_1,Hung,3,,false,false,,team,,,2026-12-23T10:05:00Z
+cv_0a1b2c01,jd_1,consensus,3,,false,true,test,team,,,2026-12-23T11:00:00Z
+cv_0a1b2c02,jd_1,Canh,1,Chủ yếu frontend,false,true,test,team,,,2026-12-23T10:10:00Z
+cv_0a1b2c03,jd_1,Tu,0,Khác nghề,false,true,test,team,,,2026-12-23T10:12:00Z
+cv_0a1b2c02,jd_2,Hung,2,Thiếu Next.js,false,false,,team,,,2026-12-23T10:20:00Z
+cv_0a1b2c02,jd_2,Canh,3,,false,false,,team,,,2026-12-23T10:22:00Z
+cv_0a1b2c02,jd_2,consensus,2,Lệch 1 mức lấy mức thấp hơn,false,true,test,team,,,2026-12-23T11:05:00Z

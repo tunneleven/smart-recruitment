@@ -1,0 +1,56 @@
+# Spec UI — Giao diện Streamlit
+
+- **Use case:** UC01–UC15 (phần hiển thị)
+- **Phụ trách:** Cảnh
+- **Thư mục code:** `app/` (Streamlit multipage), gọi backend qua `app/client.py` (httpx tới FastAPI). UI **không** import `core/` trực tiếp.
+
+## 1. Nguyên tắc
+
+- 4 trang chính theo thiết kế: Sàng lọc, Hỏi đáp CV, Gán nhãn, Đánh giá; thêm trang Quản trị (từ điển, cấu hình) gom trong sidebar.
+- Dòng cố định ở đầu trang Sàng lọc và Hỏi đáp: **"Kết quả chỉ để tham khảo, quyết định thuộc về nhà tuyển dụng."**
+- Chỉ hiển thị `anon_text`. Nút "Xem thông tin liên hệ" (gọi `deanonymize`) chỉ có ở trang chi tiết ứng viên, có xác nhận và ghi log.
+- Việc chạy lâu (ingestion, sàng lọc M-D, thí nghiệm) gọi endpoint tạo job rồi poll `/jobs/{job_id}` mỗi 2 giây, hiện thanh tiến độ.
+- Giao diện tiếng Việt; dữ liệu (JD, CV) giữ nguyên ngôn ngữ gốc.
+
+## 2. Trang Sàng lọc (`app/pages/1_Sang_loc.py`) — UC01–UC07, UC15
+
+Bố cục theo 5 bước của quy trình 5.1, dạng các khối mở/đóng:
+
+1. **Kho CV:** `st.file_uploader(accept_multiple_files=True, type=["pdf","docx"])` → `POST /cvs`; bảng trạng thái từng file (uploaded/indexed/needs_ocr/duplicate/failed) có màu và thông báo lỗi; nút xóa CV (F1.11).
+2. **JD:** chọn JD có sẵn hoặc tạo mới (dán văn bản/tải file) → `POST /jds`, `POST /jds/{id}/analyze`.
+3. **Yêu cầu:** `st.data_editor` với các cột `text, type, priority, weight (1–3), min_years, skill` (selectbox từ từ điển); dòng bị loại do nhạy cảm hiện riêng, nền vàng, kèm lý do; nút "Chốt yêu cầu" → `POST /jds/{id}/lock`, hiện `jd_version`.
+4. **Chạy:** chọn phương pháp (M-A, M-B, M-C, M-D, Tất cả), N (10–50), k (5–N) → `POST /screenings`.
+5. **Kết quả:** bảng top k: hạng, `cv_id`, điểm (thanh 0–1), cờ (biểu tượng + tooltip: thiếu yêu cầu bắt buộc, trích dẫn không xác minh, trích xuất fallback, LLM lỗi), kỹ năng khớp/thiếu dạng chip, 👍/👎 (F10.4). Khi chọn "Tất cả": 4 cột cạnh nhau, mỗi cột một phương pháp. Nút xuất CSV (F10.5).
+   - **Chi tiết ứng viên (UC07):** bảng yêu cầu F6.1 (điểm, trạng thái màu: met xanh, mostly_met xanh nhạt, partial vàng, missing xám), trích dẫn có thể bấm để cuộn tới chỗ tô sáng trong CV (F6.5), tóm tắt F6.4, kỹ năng khớp/qua quan hệ/thiếu.
+   - **So sánh (F6.6):** chọn 2–3 ứng viên → bảng cạnh nhau.
+
+## 3. Trang Hỏi đáp CV (`2_Hoi_dap.py`) — UC08
+
+- `st.chat_input`, lịch sử trong phiên. Câu trả lời hiển thị từng ý kèm nhãn nguồn `cv_id`; bấm nguồn mở đoạn chunk.
+- `status=refused` hiện khung thông báo trung tính; `not_found` hiện "Không tìm thấy ứng viên phù hợp trong dữ liệu."
+- Gợi ý 3 câu hỏi mẫu khi trang trống.
+
+## 4. Trang Gán nhãn (`3_Gan_nhan.py`) — UC09, UC10
+
+Theo `specs/labeling.md` F8.2: chọn tên người chấm ở sidebar; JD trái, CV phải; radio 0–3 kèm mô tả rubric ngắn; ghi chú; "Không chắc"; tiến độ. Tab "Bất đồng" (F8.5): danh sách cặp lệch ≥ 2 mức, chọn nhãn cuối. Tab "Đồng thuận": kappa theo cặp người chấm (F8.4).
+
+## 5. Trang Đánh giá (`4_Danh_gia.py`) — UC13, UC14
+
+Chọn file cấu hình, tập (val; test cần tick xác nhận "Chạy cuối cùng"), bấm chạy → job. Bảng so sánh (đọc `reports/.../comparison.csv`), biểu đồ cột nDCG@10 có khoảng tin cậy, bảng chi phí, bảng thiên lệch, bảng lỗi. Trang này đọc kết quả, không tự tính chỉ số.
+
+## 6. Kịch bản demo (nghiệm thu G4)
+
+1. Mở trang Sàng lọc, tải 10 CV demo (`data/demo/`, gồm 1 CV scan để thấy `needs_ocr`).
+2. Dán JD Backend Python (tiếng Việt), bấm Phân tích, thấy 8 yêu cầu và 1 cảnh báo nhạy cảm (JD demo có câu "ưu tiên nam").
+3. Đổi trọng số một yêu cầu, chốt.
+4. Chạy "Tất cả", so 4 cột.
+5. Mở chi tiết ứng viên hạng 1 của M-D: bảng yêu cầu, trích dẫn tô sáng, tóm tắt.
+6. Sang Hỏi đáp: "Ai có trên 3 năm Python và từng dùng Docker?" → câu trả lời có nguồn; "Ứng viên nữ nào biết Java?" → bị từ chối.
+7. Sang Đánh giá: mở bảng so sánh đã chạy sẵn.
+
+**AC-UI:**
+- AC-UI.1 Kịch bản demo chạy hết 7 bước không lỗi trên máy demo, với LLM local.
+- AC-UI.2 Không trang nào hiển thị email/SĐT/tên thật trừ khi bấm "Xem thông tin liên hệ".
+- AC-UI.3 Mọi lỗi từ API hiển thị thông báo tiếng Việt dễ hiểu, không hiện traceback.
+- AC-UI.4 Trang Sàng lọc có dòng "Kết quả chỉ để tham khảo, quyết định thuộc về nhà tuyển dụng."
+- AC-UI.5 Test smoke bằng `streamlit.testing.v1.AppTest` cho mỗi trang: tải trang không lỗi với backend giả.

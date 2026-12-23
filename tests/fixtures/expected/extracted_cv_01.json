@@ -1,0 +1,216 @@
+{
+  "cv_id": "cv_0a1b2c01",
+  "headline": "Backend Developer",
+  "total_years": 7.5,
+  "years_by_skill": {
+    "python": 7.5,
+    "django": 6.0,
+    "postgresql": 6.0,
+    "docker": 6.0,
+    "flask": 1.5,
+    "mysql": 1.5
+  },
+  "skills": [
+    {
+      "raw": "Python",
+      "skill_id": "python",
+      "match_type": "exact",
+      "confidence": 1.0,
+      "years": null,
+      "level": null,
+      "evidence": "Python, Django, FastAPI, PostgreSQL, Redis, Docker, Git, RESTful API",
+      "unverified": false
+    },
+    {
+      "raw": "Django",
+      "skill_id": "django",
+      "match_type": "exact",
+      "confidence": 1.0,
+      "years": null,
+      "level": null,
+      "evidence": "Python, Django, FastAPI, PostgreSQL, Redis, Docker, Git, RESTful API",
+      "unverified": false
+    },
+    {
+      "raw": "FastAPI",
+      "skill_id": "fastapi",
+      "match_type": "exact",
+      "confidence": 1.0,
+      "years": null,
+      "level": null,
+      "evidence": "Python, Django, FastAPI, PostgreSQL, Redis, Docker, Git, RESTful API",
+      "unverified": false
+    },
+    {
+      "raw": "PostgreSQL",
+      "skill_id": "postgresql",
+      "match_type": "exact",
+      "confidence": 1.0,
+      "years": null,
+      "level": null,
+      "evidence": "Python, Django, FastAPI, PostgreSQL, Redis, Docker, Git, RESTful API",
+      "unverified": false
+    },
+    {
+      "raw": "Redis",
+      "skill_id": "redis",
+      "match_type": "exact",
+      "confidence": 1.0,
+      "years": null,
+      "level": null,
+      "evidence": "Python, Django, FastAPI, PostgreSQL, Redis, Docker, Git, RESTful API",
+      "unverified": false
+    },
+    {
+      "raw": "Docker",
+      "skill_id": "docker",
+      "match_type": "exact",
+      "confidence": 1.0,
+      "years": null,
+      "level": null,
+      "evidence": "Python, Django, FastAPI, PostgreSQL, Redis, Docker, Git, RESTful API",
+      "unverified": false
+    },
+    {
+      "raw": "Git",
+      "skill_id": "git",
+      "match_type": "exact",
+      "confidence": 1.0,
+      "years": null,
+      "level": null,
+      "evidence": "Python, Django, FastAPI, PostgreSQL, Redis, Docker, Git, RESTful API",
+      "unverified": false
+    },
+    {
+      "raw": "RESTful API",
+      "skill_id": "rest_api",
+      "match_type": "synonym",
+      "confidence": 1.0,
+      "years": null,
+      "level": null,
+      "evidence": "Python, Django, FastAPI, PostgreSQL, Redis, Docker, Git, RESTful API",
+      "unverified": false
+    },
+    {
+      "raw": "Celery",
+      "skill_id": "celery",
+      "match_type": "exact",
+      "confidence": 1.0,
+      "years": null,
+      "level": null,
+      "evidence": "xây dựng API thanh toán bằng Python, Django, Celery và PostgreSQL",
+      "unverified": false
+    },
+    {
+      "raw": "Flask",
+      "skill_id": "flask",
+      "match_type": "exact",
+      "confidence": 1.0,
+      "years": null,
+      "level": null,
+      "evidence": "Phát triển công cụ nội bộ bằng Python và Flask",
+      "unverified": false
+    },
+    {
+      "raw": "MySQL",
+      "skill_id": "mysql",
+      "match_type": "exact",
+      "confidence": 1.0,
+      "years": null,
+      "level": null,
+      "evidence": "lưu trữ dữ liệu trên MySQL",
+      "unverified": false
+    },
+    {
+      "raw": "GitLab CI",
+      "skill_id": "ci_cd",
+      "match_type": "synonym",
+      "confidence": 1.0,
+      "years": null,
+      "level": null,
+      "evidence": "cấu hình CI/CD với GitLab CI",
+      "unverified": false
+    },
+    {
+      "raw": "pytest",
+      "skill_id": "pytest",
+      "match_type": "exact",
+      "confidence": 1.0,
+      "years": null,
+      "level": null,
+      "evidence": "Viết unit test với pytest",
+      "unverified": false
+    }
+  ],
+  "experiences": [
+    {
+      "title": "Backend Developer",
+      "company_type": "fintech",
+      "start": "2021-03",
+      "end": "present",
+      "skills_used": [
+        "python",
+        "django",
+        "rest_api",
+        "postgresql",
+        "docker",
+        "ci_cd"
+      ],
+      "evidence": "Backend Developer – Công ty TNHH Phần mềm Thanh toán ABC (fintech), 03/2021 – nay",
+      "unverified": false
+    },
+    {
+      "title": "Junior Python Developer",
+      "company_type": null,
+      "start": "2019-07",
+      "end": "2021-02",
+      "skills_used": [
+        "python",
+        "flask",
+        "mysql",
+        "pytest"
+      ],
+      "evidence": "Junior Python Developer – Công ty Cổ phần Công nghệ XYZ, 07/2019 – 02/2021",
+      "unverified": false
+    }
+  ],
+  "education": [
+    {
+      "degree": "engineer",
+      "major": "Công nghệ thông tin",
+      "institution": "Đại học Bách khoa Hà Nội",
+      "end": "2019",
+      "evidence": "Kỹ sư Công nghệ thông tin, Đại học Bách khoa Hà Nội, 2014 – 2019",
+      "unverified": false
+    }
+  ],
+  "certifications": [
+    {
+      "name": "AWS Certified Cloud Practitioner",
+      "year": "2023",
+      "evidence": "AWS Certified Cloud Practitioner (2023)",
+      "unverified": false
+    }
+  ],
+  "languages": [
+    {
+      "name": "Tiếng Anh",
+      "level": "TOEIC 750",
+      "evidence": "Tiếng Anh: TOEIC 750, đọc hiểu tài liệu kỹ thuật tốt",
+      "unverified": false
+    }
+  ],
+  "projects": [
+    {
+      "name": "Hệ thống cổng thanh toán",
+      "skills_used": [
+        "python",
+        "django",
+        "celery",
+        "postgresql"
+      ],
+      "evidence": "Hệ thống cổng thanh toán: xây dựng API thanh toán bằng Python, Django, Celery và PostgreSQL",
+      "unverified": false
+    }
+  ]
+}

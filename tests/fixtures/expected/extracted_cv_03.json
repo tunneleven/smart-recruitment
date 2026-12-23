@@ -1,0 +1,97 @@
+{
+  "cv_id": "cv_0a1b2c03",
+  "headline": "Kế toán tổng hợp",
+  "total_years": 8.5,
+  "years_by_skill": {},
+  "skills": [
+    {
+      "raw": "Excel nâng cao",
+      "skill_id": "excel",
+      "match_type": "fuzzy",
+      "confidence": 0.93,
+      "years": null,
+      "level": "advanced",
+      "evidence": "Excel nâng cao, MISA, Báo cáo tài chính, Kê khai thuế",
+      "unverified": false
+    },
+    {
+      "raw": "MISA",
+      "skill_id": null,
+      "match_type": null,
+      "confidence": null,
+      "years": null,
+      "level": null,
+      "evidence": "Excel nâng cao, MISA, Báo cáo tài chính, Kê khai thuế",
+      "unverified": false
+    },
+    {
+      "raw": "Báo cáo tài chính",
+      "skill_id": null,
+      "match_type": null,
+      "confidence": null,
+      "years": null,
+      "level": null,
+      "evidence": "Excel nâng cao, MISA, Báo cáo tài chính, Kê khai thuế",
+      "unverified": false
+    },
+    {
+      "raw": "Kê khai thuế",
+      "skill_id": null,
+      "match_type": null,
+      "confidence": null,
+      "years": null,
+      "level": null,
+      "evidence": "Excel nâng cao, MISA, Báo cáo tài chính, Kê khai thuế",
+      "unverified": false
+    }
+  ],
+  "experiences": [
+    {
+      "title": "Kế toán tổng hợp",
+      "company_type": "thương mại",
+      "start": "2020-04",
+      "end": "present",
+      "skills_used": [],
+      "evidence": "Kế toán tổng hợp – Công ty TNHH Thương mại Minh Phát, 04/2020 – nay",
+      "unverified": false
+    },
+    {
+      "title": "Kế toán viên",
+      "company_type": null,
+      "start": "2018-08",
+      "end": "2020-03",
+      "skills_used": [
+        "excel"
+      ],
+      "evidence": "Kế toán viên – Công ty Cổ phần Dịch vụ Hoa Sen, 08/2018 – 03/2020",
+      "unverified": false
+    }
+  ],
+  "education": [
+    {
+      "degree": "bachelor",
+      "major": "Kế toán",
+      "institution": "Đại học Kinh tế TP. Hồ Chí Minh",
+      "end": "2018",
+      "evidence": "Cử nhân Kế toán, Đại học Kinh tế TP. Hồ Chí Minh, 2014 – 2018",
+      "unverified": false
+    }
+  ],
+  "certifications": [
+    {
+      "name": "Chứng chỉ Kế toán trưởng",
+      "year": "2023",
+      "evidence": "Chứng chỉ Kế toán trưởng (2023)",
+      "unverified": false
+    }
+  ],
+  "languages": [
+    {
+      "name": "Tiếng Anh",
+      "level": "giao tiếp cơ bản",
+      "evidence": "Tiếng Anh: giao tiếp cơ bản",
+      "unverified": false
+    }
+  ],
+  "projects": []
+}

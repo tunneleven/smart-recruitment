@@ -1,0 +1,29 @@
+EMILY CARTER
+Frontend Developer
+Email: emily.carter.synth@example.com | Phone: +1 415 555 0134
+Address: 742 Evergreen Street, Springfield
+Date of birth: 14/09/1999
+
+Summary
+Frontend developer with 3 years of experience building web applications with React and TypeScript.
+
+Work Experience
+Frontend Developer – BrightCart Ltd. (ecommerce), 06/2022 – present
+- Built the customer dashboard with React, Redux and TypeScript.
+- Integrated REST APIs provided by the backend team; wrote component tests with Jest.
+Junior Python developer (internship) – DataNest, 01/2021 – 06/2021
+- Wrote Python scripts to clean CSV exports and automate weekly reports.
+
+Education
+BSc in Computer Science, Riverside University, 2017 – 2021
+
+Skills
+React, TypeScript, JavaScript, Redux, HTML, CSS, Node.js, MongoDB, Git
+
+Projects
+Personal blog platform: Node.js and MongoDB backend, deployed with Docker on a small VPS.
+
+Languages
+English: native. Vietnamese: basic.
+
+Note: synthetic CV for testing, not a real person.

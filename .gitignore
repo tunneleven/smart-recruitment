@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+
+# Bí mật và dữ liệu không được commit (xem AGENTS.md §6)
+.env
+data/raw/
+data/pii/
+data/public/
+data/team/
+data/app.db
+data/index/
+mlruns/
+
+# Hệ điều hành, IDE
+.DS_Store
+.idea/
+.vscode/

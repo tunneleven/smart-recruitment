@@ -1,0 +1,19 @@
+Frontend Engineer (React)
+
+About the role
+You will build customer-facing web applications for our ecommerce platform.
+
+Requirements
+- 2+ years of professional experience with React.
+- Strong knowledge of TypeScript.
+- Experience consuming REST APIs.
+- Experience writing unit tests (Jest or similar).
+
+Nice to have
+- Experience with Next.js.
+- Familiarity with Docker.
+
+Benefits
+- Remote-friendly, flexible hours.
+
+Note: synthetic JD for testing.

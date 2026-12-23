@@ -1,0 +1,149 @@
+# API — FastAPI endpoints
+
+Base URL: `http://localhost:8000/api/v1`. Mọi request/response là JSON (trừ upload file dùng `multipart/form-data`). Không có xác thực (demo một người dùng, chạy local); không mở cổng ra ngoài.
+
+FastAPI tự sinh OpenAPI ở `/docs` và `/openapi.json`; file này là hợp đồng để viết code và test. Khi code khác file này, sửa một trong hai trong cùng PR.
+
+## 1. Quy ước chung
+
+- **Lỗi:** HTTP status phù hợp và body `{"error": {"code": "<snake_case>", "message": "<tiếng Việt>", "details": {...}}}`. Mã lỗi dùng đúng tên trong `specs/`.
+- **Job nền:** endpoint chạy lâu trả `202 {"job_id": "...", "status": "queued"}`; xem tiến độ ở `GET /jobs/{job_id}`.
+- **Phân trang:** `?limit=50&offset=0`, trả `{"items": [...], "total": n}`.
+- **ID:** xem `docs/ARCHITECTURE.md` §5.
+
+## 2. Hệ thống
+
+| Method | Path | Mô tả | Chức năng |
+|---|---|---|---|
+| GET | `/health` | `{"api":"ok","db":"ok","vector_db":"ok","llm":"ok|unavailable","embedding":"ok","reranker":"ok"}` | F10.1 |
+| GET | `/config` | Cấu hình đang dùng (ẩn khóa API) | F10.1 |
+| GET | `/prompts` | Danh sách prompt và version đang hoạt động | F10.2 |
+| GET | `/jobs/{job_id}` | `{"job_id","type","status":"queued|running|done|failed","progress":0..1,"result_ref","error"}` | |
+
+## 3. CV — UC01, UC02
+
+| Method | Path | Mô tả | Chức năng |
+|---|---|---|---|
+| POST | `/cvs` | Upload nhiều file (`files[]`), trường `source` tùy chọn | F1.1 → job ingestion |
+| GET | `/cvs` | Danh sách CV, lọc `?status=` | |
+| GET | `/cvs/{cv_id}` | Metadata + `anon_text` + sections | |
+| GET | `/cvs/{cv_id}/extracted` | ExtractedCV | F2.1 |
+| GET | `/cvs/{cv_id}/contact` | Giải ẩn danh (ghi log, cần header `X-Confirm: yes`) | F1.5 |
+| DELETE | `/cvs/{cv_id}` | Xóa toàn bộ dữ liệu liên quan | F1.11 |
+
+`POST /cvs` → `202`
+
+```json
+{
+  "job_id": "job_0007",
+  "files": [
+    {"filename": "a.pdf", "cv_id": "cv_3f2a9c1b", "status": "uploaded", "error": null},
+    {"filename": "b.png", "cv_id": null, "status": "rejected", "error": "unsupported_format"}
+  ]
+}
+```
+
+`GET /cvs/{cv_id}` → `200`
+
+```json
+{"cv_id": "cv_3f2a9c1b", "status": "indexed", "lang": "vi", "source": "upload",
+ "flags": [], "duplicate_of": null, "anon_text": "...", "sections": [{"section": "experience", "start": 120, "end": 860}],
+ "created_at": "2026-12-23T10:00:00Z"}
+```
+
+## 4. JD — UC03, UC04
+
+| Method | Path | Mô tả | Chức năng |
+|---|---|---|---|
+| POST | `/jds` | `{"title", "text"}` hoặc multipart `file` | F4.1 |
+| GET | `/jds`, `/jds/{jd_id}` | Danh sách / chi tiết, mọi version | |
+| POST | `/jds/{jd_id}/analyze` | Tách yêu cầu → bản nháp (`version=0`) theo `jd_requirements.schema.json` | F4.2, F4.3, F4.6 |
+| PUT | `/jds/{jd_id}/requirements` | Ghi đè danh sách yêu cầu nháp | F4.4 |
+| POST | `/jds/{jd_id}/lock` | Khóa → `{"jd_id","version","locked_at"}` | F4.4 |
+| GET | `/jds/{jd_id}/versions/{version}` | Yêu cầu của một version | |
+
+Lỗi: `jd_too_short` (422), `jd_too_long` (422), `jd_version_locked` (409), `no_requirements` (422).
+
+## 5. Sàng lọc — UC05, UC06, UC07, UC15
+
+| Method | Path | Mô tả | Chức năng |
+|---|---|---|---|
+| POST | `/screenings` | Tạo lượt sàng lọc (job) | F5.1–F5.9 |
+| GET | `/screenings/{run_id}` | ScreeningRun + danh sách MatchResult (sắp theo rank, `?limit=k`) | F5.8, F6.1 |
+| GET | `/screenings/{run_id}/candidates/{cv_id}` | MatchResult đầy đủ + highlight | F6.1–F6.5 |
+| GET | `/screenings/{run_id}/compare?cv_ids=a,b,c` | Bảng so sánh | F6.6 |
+| POST | `/screenings/{run_id}/feedback` | `{"cv_id","agree":true,"note"}` | F10.4 |
+| GET | `/screenings/{run_id}/export` | CSV | F10.5 |
+
+`POST /screenings`
+
+```json
+{"jd_id": "jd_12", "jd_version": 2, "method": "hybrid_ce_llm", "N": 20, "k": 10,
+ "filters": {"min_total_years": null, "lang": null, "skill_ids_any": []}}
+```
+
+`method ∈ {tfidf, dense, hybrid_ce, hybrid_ce_llm, hybrid_ce_llm_api, all}`. Với `all`, kết quả `GET /screenings/{run_id}` có `{"runs": {"tfidf": run_id_a, ...}}`.
+
+`GET /screenings/{run_id}` → `200`
+
+```json
+{
+  "run_id": "run_20261223_001", "jd_id": "jd_12", "jd_version": 2, "method": "hybrid_ce_llm",
+  "N": 20, "k": 10, "models": {"embedding": "BAAI/bge-m3", "cross_encoder": "BAAI/bge-reranker-v2-m3", "llm": "qwen3:4b"},
+  "prompt_version": "rerank@1", "duration_s": 74.2, "tokens": {"in": 61200, "out": 8800},
+  "stage_timings": {"retrieval": 1.3, "cross_encoder": 6.8, "llm": 64.9, "explain": 1.2},
+  "results": [ /* MatchResult theo schemas/match_result.schema.json */ ]
+}
+```
+
+Lỗi: `jd_not_locked` (409), `no_indexed_cvs` (409), `api_mode_not_allowed` (403), `llm_unavailable` (503, chỉ với method có LLM), `too_many_candidates` (422, compare).
+
+## 6. Hỏi đáp — UC08
+
+| Method | Path | Mô tả | Chức năng |
+|---|---|---|---|
+| POST | `/qa` | `{"question", "session_id"}` → QAAnswer | F7.1–F7.6 |
+
+```json
+{"status": "answered",
+ "answer": "Có 2 ứng viên phù hợp.",
+ "claims": [{"text": "cv_3f2a9c1b có khoảng 4 năm Python và dùng Docker trong dự án thanh toán.",
+             "quote": "Triển khai dịch vụ thanh toán bằng Python, đóng gói Docker",
+             "sources": [{"cv_id": "cv_3f2a9c1b", "chunk_id": "cv_3f2a9c1b#2"}]}],
+ "candidates": ["cv_3f2a9c1b", "cv_77d0e412"], "refusal_reason": null, "prompt_version": "qa@1"}
+```
+
+## 7. Từ điển kỹ năng — UC11
+
+| Method | Path | Chức năng |
+|---|---|---|
+| GET | `/skills?category=&q=` | F3.1 |
+| POST | `/skills` | F3.1 |
+| PUT | `/skills/{skill_id}` | F3.1, F3.2, F3.3 |
+| DELETE | `/skills/{skill_id}?force=false` | F3.1 |
+| GET | `/skills/suggestions` | F3.4 |
+| POST | `/skills/normalize` `{"names": ["ReactJS"]}` | F2.3 (tiện cho test) |
+
+## 8. Gán nhãn — UC09, UC10
+
+| Method | Path | Chức năng |
+|---|---|---|
+| POST | `/labeling/pools` `{"jd_ids": [...], "methods": [...], "random_per_jd": 5, "seed": 13}` | F8.1, F8.3 |
+| GET | `/labeling/next?annotator=Hung` | Cặp tiếp theo cho người chấm (không trả nhãn người khác) — F8.2 |
+| POST | `/labeling/labels` (body theo `label.schema.json`) | F8.2 |
+| GET | `/labeling/agreement` | F8.4 |
+| GET | `/labeling/disagreements` | F8.5 |
+| POST | `/labeling/finalize` | F8.5 |
+| POST | `/labeling/split` `{"seed": 13, "ratios": [0.6, 0.2, 0.2]}` | F8.6 |
+
+## 9. Đánh giá — UC13, UC14
+
+| Method | Path | Chức năng |
+|---|---|---|
+| POST | `/eval/runs` (body theo `run_config.schema.json`) | F9.1 (job) |
+| GET | `/eval/runs/{run_id}/metrics` | F9.2–F9.4 |
+| POST | `/eval/compare` `{"run_ids": [...]}` | F9.6, bảng so sánh |
+| POST | `/eval/bias` `{"config": {...}}` | F9.5 (job) |
+| GET | `/eval/runs/{run_id}/errors?top=20` | F9.8 |
+
+Script CLI trong `specs/evaluation.md` gọi cùng hàm với các endpoint này.

@@ -1,0 +1,99 @@
+{
+  "requirements": [
+    {
+      "req_id": "r1",
+      "score": 3,
+      "status": "met",
+      "evidence": [
+        {
+          "chunk_id": "cv_0a1b2c01#1",
+          "quote": "Backend Developer – Công ty TNHH Phần mềm Thanh toán ABC (fintech), 03/2021 – nay"
+        },
+        {
+          "chunk_id": "cv_0a1b2c01#1",
+          "quote": "Junior Python Developer – Công ty Cổ phần Công nghệ XYZ, 07/2019 – 02/2021"
+        }
+      ],
+      "reason": "Khoảng 7 năm làm Python theo hai vị trí từ 07/2019 đến nay."
+    },
+    {
+      "req_id": "r2",
+      "score": 3,
+      "status": "met",
+      "evidence": [
+        {
+          "chunk_id": "cv_0a1b2c01#1",
+          "quote": "Thiết kế và phát triển RESTful API cho ví điện tử bằng Python, Django và Django REST Framework."
+        }
+      ],
+      "reason": "Dùng Django trong công việc chính từ 03/2021."
+    },
+    {
+      "req_id": "r3",
+      "score": 3,
+      "status": "met",
+      "evidence": [
+        {
+          "chunk_id": "cv_0a1b2c01#1",
+          "quote": "Tối ưu truy vấn PostgreSQL, giảm thời gian phản hồi của các API báo cáo."
+        }
+      ],
+      "reason": "Làm việc với PostgreSQL trong công việc và dự án."
+    },
+    {
+      "req_id": "r4",
+      "score": 3,
+      "status": "met",
+      "evidence": [
+        {
+          "chunk_id": "cv_0a1b2c01#1",
+          "quote": "Đóng gói và triển khai dịch vụ bằng Docker"
+        }
+      ],
+      "reason": "Dùng Docker để triển khai dịch vụ trong công việc hiện tại."
+    },
+    {
+      "req_id": "r5",
+      "score": 3,
+      "status": "met",
+      "evidence": [
+        {
+          "chunk_id": "cv_0a1b2c01#1",
+          "quote": "Thiết kế và phát triển RESTful API cho ví điện tử"
+        }
+      ],
+      "reason": "Trực tiếp thiết kế RESTful API."
+    },
+    {
+      "req_id": "r6",
+      "score": 3,
+      "status": "met",
+      "evidence": [
+        {
+          "chunk_id": "cv_0a1b2c01#2",
+          "quote": "Kỹ sư Công nghệ thông tin, Đại học Bách khoa Hà Nội, 2014 – 2019"
+        }
+      ],
+      "reason": "Có bằng kỹ sư CNTT."
+    },
+    {
+      "req_id": "r7",
+      "score": 0,
+      "status": "missing",
+      "evidence": [],
+      "reason": "Không thấy đề cập Kubernetes hoặc công cụ điều phối container tương đương."
+    },
+    {
+      "req_id": "r8",
+      "score": 2,
+      "status": "mostly_met",
+      "evidence": [
+        {
+          "chunk_id": "cv_0a1b2c01#3",
+          "quote": "Tiếng Anh: TOEIC 750, đọc hiểu tài liệu kỹ thuật tốt"
+        }
+      ],
+      "reason": "Có TOEIC 750 và tự nêu đọc hiểu tài liệu kỹ thuật tốt."
+    }
+  ]
+}

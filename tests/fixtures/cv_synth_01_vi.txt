@@ -1,0 +1,38 @@
+NGUYỄN VĂN AN
+Backend Developer
+Email: an.nguyen.synth@example.com | Điện thoại: 0912 345 678
+Địa chỉ: Số 12 đường Láng, Quận Đống Đa, Hà Nội
+Ngày sinh: 01/02/1998 | Giới tính: Nam
+
+Mục tiêu nghề nghiệp
+Tôi là Nguyễn Văn An, lập trình viên backend với hơn 7 năm làm việc với Python. Mong muốn tham gia xây dựng hệ thống có tải lớn trong lĩnh vực tài chính.
+
+Kinh nghiệm làm việc
+Backend Developer – Công ty TNHH Phần mềm Thanh toán ABC (fintech), 03/2021 – nay
+- Thiết kế và phát triển RESTful API cho ví điện tử bằng Python, Django và Django REST Framework.
+- Tối ưu truy vấn PostgreSQL, giảm thời gian phản hồi của các API báo cáo.
+- Đóng gói và triển khai dịch vụ bằng Docker, cấu hình CI/CD với GitLab CI.
+Junior Python Developer – Công ty Cổ phần Công nghệ XYZ, 07/2019 – 02/2021
+- Phát triển công cụ nội bộ bằng Python và Flask, lưu trữ dữ liệu trên MySQL.
+- Viết unit test với pytest.
+
+Học vấn
+Kỹ sư Công nghệ thông tin, Đại học Bách khoa Hà Nội, 2014 – 2019
+
+Kỹ năng
+Python, Django, FastAPI, PostgreSQL, Redis, Docker, Git, RESTful API
+
+Dự án
+Hệ thống cổng thanh toán: xây dựng API thanh toán bằng Python, Django, Celery và PostgreSQL, xử lý hàng đợi giao dịch.
+
+Chứng chỉ
+AWS Certified Cloud Practitioner (2023)
+
+Ngoại ngữ
+Tiếng Anh: TOEIC 750, đọc hiểu tài liệu kỹ thuật tốt
+
+Người tham chiếu
+Ông Lê Minh Quang, Trưởng nhóm kỹ thuật, quang.le.synth@example.com
+Nguyễn Văn An cam kết các thông tin trên là đúng sự thật.
+
+Ghi chú: CV giả lập dùng cho kiểm thử, không phải người thật.

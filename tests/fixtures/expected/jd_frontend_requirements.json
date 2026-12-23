@@ -1,0 +1,80 @@
+{
+  "jd_id": "jd_2",
+  "version": 0,
+  "title": "Frontend Engineer (React)",
+  "requirements": [
+    {
+      "req_id": "r1",
+      "type": "skill",
+      "text": "2+ years of professional experience with React",
+      "source_quote": "2+ years of professional experience with React",
+      "skill_id": "react",
+      "alt_skill_ids": [],
+      "min_years": 2,
+      "priority": "must",
+      "weight": 3,
+      "excluded_reason": null
+    },
+    {
+      "req_id": "r2",
+      "type": "skill",
+      "text": "Strong knowledge of TypeScript",
+      "source_quote": "Strong knowledge of TypeScript",
+      "skill_id": "typescript",
+      "alt_skill_ids": [],
+      "min_years": null,
+      "priority": "must",
+      "weight": 3,
+      "excluded_reason": null
+    },
+    {
+      "req_id": "r3",
+      "type": "skill",
+      "text": "Experience consuming REST APIs",
+      "source_quote": "Experience consuming REST APIs",
+      "skill_id": "rest_api",
+      "alt_skill_ids": [],
+      "min_years": null,
+      "priority": "must",
+      "weight": 3,
+      "excluded_reason": null
+    },
+    {
+      "req_id": "r4",
+      "type": "skill",
+      "text": "Experience writing unit tests (Jest or similar)",
+      "source_quote": "Experience writing unit tests (Jest or similar)",
+      "skill_id": "jest",
+      "alt_skill_ids": [],
+      "min_years": null,
+      "priority": "must",
+      "weight": 3,
+      "excluded_reason": null
+    },
+    {
+      "req_id": "r5",
+      "type": "skill",
+      "text": "Experience with Next.js",
+      "source_quote": "Experience with Next.js",
+      "skill_id": "nextjs",
+      "alt_skill_ids": [],
+      "min_years": null,
+      "priority": "nice",
+      "weight": 1,
+      "excluded_reason": null
+    },
+    {
+      "req_id": "r6",
+      "type": "skill",
+      "text": "Familiarity with Docker",
+      "source_quote": "Familiarity with Docker",
+      "skill_id": "docker",
+      "alt_skill_ids": [],
+      "min_years": null,
+      "priority": "nice",
+      "weight": 1,
+      "excluded_reason": null
+    }
+  ],
+  "warnings": []
+}

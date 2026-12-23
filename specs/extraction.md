@@ -1,0 +1,74 @@
+# Spec M2 — Trích xuất có cấu trúc từ CV (CV Extraction)
+
+- **Chức năng:** F2.1–F2.6
+- **Use case:** UC02
+- **Phụ trách:** Hưng
+- **Thư mục code:** `core/extraction/`
+- **Phụ thuộc:** `core/llm`, M3 (từ điển), prompt `prompts/extract_cv_v1.md`, schema `schemas/extracted_cv.schema.json`
+
+## 1. Mục đích
+
+Chuyển `anon_text` thành JSON có cấu trúc (kỹ năng, kinh nghiệm, học vấn, dự án, chứng chỉ, ngôn ngữ), mỗi trường kèm trích dẫn nguyên văn, để hiển thị kỹ năng khớp/thiếu và làm metadata lọc.
+
+## 2. Giao diện
+
+```python
+def extract_cv(cv_id: str, anon_text: str, sections: list[Section]) -> ExtractionResult: ...
+# ExtractionResult = {data: ExtractedCV, valid: bool, method: "llm" | "rule", model, prompt_version, flags: list[str]}
+```
+
+## 3. Chức năng
+
+### F2.1 — Trích xuất JSON bằng LLM (P1)
+- **Đầu vào:** `anon_text` (CV dài hơn ngữ cảnh model thì gửi theo mục, mỗi lượt một nhóm mục, rồi gộp).
+- **Đầu ra:** `ExtractedCV` đúng `schemas/extracted_cv.schema.json`.
+- **Prompt:** `P-EXTRACT` (`prompts/extract_cv_v1.md`), nhiệt độ 0, JSON mode.
+- **Quy tắc:** mọi phần tử trong `skills`, `experiences`, `education`, `certifications`, `languages`, `projects` có `evidence` là chuỗi trích nguyên văn từ CV; không suy ra kỹ năng không được nêu; `start`/`end` dạng `YYYY-MM` hoặc `YYYY`, `end = "present"` nếu đang làm.
+- **AC:**
+  - AC2.1.1 Với `cv_synth_01_vi`, FakeLLM trả fixture `expected/extracted_cv_01.json`, kết quả qua validate schema.
+  - AC2.1.2 (slow, model thật) Với 3 CV fixture, recall kỹ năng ≥ 80% so với `expected/extracted_cv_0*.json`; kết quả ghi vào báo cáo, không chặn CI.
+  - AC2.1.3 Prompt gửi đi chỉ chứa `anon_text` (kiểm bằng FakeLLM ghi prompt).
+
+### F2.2 — Kiểm tra schema và thử lại (P1)
+- **Đầu vào:** chuỗi JSON thô. **Đầu ra:** JSON hợp lệ hoặc `valid=false`, cờ `extraction_failed`.
+- **Quy tắc:** parse JSON (bỏ rào ```json nếu có) → validate Pydantic → lỗi thì gọi lại, thêm vào prompt dòng "Lần trước lỗi: <thông báo lỗi Pydantic rút gọn ≤ 500 ký tự>. Trả lại JSON đúng schema." Tối đa `LLM_MAX_RETRIES=2` lần gọi lại (tổng 3 lượt).
+- **AC:**
+  - AC2.2.1 FakeLLM trả JSON sai ở lượt 1, đúng ở lượt 2 → `valid=true`, đúng 2 lượt gọi.
+  - AC2.2.2 FakeLLM luôn trả sai → đúng 3 lượt gọi, `valid=false`, chuyển sang F2.6.
+  - AC2.2.3 Lượt gọi lại có chứa thông báo lỗi lượt trước.
+
+### F2.3 — Chuẩn hóa kỹ năng (P1, dùng chung với F4.3)
+- **Đầu vào:** danh sách tên kỹ năng thô. **Đầu ra:** mỗi tên → `{skill_id | null, confidence, match_type}`.
+- **Thứ tự khớp:** (1) `exact` theo tên chuẩn, không phân biệt hoa thường → 1,0; (2) `synonym` theo alias → 1,0; (3) `fuzzy` rapidfuzz `token_sort_ratio ≥ 92` → điểm/100; (4) `embedding` cosine với tên + alias của từ điển ≥ 0,85 → cosine; không khớp → `null`, ghi vào log chuẩn hóa (cho F3.4).
+- **Lưu ý:** chuẩn hóa trước khi so: bỏ dấu chấm cuối, "js" hậu tố (`ReactJS` → `react`), khoảng trắng; không fuzzy với tên ngắn ≤ 3 ký tự (tránh "C" ↔ "R").
+- **AC:**
+  - AC2.3.1 `["ReactJS", "React.js", "react"]` → cả 3 `skill_id=react`.
+  - AC2.3.2 `"ML"` → `machine_learning` qua `synonym`.
+  - AC2.3.3 `"Postgre SQL"` → `postgresql` qua `fuzzy`.
+  - AC2.3.4 `"C"` không khớp `"R"` hay `"C#"`; `"Go"` khớp `golang` chỉ qua alias.
+  - AC2.3.5 `"Underwater basket weaving"` → `null` và xuất hiện trong log chuẩn hóa.
+
+### F2.4 — Tính số năm kinh nghiệm (P2)
+- **Đầu vào:** `experiences[]`. **Đầu ra:** `total_years`, `years_by_skill`.
+- **Quy tắc:** chuyển mốc về tháng; `present` = tháng hiện tại (tham số `today` để test); gộp khoảng chồng lấn trước khi cộng; làm tròn 0,5 năm; năm theo kỹ năng = hợp các khoảng thời gian của vị trí có `skills_used` chứa kỹ năng đó; chỉ có năm (không tháng) thì coi tháng 1 cho start, tháng 12 cho end.
+- **AC:**
+  - AC2.4.1 Hai vị trí 2020-01→2021-12 và 2021-06→2023-05 → `total_years = 3.5`.
+  - AC2.4.2 Vị trí `end="present"` với `today=2026-12` tính đến 2026-12.
+  - AC2.4.3 Không có mốc thời gian → `total_years=null`, không lỗi.
+
+### F2.5 — Kiểm tra trích dẫn trích xuất (P2)
+- **Đầu vào:** ExtractedCV, `anon_text`. **Đầu ra:** cờ `unverified` từng phần tử.
+- **Quy tắc:** dùng chung hàm `verify_quote` của F6.2 (rapidfuzz `partial_ratio ≥ 90` sau chuẩn hóa khoảng trắng và hoa thường).
+- **AC:**
+  - AC2.5.1 Evidence bịa ("10 năm Kubernetes") → `unverified=true`.
+  - AC2.5.2 Evidence khác CV chỉ ở khoảng trắng → `unverified=false`.
+
+### F2.6 — Trích xuất bằng rule (fallback) (P2)
+- **Đầu vào:** `anon_text`, sections. **Đầu ra:** ExtractedCV tối giản: `skills` (quét từ điển + alias trên token, ưu tiên mục `skills`), `total_years` ước lượng từ regex khoảng năm ("2019 - 2022", "03/2021 – nay") trong mục `experience`; `method="rule"`, cờ `extraction_fallback`.
+- **AC:**
+  - AC2.6.1 Với `cv_synth_01_vi` và LLM lỗi, kết quả có ít nhất các kỹ năng có trong mục Kỹ năng của CV.
+  - AC2.6.2 Kết quả vẫn qua validate schema (trường thiếu để mảng rỗng).
+
+## 4. Đánh giá module (F9.7)
+
+50 CV gán tay danh sách `skill_id`; tính Precision/Recall/F1 sau chuẩn hóa cho LLM và cho rule fallback. Xem `docs/EVALUATION.md` §4.

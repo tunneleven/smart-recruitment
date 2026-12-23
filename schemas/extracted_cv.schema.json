@@ -1,0 +1,313 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nhom3.local/schemas/extracted_cv.schema.json",
+  "title": "ExtractedCV",
+  "description": "Đầu ra của F2.1 (LLM) hoặc F2.6 (rule). Mọi phần tử có evidence trích nguyên văn từ CV đã ẩn danh.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "cv_id",
+    "skills",
+    "experiences",
+    "education",
+    "certifications",
+    "languages",
+    "projects"
+  ],
+  "properties": {
+    "cv_id": {
+      "type": "string",
+      "pattern": "^cv_[0-9a-f]{8}$"
+    },
+    "headline": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Chức danh/tóm tắt nghề nghiệp ngắn"
+    },
+    "total_years": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 60,
+      "description": "Tính bởi F2.4, không lấy từ LLM nếu F2.4 chạy được"
+    },
+    "years_by_skill": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "number",
+        "minimum": 0
+      },
+      "description": "skill_id -> số năm (F2.4)"
+    },
+    "skills": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "raw",
+          "evidence"
+        ],
+        "properties": {
+          "raw": {
+            "type": "string",
+            "minLength": 1
+          },
+          "skill_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Gán bởi F2.3, LLM để null"
+          },
+          "match_type": {
+            "enum": [
+              "exact",
+              "synonym",
+              "fuzzy",
+              "embedding",
+              null
+            ]
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          },
+          "years": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "level": {
+            "enum": [
+              "beginner",
+              "intermediate",
+              "advanced",
+              "expert",
+              null
+            ]
+          },
+          "evidence": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Trích nguyên văn từ anon_text"
+          },
+          "unverified": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      }
+    },
+    "experiences": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "evidence"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "company_type": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Lĩnh vực, ví dụ fintech, ecommerce"
+          },
+          "start": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^(\\d{4}(-\\d{2})?|present)$",
+            "description": "YYYY, YYYY-MM hoặc 'present'"
+          },
+          "end": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^(\\d{4}(-\\d{2})?|present)$",
+            "description": "YYYY, YYYY-MM hoặc 'present'"
+          },
+          "skills_used": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "evidence": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Trích nguyên văn từ anon_text"
+          },
+          "unverified": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      }
+    },
+    "education": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "degree",
+          "evidence"
+        ],
+        "properties": {
+          "degree": {
+            "enum": [
+              "high_school",
+              "college",
+              "bachelor",
+              "engineer",
+              "master",
+              "phd",
+              "other"
+            ]
+          },
+          "major": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "institution": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "end": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^(\\d{4}(-\\d{2})?|present)$",
+            "description": "YYYY, YYYY-MM hoặc 'present'"
+          },
+          "evidence": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Trích nguyên văn từ anon_text"
+          },
+          "unverified": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      }
+    },
+    "certifications": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "evidence"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "year": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "evidence": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Trích nguyên văn từ anon_text"
+          },
+          "unverified": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      }
+    },
+    "languages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "evidence"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "level": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "evidence": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Trích nguyên văn từ anon_text"
+          },
+          "unverified": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      }
+    },
+    "projects": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "evidence"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "skills_used": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "evidence": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Trích nguyên văn từ anon_text"
+          },
+          "unverified": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      }
+    }
+  }
+}

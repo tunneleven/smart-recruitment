@@ -1,0 +1,63 @@
+{
+  "cv_0a1b2c01": [
+    "summary",
+    "summary",
+    "experience",
+    "education",
+    "skills",
+    "projects",
+    "certifications",
+    "languages",
+    "other"
+  ],
+  "cv_0a1b2c02": [
+    "summary",
+    "summary",
+    "experience",
+    "education",
+    "skills",
+    "projects",
+    "languages"
+  ],
+  "cv_0a1b2c03": [
+    "summary",
+    "summary",
+    "experience",
+    "education",
+    "skills",
+    "certifications",
+    "languages"
+  ],
+  "_headings": {
+    "cv_0a1b2c01": [
+      "(phần đầu)",
+      "Mục tiêu nghề nghiệp",
+      "Kinh nghiệm làm việc",
+      "Học vấn",
+      "Kỹ năng",
+      "Dự án",
+      "Chứng chỉ",
+      "Ngoại ngữ",
+      "Người tham chiếu"
+    ],
+    "cv_0a1b2c02": [
+      "(phần đầu)",
+      "Summary",
+      "Work Experience",
+      "Education",
+      "Skills",
+      "Projects",
+      "Languages"
+    ],
+    "cv_0a1b2c03": [
+      "(phần đầu)",
+      "Mục tiêu nghề nghiệp",
+      "Kinh nghiệm làm việc",
+      "Học vấn",
+      "Kỹ năng",
+      "Chứng chỉ",
+      "Ngoại ngữ"
+    ]
+  },
+  "_note": "Danh sách mục theo thứ tự xuất hiện. Phần trước tiêu đề đầu tiên và mục 'Mục tiêu nghề nghiệp'/'Summary' đều là summary; mục liền kề cùng loại có thể gộp. Dòng 'Ghi chú: ...' cuối file thuộc mục trước nó."
+}

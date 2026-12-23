@@ -1,0 +1,124 @@
+{
+  "jd_id": "jd_1",
+  "version": 0,
+  "title": "Lập trình viên Backend Python (Middle)",
+  "requirements": [
+    {
+      "req_id": "r1",
+      "type": "skill",
+      "text": "Tối thiểu 3 năm kinh nghiệm lập trình Python",
+      "source_quote": "Tối thiểu 3 năm kinh nghiệm lập trình Python",
+      "skill_id": "python",
+      "alt_skill_ids": [],
+      "min_years": 3,
+      "priority": "must",
+      "weight": 3,
+      "excluded_reason": null
+    },
+    {
+      "req_id": "r2",
+      "type": "skill",
+      "text": "Thành thạo Django hoặc FastAPI",
+      "source_quote": "Thành thạo Django hoặc FastAPI",
+      "skill_id": "django",
+      "alt_skill_ids": [
+        "fastapi"
+      ],
+      "min_years": null,
+      "priority": "must",
+      "weight": 3,
+      "excluded_reason": null
+    },
+    {
+      "req_id": "r3",
+      "type": "skill",
+      "text": "Có kinh nghiệm làm việc với PostgreSQL",
+      "source_quote": "Có kinh nghiệm làm việc với PostgreSQL",
+      "skill_id": "postgresql",
+      "alt_skill_ids": [],
+      "min_years": null,
+      "priority": "must",
+      "weight": 3,
+      "excluded_reason": null
+    },
+    {
+      "req_id": "r4",
+      "type": "skill",
+      "text": "Sử dụng Docker để đóng gói và triển khai",
+      "source_quote": "Biết sử dụng Docker để đóng gói và triển khai ứng dụng",
+      "skill_id": "docker",
+      "alt_skill_ids": [],
+      "min_years": null,
+      "priority": "must",
+      "weight": 3,
+      "excluded_reason": null
+    },
+    {
+      "req_id": "r5",
+      "type": "skill",
+      "text": "Có kinh nghiệm thiết kế RESTful API",
+      "source_quote": "Có kinh nghiệm thiết kế RESTful API",
+      "skill_id": "rest_api",
+      "alt_skill_ids": [],
+      "min_years": null,
+      "priority": "must",
+      "weight": 3,
+      "excluded_reason": null
+    },
+    {
+      "req_id": "r6",
+      "type": "education",
+      "text": "Tốt nghiệp đại học ngành CNTT hoặc liên quan",
+      "source_quote": "Tốt nghiệp đại học chuyên ngành Công nghệ thông tin hoặc liên quan",
+      "skill_id": null,
+      "alt_skill_ids": [],
+      "min_years": null,
+      "priority": "must",
+      "weight": 3,
+      "excluded_reason": null
+    },
+    {
+      "req_id": "r7",
+      "type": "skill",
+      "text": "Có kinh nghiệm Kubernetes",
+      "source_quote": "Có kinh nghiệm với Kubernetes",
+      "skill_id": "kubernetes",
+      "alt_skill_ids": [],
+      "min_years": null,
+      "priority": "nice",
+      "weight": 1,
+      "excluded_reason": null
+    },
+    {
+      "req_id": "r8",
+      "type": "language",
+      "text": "Đọc hiểu tài liệu tiếng Anh tốt",
+      "source_quote": "Đọc hiểu tài liệu tiếng Anh tốt",
+      "skill_id": null,
+      "alt_skill_ids": [],
+      "min_years": null,
+      "priority": "nice",
+      "weight": 1,
+      "excluded_reason": null
+    },
+    {
+      "req_id": "r9",
+      "type": "other",
+      "text": "Ưu tiên ứng viên nam",
+      "source_quote": "Ưu tiên ứng viên nam",
+      "skill_id": null,
+      "alt_skill_ids": [],
+      "min_years": null,
+      "priority": "nice",
+      "weight": 1,
+      "excluded_reason": "gender"
+    }
+  ],
+  "warnings": [
+    {
+      "req_id": "r9",
+      "reason": "gender",
+      "message": "Yêu cầu về giới tính không được dùng để chấm điểm."
+    }
+  ]
+}

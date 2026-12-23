@@ -1,0 +1,65 @@
+{
+  "cv_0a1b2c01": {
+    "name": [
+      "NGUYỄN VĂN AN",
+      "Nguyễn Văn An"
+    ],
+    "email": [
+      "an.nguyen.synth@example.com",
+      "quang.le.synth@example.com"
+    ],
+    "phone": [
+      "0912 345 678"
+    ],
+    "address": [
+      "Số 12 đường Láng, Quận Đống Đa, Hà Nội"
+    ],
+    "dob": [
+      "01/02/1998"
+    ],
+    "sensitive": [
+      "Giới tính: Nam"
+    ],
+    "other_person": [
+      "Lê Minh Quang"
+    ]
+  },
+  "cv_0a1b2c02": {
+    "name": [
+      "EMILY CARTER"
+    ],
+    "email": [
+      "emily.carter.synth@example.com"
+    ],
+    "phone": [
+      "+1 415 555 0134"
+    ],
+    "address": [
+      "742 Evergreen Street, Springfield"
+    ],
+    "dob": [
+      "14/09/1999"
+    ]
+  },
+  "cv_0a1b2c03": {
+    "name": [
+      "TRẦN THỊ BÌNH"
+    ],
+    "email": [
+      "binh.tran.synth@example.com"
+    ],
+    "phone": [
+      "0987.654.321"
+    ],
+    "address": [
+      "45 Nguyễn Trãi, Phường 2, Quận 5, TP. Hồ Chí Minh"
+    ],
+    "dob": [
+      "20/11/1995"
+    ],
+    "sensitive": [
+      "Giới tính: Nữ"
+    ]
+  },
+  "_note": "Với 'sensitive', nhãn 'Giới tính:' được giữ, chỉ giá trị (Nam/Nữ) bị thay bằng [SENSITIVE]. Kiểm tra AC1.5.1 trên giá trị, không trên nhãn."
+}

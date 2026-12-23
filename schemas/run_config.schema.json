@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nhom3.local/schemas/run_config.schema.json",
+  "title": "RunConfig",
+  "description": "File cấu hình thí nghiệm cho F9.1 (viết bằng YAML, validate bằng schema này).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "name",
+    "dataset",
+    "split",
+    "method",
+    "seed"
+  ],
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "dataset": {
+      "enum": [
+        "team_vi",
+        "resume_jd_fit_en",
+        "resume_fit_data_en"
+      ]
+    },
+    "split": {
+      "enum": [
+        "train",
+        "val",
+        "test"
+      ]
+    },
+    "method": {
+      "enum": [
+        "tfidf",
+        "dense",
+        "hybrid_ce",
+        "hybrid_ce_llm",
+        "hybrid_ce_llm_api"
+      ]
+    },
+    "models": {
+      "type": "object",
+      "properties": {
+        "embedding": {
+          "type": "string"
+        },
+        "cross_encoder": {
+          "type": "string"
+        },
+        "llm": {
+          "type": "string"
+        }
+      }
+    },
+    "prompt_versions": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "params": {
+      "type": "object",
+      "properties": {
+        "top_n": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "top_n_llm": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "retrieve_top_chunks": {
+          "type": "integer"
+        },
+        "rrf_k": {
+          "type": "integer"
+        },
+        "bm25_weight": {
+          "type": "number",
+          "minimum": 0
+        },
+        "dense_weight": {
+          "type": "number",
+          "minimum": 0
+        },
+        "use_hyde": {
+          "type": "boolean"
+        },
+        "use_skill_aliases": {
+          "type": "boolean"
+        },
+        "verify_citations": {
+          "type": "boolean"
+        },
+        "must_have_penalty": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "citation_fuzz_threshold": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "dense_aggregation": {
+          "enum": [
+            "max_sim",
+            "mean"
+          ]
+        }
+      }
+    },
+    "seed": {
+      "type": "integer"
+    },
+    "final": {
+      "type": "boolean",
+      "default": false,
+      "description": "Bắt buộc true khi split=test"
+    }
+  }
+}

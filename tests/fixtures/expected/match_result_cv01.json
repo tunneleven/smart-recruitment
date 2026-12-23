@@ -1,0 +1,206 @@
+{
+  "run_id": "run_20261223_001",
+  "cv_id": "cv_0a1b2c01",
+  "method": "hybrid_ce_llm",
+  "jd_id": "jd_1",
+  "jd_version": 1,
+  "rank": 1,
+  "final_score": 0.9333,
+  "stage_scores": {
+    "tfidf": null,
+    "bm25": null,
+    "dense": null,
+    "rrf": null,
+    "cross_encoder": null,
+    "llm": 0.9333
+  },
+  "requirements": [
+    {
+      "req_id": "r1",
+      "requirement": "Tối thiểu 3 năm kinh nghiệm lập trình Python",
+      "priority": "must",
+      "weight": 3,
+      "score": 3,
+      "status": "met",
+      "ce_score": null,
+      "evidence": [
+        {
+          "chunk_id": "cv_0a1b2c01#1",
+          "quote": "Backend Developer – Công ty TNHH Phần mềm Thanh toán ABC (fintech), 03/2021 – nay",
+          "verified": true,
+          "match_score": 100.0,
+          "start": null,
+          "end": null
+        },
+        {
+          "chunk_id": "cv_0a1b2c01#1",
+          "quote": "Junior Python Developer – Công ty Cổ phần Công nghệ XYZ, 07/2019 – 02/2021",
+          "verified": true,
+          "match_score": 100.0,
+          "start": null,
+          "end": null
+        }
+      ],
+      "reason": "Khoảng 7 năm làm Python theo hai vị trí từ 07/2019 đến nay.",
+      "flags": []
+    },
+    {
+      "req_id": "r2",
+      "requirement": "Thành thạo Django hoặc FastAPI",
+      "priority": "must",
+      "weight": 3,
+      "score": 3,
+      "status": "met",
+      "ce_score": null,
+      "evidence": [
+        {
+          "chunk_id": "cv_0a1b2c01#1",
+          "quote": "Thiết kế và phát triển RESTful API cho ví điện tử bằng Python, Django và Django REST Framework.",
+          "verified": true,
+          "match_score": 100.0,
+          "start": null,
+          "end": null
+        }
+      ],
+      "reason": "Dùng Django trong công việc chính từ 03/2021.",
+      "flags": []
+    },
+    {
+      "req_id": "r3",
+      "requirement": "Có kinh nghiệm làm việc với PostgreSQL",
+      "priority": "must",
+      "weight": 3,
+      "score": 3,
+      "status": "met",
+      "ce_score": null,
+      "evidence": [
+        {
+          "chunk_id": "cv_0a1b2c01#1",
+          "quote": "Tối ưu truy vấn PostgreSQL, giảm thời gian phản hồi của các API báo cáo.",
+          "verified": true,
+          "match_score": 100.0,
+          "start": null,
+          "end": null
+        }
+      ],
+      "reason": "Làm việc với PostgreSQL trong công việc và dự án.",
+      "flags": []
+    },
+    {
+      "req_id": "r4",
+      "requirement": "Sử dụng Docker để đóng gói và triển khai",
+      "priority": "must",
+      "weight": 3,
+      "score": 3,
+      "status": "met",
+      "ce_score": null,
+      "evidence": [
+        {
+          "chunk_id": "cv_0a1b2c01#1",
+          "quote": "Đóng gói và triển khai dịch vụ bằng Docker",
+          "verified": true,
+          "match_score": 100.0,
+          "start": null,
+          "end": null
+        }
+      ],
+      "reason": "Dùng Docker để triển khai dịch vụ trong công việc hiện tại.",
+      "flags": []
+    },
+    {
+      "req_id": "r5",
+      "requirement": "Có kinh nghiệm thiết kế RESTful API",
+      "priority": "must",
+      "weight": 3,
+      "score": 3,
+      "status": "met",
+      "ce_score": null,
+      "evidence": [
+        {
+          "chunk_id": "cv_0a1b2c01#1",
+          "quote": "Thiết kế và phát triển RESTful API cho ví điện tử",
+          "verified": true,
+          "match_score": 100.0,
+          "start": null,
+          "end": null
+        }
+      ],
+      "reason": "Trực tiếp thiết kế RESTful API.",
+      "flags": []
+    },
+    {
+      "req_id": "r6",
+      "requirement": "Tốt nghiệp đại học ngành CNTT hoặc liên quan",
+      "priority": "must",
+      "weight": 3,
+      "score": 3,
+      "status": "met",
+      "ce_score": null,
+      "evidence": [
+        {
+          "chunk_id": "cv_0a1b2c01#2",
+          "quote": "Kỹ sư Công nghệ thông tin, Đại học Bách khoa Hà Nội, 2014 – 2019",
+          "verified": true,
+          "match_score": 100.0,
+          "start": null,
+          "end": null
+        }
+      ],
+      "reason": "Có bằng kỹ sư CNTT.",
+      "flags": []
+    },
+    {
+      "req_id": "r7",
+      "requirement": "Có kinh nghiệm Kubernetes",
+      "priority": "nice",
+      "weight": 1,
+      "score": 0,
+      "status": "missing",
+      "ce_score": null,
+      "evidence": [],
+      "reason": "Không thấy đề cập Kubernetes hoặc công cụ điều phối container tương đương.",
+      "flags": []
+    },
+    {
+      "req_id": "r8",
+      "requirement": "Đọc hiểu tài liệu tiếng Anh tốt",
+      "priority": "nice",
+      "weight": 1,
+      "score": 2,
+      "status": "mostly_met",
+      "ce_score": null,
+      "evidence": [
+        {
+          "chunk_id": "cv_0a1b2c01#3",
+          "quote": "Tiếng Anh: TOEIC 750, đọc hiểu tài liệu kỹ thuật tốt",
+          "verified": true,
+          "match_score": 100.0,
+          "start": null,
+          "end": null
+        }
+      ],
+      "reason": "Có TOEIC 750 và tự nêu đọc hiểu tài liệu kỹ thuật tốt.",
+      "flags": []
+    }
+  ],
+  "matched_skills": [
+    "python",
+    "django",
+    "postgresql",
+    "docker",
+    "rest_api"
+  ],
+  "related_matches": [],
+  "missing_skills": [
+    "kubernetes"
+  ],
+  "flags": [],
+  "missing_must_have_ids": [],
+  "summary": "Ứng viên đáp ứng đủ các yêu cầu bắt buộc về Python, Django, PostgreSQL, Docker và thiết kế REST API, với kinh nghiệm thực tế trong lĩnh vực thanh toán. Chưa thấy kinh nghiệm Kubernetes trong CV.",
+  "models": {
+    "embedding": "BAAI/bge-m3",
+    "cross_encoder": "BAAI/bge-reranker-v2-m3",
+    "llm": "qwen3:4b"
+  },
+  "prompt_version": "rerank@1"
+}

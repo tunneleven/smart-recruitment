@@ -1,0 +1,279 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nhom3.local/schemas/match_result.schema.json",
+  "title": "MatchResult",
+  "description": "Kết quả một CV trong một ScreeningRun (F5.8 sau F6.2). Trường không áp dụng cho phương pháp đó để null.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "run_id",
+    "cv_id",
+    "method",
+    "rank",
+    "final_score",
+    "stage_scores",
+    "requirements",
+    "flags"
+  ],
+  "properties": {
+    "run_id": {
+      "type": "string"
+    },
+    "cv_id": {
+      "type": "string"
+    },
+    "method": {
+      "enum": [
+        "tfidf",
+        "dense",
+        "hybrid_ce",
+        "hybrid_ce_llm",
+        "hybrid_ce_llm_api"
+      ]
+    },
+    "jd_id": {
+      "type": "string"
+    },
+    "jd_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "rank": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "final_score": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "stage_scores": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tfidf": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bm25": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "dense": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "rrf": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "cross_encoder": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "llm": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      }
+    },
+    "requirements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "req_id",
+          "requirement",
+          "priority",
+          "weight",
+          "score",
+          "status",
+          "evidence"
+        ],
+        "properties": {
+          "req_id": {
+            "type": "string"
+          },
+          "requirement": {
+            "type": "string"
+          },
+          "priority": {
+            "enum": [
+              "must",
+              "nice"
+            ]
+          },
+          "weight": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3
+          },
+          "score": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 3
+          },
+          "status": {
+            "enum": [
+              "met",
+              "mostly_met",
+              "partial",
+              "missing",
+              null
+            ]
+          },
+          "ce_score": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "quote",
+                "verified"
+              ],
+              "properties": {
+                "chunk_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "quote": {
+                  "type": "string"
+                },
+                "verified": {
+                  "type": "boolean"
+                },
+                "match_score": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "start": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "end": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "flags": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "unverified_evidence",
+                "llm_incomplete"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "matched_skills": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "related_matches": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "required": {
+            "type": "string"
+          },
+          "found": {
+            "type": "string"
+          },
+          "relation": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "missing_skills": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "flags": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "missing_must_have",
+          "unverified_evidence",
+          "extraction_fallback",
+          "llm_failed",
+          "llm_incomplete",
+          "years_unknown"
+        ]
+      },
+      "uniqueItems": true
+    },
+    "missing_must_have_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "summary": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "models": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "prompt_version": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Ví dụ rerank@1"
+    }
+  }
+}

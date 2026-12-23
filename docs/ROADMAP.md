@@ -1,0 +1,83 @@
+# ROADMAP — Lộ trình theo giai đoạn
+
+Không gắn ngày. Mỗi giai đoạn kết thúc bằng một đầu ra kiểm tra được ("cổng"); chỉ sang giai đoạn sau khi qua cổng, trừ các việc được đánh dấu chạy song song. Làm hết P1 trước; P2, P3 chỉ sau khi có bảng so sánh.
+
+## Phân công
+
+| Thành viên | Module chính | Việc cụ thể |
+|---|---|---|
+| Nguyễn Ngọc Tú (trưởng nhóm) | M4 (F4.2, F4.5), M5, M7, M9; prompt | Thiết kế, baseline TF-IDF, embedding, hybrid retrieval, cross-encoder, LLM rerank, RAG Q&A, thí nghiệm và kiểm định, tổng hợp báo cáo |
+| Lê Việt Hưng | M1, M2, M3, M8 | Thu thập, ẩn danh, loại trùng, trích văn bản, tách mục, chunking, LLM trích xuất CV, từ điển kỹ năng, EDA, tổ chức gán nhãn và chia tập |
+| Vũ Công Cảnh | M6, M10, giao diện, API | Streamlit 4 trang, FastAPI, hiển thị giải thích và tô sáng CV, cấu hình, log, Docker Compose, kiểm thử, hướng dẫn, slide, kịch bản demo |
+| Cả nhóm | M8 (F8.3–F8.5), M9 (F9.4, F9.8) | Gán nhãn kép, thống nhất nhãn, kiểm tra giải thích bằng tay, phân tích lỗi, viết báo cáo |
+
+## Giai đoạn 0 — Nền tảng
+
+- Repo theo cấu trúc trong `AGENTS.md`, `pyproject.toml`, ruff, mypy, pytest, CI chạy `pytest -q`.
+- Docker Compose: api, qdrant, ollama. `.env.example`.
+- `core/config.py`, `core/schemas.py` (Pydantic khớp `schemas/*.json`), `core/llm/client.py` với `FakeLLM`, logger F10.3.
+- CSDL: bảng cho 12 thực thể (SQLModel hoặc SQLAlchemy), migration đầu.
+- Test `tests/test_fixtures_schema.py` validate mọi fixture.
+- **Cổng 0:** `POST /cvs` với một fixture lưu được bản ghi `uploaded`; `pytest -q` xanh; `/health` trả trạng thái từng dịch vụ.
+
+## Giai đoạn 1 — Dữ liệu và ingestion
+
+- F1.1–F1.10 (P1), F1.5 theo `specs/anonymization.md`.
+- M3: từ điển bản đầu (F3.1, F3.2) từ danh sách tay + VietJobs.
+- M2: F2.1, F2.2, F2.3 (P1).
+- Tải D1, D2, D3; data card; loại trùng; ẩn danh. Bắt đầu soạn D4 (JD, CV giả lập).
+- EDA bản đầu.
+- **Cổng 1:** toàn bộ kho CV (D1 + CV có sẵn của D4) đã `indexed`; test NFR-1 xanh; recall PII email/SĐT ≥ 95% trên 20 CV gán tay.
+
+## Giai đoạn 2 — Baseline và gán nhãn
+
+- F5.1 (M-A), M-B, F5.9 một phần; F9.1, F9.2 (P1); khung `eval.report`.
+- M8: F8.1–F8.6; calibration 30 cặp; gán nhãn D4; chia tập D1 và D4.
+- **Cổng 2:** P@k, nDCG@k của M-A và M-B trên val của D1 và D4; kappa ≥ 0,6; file chia tập đã commit.
+
+## Giai đoạn 3 — LLM và RAG
+
+- M4: F4.1–F4.4 (P1), F4.5, F4.6 (P2).
+- M5: F5.2–F5.8 (P1); M6: F6.1–F6.3 (P1).
+- M7: F7.1–F7.5 (P1).
+- Prompt v1 cho cả 5 prompt; few-shot từ train.
+- Đo độ ổn định LLM.
+- **Cổng 3:** M-C và M-D chạy được trên val; faithfulness tự động có số; RAG trả lời 20 câu mẫu, 100% claim có nguồn hợp lệ.
+
+## Giai đoạn 4 — Giao diện và tích hợp (chạy song song với GĐ 2–3)
+
+- Streamlit 4 trang theo `specs/ui.md`, ban đầu dùng dữ liệu giả lập và API giả; nối API thật khi GĐ 3 xong.
+- F10.1–F10.3 (P1); F6.4, F6.5, F10.4, F10.5 (P2) nếu kịp.
+- **Cổng 4:** kịch bản demo §6 của `specs/ui.md` chạy hết 7 bước.
+
+## Giai đoạn 5 — Đánh giá cuối
+
+- Chốt cấu hình trên val, tag `eval-final`.
+- Chạy test một lần cho M-A…M-D (và M-D' nếu có); F9.3, F9.4, F9.5, F9.6, F9.8; F9.7 (P2); ablation F9.9 (P3) trên val.
+- Chạy D2.
+- **Cổng 5:** `reports/<date>/comparison.md` sinh tự động đủ cột; bảng thiên lệch; bảng lỗi đã điền nguyên nhân.
+
+## Giai đoạn 6 — Đóng gói
+
+- Kiểm thử tích hợp, sửa lỗi; README chạy lại từ đầu trên máy sạch bằng Docker Compose.
+- Báo cáo theo mẫu, slide, diễn tập demo.
+- **Cổng 6:** một thành viên không viết phần đó chạy lại được demo và một run đánh giá theo README.
+
+## Việc P2/P3 làm sau khi có bảng so sánh
+
+F1.11, F2.4–F2.6, F3.3, F3.4, F4.5–F4.6 (nếu chưa), F5.10, F5.11, F6.4–F6.6, F7.6, F8.7, F9.6–F9.9, F10.4, F10.5; mở rộng EXT-OCR, EXT-NLI; fine-tune nhẹ cross-encoder hoặc LoRA model ~4B (ngoài phạm vi chính).
+
+## Danh sách P1 (51 chức năng) để theo dõi
+
+| Module | P1 |
+|---|---|
+| M1 | F1.1, F1.2, F1.3, F1.4, F1.5, F1.6, F1.7, F1.8, F1.9, F1.10 |
+| M2 | F2.1, F2.2, F2.3 |
+| M3 | F3.1, F3.2 |
+| M4 | F4.1, F4.2, F4.3, F4.4 |
+| M5 | F5.1, F5.2, F5.3, F5.4, F5.5, F5.6, F5.7, F5.8, F5.9 |
+| M6 | F6.1, F6.2, F6.3 |
+| M7 | F7.1, F7.2, F7.3, F7.4, F7.5 |
+| M8 | F8.1, F8.2, F8.3, F8.4, F8.5, F8.6 |
+| M9 | F9.1, F9.2, F9.3, F9.4, F9.5, F9.8 |
+| M10 | F10.1, F10.2, F10.3 |

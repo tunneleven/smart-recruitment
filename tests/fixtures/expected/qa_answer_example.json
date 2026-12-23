@@ -1,0 +1,21 @@
+{
+  "status": "answered",
+  "answer": "Có 1 ứng viên phù hợp trong các đoạn tìm được.",
+  "claims": [
+    {
+      "text": "cv_0a1b2c01 làm Python từ 07/2019 và dùng Docker trong vị trí hiện tại.",
+      "quote": "Đóng gói và triển khai dịch vụ bằng Docker",
+      "sources": [
+        {
+          "cv_id": "cv_0a1b2c01",
+          "chunk_id": "cv_0a1b2c01#1"
+        }
+      ]
+    }
+  ],
+  "candidates": [
+    "cv_0a1b2c01"
+  ],
+  "refusal_reason": null,
+  "prompt_version": "qa@1"
+}
