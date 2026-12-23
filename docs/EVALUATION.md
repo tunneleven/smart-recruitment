@@ -33,12 +33,14 @@ method: hybrid_ce_llm
 models: {embedding: BAAI/bge-m3, cross_encoder: BAAI/bge-reranker-v2-m3, llm: "qwen3:4b"}
 prompt_versions: {rerank: 1, jd_analysis: 1, summary: 1}
 params: {top_n: 20, top_n_llm: 20, retrieve_top_chunks: 100, rrf_k: 60, bm25_weight: 1.0,
-         dense_weight: 1.0, use_hyde: true, use_skill_aliases: true, verify_citations: true,
+         dense_weight: 1.0, use_hyde: false, use_skill_aliases: true, verify_citations: true,
          must_have_penalty: 0.7, citation_fuzz_threshold: 90, dense_aggregation: max_sim}
 seed: 13
 ```
 
-M-A và M-B so CV với **toàn văn JD** (sau F1.4), không cần danh sách yêu cầu, nên chạy được ngay ở giai đoạn 2 mà không cần F4.2. Danh sách yêu cầu chỉ cần cho M-C, M-D, M-D': với bộ D1 (cặp có sẵn), yêu cầu lấy từ F4.2 chạy tự động, **không** chỉnh tay (để công bằng giữa các JD); với D4 dùng yêu cầu đã được nhóm duyệt. Ghi rõ điều này.
+`use_hyde` để `false` trong lộ trình chính vì HyDE (F4.5) thuộc backlog B06.
+
+M-A và M-B so CV với **toàn văn JD** (sau F1.4), không cần danh sách yêu cầu, nên chạy được ngay ở giai đoạn 2 mà không cần F4.2. Danh sách yêu cầu chỉ cần cho M-C, M-D, M-D': với mọi bộ dữ liệu (D1, D2, D4), yêu cầu lấy từ F4.1–F4.4 chạy tự động bằng `scripts/prepare_jds.py` (T43), **không** chỉnh tay (để công bằng giữa các JD; không có bước người duyệt). Luồng sản phẩm vẫn cho recruiter duyệt yêu cầu (UC04); bảng đánh giá không dùng luồng đó. Ghi rõ điều này.
 
 ## 3. Dữ liệu đánh giá
 
@@ -69,17 +71,19 @@ Xem `docs/DATA.md`. Tóm tắt:
 
 ## 5. Quy trình thí nghiệm
 
-1. Hiệu chỉnh giám khảo LLM trên 100 cặp val của D1 (kappa với nhãn D1 ≥ 0,4), rồi A và B chấm toàn bộ pool D4, kappa A–B ≥ 0,6, C phân xử cặp lệch (`docs/LABELING.md` §6).
+1. Hiệu chỉnh giám khảo LLM trên 100 cặp val của D1 (kappa với nhãn D1 ≥ 0,4), rồi A và B chấm toàn bộ pool D4, kappa A–B ≥ 0,6, C phân xử cặp lệch (`docs/LABELING.md` §6). Không đạt một trong hai ngưỡng sau số vòng cho phép thì dừng theo luật Cổng 2; không có trường hợp đi tiếp khi dưới ngưỡng.
 2. Chia tập (F8.6), commit file chia tập.
-3. Tinh chỉnh trên val: N, trọng số RRF, prompt, cách gộp embedding. Ghi mọi cấu hình vào MLflow/CSV. Giới hạn: tối đa khoảng 10 cấu hình cho mỗi phương pháp để không "quá khớp" val.
+3. Tinh chỉnh trên val bằng lưới cấu hình cố định của T55: N, trọng số BM25, cách gộp embedding, số hoán vị LLM. Ghi mọi cấu hình vào MLflow/CSV. Giới hạn: tối đa 10 cấu hình cho mỗi phương pháp để không "quá khớp" val. Không đổi prompt trong bước này.
 4. Kiểm tra độ ổn định LLM (20 CV × 3 lần) trên val.
-5. Ablation trên val: bỏ BM25, bỏ HyDE, bỏ từ điển kỹ năng, bỏ xác minh trích dẫn.
-6. Chốt cấu hình theo quy tắc cố định, không cần người quyết: với mỗi phương pháp chọn cấu hình có nDCG@10 trung bình cao nhất trên val của D1; hòa (chênh < 0,005) thì chọn cấu hình rẻ hơn (giây/CV). Ghi cấu hình đã chọn vào `eval/FINAL_CONFIGS.md`, commit, gắn tag git `eval-final`.
+5. Ablation trên val: bỏ BM25, bỏ HyDE, bỏ từ điển kỹ năng, bỏ xác minh trích dẫn. Bước này là B14, làm sau Cổng 5 và không ảnh hưởng cấu hình đã chốt; lộ trình chính bỏ qua.
+6. Chốt cấu hình theo quy tắc cố định, không cần người quyết (T73): với mỗi phương pháp chọn, trong các run val của T39 và T55, cấu hình có nDCG@10 trung bình cao nhất trên val của D1; hòa (chênh < 0,005) thì chọn cấu hình rẻ hơn (giây/CV). Ghi cấu hình đã chọn vào `eval/FINAL_CONFIGS.md`, commit, gắn tag git `eval-final`.
 7. Chạy M-A đến M-D (và M-D' nếu có) trên test **một lần** với `--final`.
 8. Báo cáo trung bình kèm khoảng tin cậy bootstrap 95% theo JD; so cặp M-A/M-B, M-B/M-C, M-C/M-D bằng kiểm định paired; nêu p-value.
-9. Faithfulness tự động trên toàn test; claim correctness trên mẫu 50 do giám khảo LLM chấm.
+9. Faithfulness tự động trên toàn test; claim correctness trên mẫu 50 do giám khảo LLM chấm (D05, đọc kết quả test đã lưu, không chạy lại test).
 10. Kiểm tra phản thực tế trên 30 CV test: đổi tên/giới tính rồi chạy toàn pipeline có ẩn danh, đo Δscore, Δrank, và đo tỷ lệ rò rỉ tên sau ẩn danh (không có lượt nào đưa CV chưa ẩn danh vào LLM, theo NFR-1).
-11. Phân tích lỗi: 20 cặp sai lớn nhất, phân loại nguyên nhân (trích văn bản, từ đồng nghĩa, truy xuất sót, LLM chấm sai, nhãn sai).
+11. Phân tích lỗi: 20 cặp sai lớn nhất (T73 xuất), giám khảo LLM phân loại nguyên nhân (D05): trích văn bản, từ đồng nghĩa, truy xuất sót, LLM chấm sai, nhãn sai.
+
+Thứ tự thực hiện cố định: T73 làm bước 6, 7, 10, 11 (xuất cặp sai), 12 và lưu kết quả; D05 chấm từ kết quả đã lưu; T74 làm bước 8, 9 và sinh báo cáo. Test chỉ chạy trong T73.
 12. Chạy cấu hình đã chốt trên D2 để xem kết luận có giữ không.
 
 ## 6. Bảng kết quả trong báo cáo

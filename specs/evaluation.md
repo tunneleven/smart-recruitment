@@ -72,4 +72,4 @@ python -m eval.ablation --config eval/configs/m_d.yaml --split val   # F9.9
 
 ## 4. Đầu ra báo cáo
 
-`reports/<date>/comparison.md` (mở đầu bằng đoạn cảnh báo vòng lặp ở `docs/EVALUATION.md` §7, một bảng cho mỗi bộ dữ liệu, bảng D4 ghi rõ "nhãn do LLM chấm", kèm bảng độ tin cậy giám khảo) và `.csv` với các cột: Phương pháp, P@5, P@10, nDCG@10, MRR, Recall@N, Faithfulness, Δrank, Giây/CV, Token/CV, Chi phí/CV — mỗi ô dạng `giá trị [CI95 thấp, cao]`. Không chép số bằng tay vào báo cáo; luôn sinh từ script.
+`reports/<ngày eval-final>/comparison.md` (`<ngày eval-final>` là ngày gắn tag `eval-final`, ghi trong `eval/FINAL_CONFIGS.md`; mở đầu bằng đoạn cảnh báo vòng lặp ở `docs/EVALUATION.md` §7, một bảng cho mỗi bộ dữ liệu, bảng D4 ghi rõ "nhãn do LLM chấm", kèm bảng độ tin cậy giám khảo) và `.csv` với các cột: Phương pháp, P@5, P@10, nDCG@10, MRR, Recall@N, Faithfulness, Δrank, Giây/CV, Token/CV, Chi phí/CV — mỗi ô dạng `giá trị [CI95 thấp, cao]`. Không chép số bằng tay vào báo cáo; luôn sinh từ script.

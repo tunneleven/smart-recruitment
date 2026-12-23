@@ -40,7 +40,7 @@ Chỉ dùng làm tập test thứ hai với cấu hình đã chốt trên D1; kh
 
 ### D3 — từ điển kỹ năng và JD tiếng Việt
 1. Lọc tin thuộc nhóm ngành CNTT/phần mềm theo trường ngành nghề.
-2. Trích trường kỹ năng; đếm tần suất; tên xuất hiện ≥ 20 lần đưa vào danh sách đề xuất cho F3.4; người duyệt gán `skill_id`, alias.
+2. Trích trường kỹ năng; đếm tần suất; tên xuất hiện ≥ 20 lần đưa vào danh sách đề xuất. Agent tự gộp (T25, không có người duyệt): tên khớp một `skill_id` bằng chuẩn hóa F2.3 ở bước exact, synonym hoặc fuzzy được thêm làm alias; tên không khớp giữ trong file đề xuất cho F3.4.
 3. Chọn 15–25 JD đa dạng vị trí (backend, frontend, data, mobile, QA, DevOps) làm JD cho D4; chuẩn hóa định dạng, bỏ thông tin công ty nếu không cần.
 4. Thống kê độ dài JD, số yêu cầu trung bình cho EDA.
 
@@ -90,7 +90,8 @@ data/
   labels/skills_gold.jsonl  # nhãn kỹ năng chuẩn 50 CV (F9.7): 25 từ bộ sinh, 25 do giám khảo LLM
   labels/pii_gold.jsonl     # PII biết trước của 20 CV giả lập (AC1.5.8)
   team/synth_meta.jsonl     # đặc tả của từng CV giả lập
-  splits/
+  splits/                   # d1_split_v1.json, d2_split_v1.json (toàn bộ là test), d4_split_v1.json
+  costs/ledger.jsonl        # sổ chi phí API cả dự án (T07)
   skills/skills.yaml
   demo/                     # 10 CV + 2 JD giả lập cho kịch bản demo
 ```

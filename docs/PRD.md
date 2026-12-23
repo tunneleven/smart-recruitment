@@ -162,7 +162,7 @@ Mỗi use case ghi tác nhân, điều kiện trước, luồng chính, ngoại 
 | NFR-5 Chi phí theo N | LLM chỉ gọi cho top N CV; số lượt gọi LLM trong một lượt sàng lọc ≤ N | Test đếm lượt gọi fake LLM |
 | NFR-6 Chịu lỗi | Lỗi một CV không làm hỏng cả lô ingestion hay cả lượt sàng lọc | Test integration |
 | NFR-7 Hiệu năng | Đo và báo cáo giây/CV, token/CV (F9.3). Giới hạn mặc định: file ≤ 5 MB, ≤ 200 file/lần tải, N ≤ 50, k ≤ N | Cấu hình trong `.env` |
-| NFR-8 Chạy được trên máy nhóm | LLM ~4B quantized 4-bit; có chế độ CPU cho M-A, M-B; test mặc định không cần GPU | CI chạy `pytest -q` không GPU |
+| NFR-8 Chạy được trên máy nhóm | LLM ~4B quantized 4-bit; có chế độ CPU cho M-A, M-B; test mặc định không cần GPU | CI chạy `pytest -q -m "not slow"` không GPU |
 | NFR-9 Công bằng | Không dùng thuộc tính nhạy cảm; có cảnh báo trên giao diện "Kết quả chỉ để tham khảo, quyết định thuộc về nhà tuyển dụng" | F4.6, F7.5, F9.5, `specs/ui.md` |
 | NFR-10 An toàn prompt | Nội dung CV/JD đặt trong thẻ riêng và coi là dữ liệu; lọc chữ ẩn/chữ trắng khi trích PDF | 5 CV thử tấn công trong `tests/fixtures` |
 

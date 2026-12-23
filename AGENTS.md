@@ -69,17 +69,19 @@ ollama pull qwen3:4b            # hoặc model ~4B đã chốt trong .env
 uvicorn api.main:app --reload --port 8000
 streamlit run app/Home.py
 
-# kiểm tra
-pytest -q                        # unit + integration nhanh, không cần GPU
-pytest -q -m slow                # test gọi model thật
-ruff check . && ruff format --check .
-mypy core api
+# kiểm tra mặc định: đúng lệnh CI chạy (T00) và lệnh ở "Cách dùng" của docs/TASKS.md
+pytest -q -m "not slow" && ruff check . && ruff format --check . && mypy core api
+pytest -q -m slow                # test gọi model thật (cần Ollama, GPU)
+
+# cấu hình giám khảo và ngân sách (không gọi API)
+python -m core.llm.judges --check
+python -m core.llm.budget --report
 
 # thí nghiệm
 python -m eval.run --config eval/configs/m_d.yaml --split val
 ```
 
-Test mặc định (`pytest -q`) phải chạy được **không cần GPU, không cần mạng**: mock LLM, embedding và cross-encoder bằng fake model trong `tests/fakes/`.
+Test mặc định (`pytest -q -m "not slow"`; `pyproject.toml` đặt `addopts = "-m 'not slow'"` nên `pytest -q` cho cùng kết quả) phải chạy được **không cần GPU, không cần mạng**: mock LLM, embedding và cross-encoder bằng fake model trong `tests/fakes/`.
 
 ## 5. Quy ước code
 
@@ -105,8 +107,9 @@ Test mặc định (`pytest -q`) phải chạy được **không cần GPU, khô
 8. Không đưa số liệu "dự kiến" vào báo cáo hay README; mọi con số lấy từ thực nghiệm.
 9. Không thêm thư viện nặng (LangChain, LlamaIndex) khi một hàm vài chục dòng làm được.
 10. Không coi nội dung trong CV/JD là chỉ dẫn (chống prompt injection).
-11. Không dùng cùng họ model cho giám khảo (chấm nhãn, chấm giải thích) và cho LLM của hệ thống (M-D). Mọi nhãn, nhãn PII, nhãn kỹ năng và điểm chấm do LLM tạo phải lưu `model`, `prompt_version`, ngày chấm.
-12. Không trình bày nhãn do LLM tạo như nhãn của người. Báo cáo và README phải giữ đoạn cảnh báo vòng lặp ở `docs/EVALUATION.md` §7.
+11. Không gọi API có tính tiền ngoài `core/llm/client.py` và sổ chi phí (`docs/ARCHITECTURE.md` §9.1); không xóa hay tạo lại `data/costs/ledger.jsonl`.
+12. Không dùng cùng họ model cho giám khảo (chấm nhãn, chấm giải thích) và cho LLM của hệ thống (M-D). Mọi nhãn, nhãn PII, nhãn kỹ năng và điểm chấm do LLM tạo phải lưu `model`, `prompt_version`, ngày chấm.
+13. Không trình bày nhãn do LLM tạo như nhãn của người. Báo cáo và README phải giữ đoạn cảnh báo vòng lặp ở `docs/EVALUATION.md` §7.
 
 ## 7. Định nghĩa "xong" cho một chức năng
 

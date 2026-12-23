@@ -27,7 +27,7 @@ Ví dụ đầy đủ: `tests/fixtures/skills_seed.yaml`.
 ## 3. Nguồn xây từ điển
 
 1. Danh sách tay khoảng 150–250 kỹ năng CNTT phổ biến (Hưng soạn).
-2. Bổ sung từ trường kỹ năng của VietJobs (tin tuyển dụng tiếng Việt) và từ JD trong bộ dữ liệu tiếng Anh: đếm tần suất, lấy các tên xuất hiện ≥ 20 lần, người duyệt trước khi thêm. Xem `docs/DATA.md` §3.
+2. Bổ sung từ trường kỹ năng của VietJobs (tin tuyển dụng tiếng Việt) và từ JD trong bộ dữ liệu tiếng Anh: đếm tần suất, lấy các tên xuất hiện ≥ 20 lần; agent tự gộp tên khớp từ điển (exact, synonym, fuzzy) làm alias, tên không khớp chỉ nằm trong file đề xuất (không có người duyệt, T25). Xem `docs/DATA.md` §3.
 3. Thuật ngữ tiếng Việt (ví dụ "học máy" → `machine_learning`, "cơ sở dữ liệu" → `database`, "kiểm thử tự động" → `test_automation`) đưa vào `aliases`.
 
 ## 4. Chức năng

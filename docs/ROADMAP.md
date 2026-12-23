@@ -2,7 +2,7 @@
 
 Không gắn ngày. Mỗi giai đoạn kết thúc bằng một đầu ra kiểm tra được ("cổng"); chỉ sang giai đoạn sau khi qua cổng, trừ các việc được đánh dấu chạy song song. Làm hết P1 trước; P2, P3 chỉ sau khi có bảng so sánh.
 
-Danh sách task chi tiết cho agent ở `docs/TASKS.md`. Không có bước gán tay hay chấm tay; việc duy nhất của người là quyết định Q01 (model giám khảo, ngân sách API) và duyệt B11.
+Danh sách task chi tiết cho agent ở `docs/TASKS.md`. Không có bước gán tay hay chấm tay; việc duy nhất của người là quyết định Q01 (xác nhận model local, chọn model giám khảo và bộ sinh, ngân sách API cho cả dự án) và duyệt B11. Agent dừng thêm khi vượt ngân sách, khi Cổng 2 không đạt (luật dưới đây) và khi thiếu hạ tầng.
 
 ## Phân công
 
@@ -15,13 +15,14 @@ Danh sách task chi tiết cho agent ở `docs/TASKS.md`. Không có bước gá
 
 ## Giai đoạn 0 — Nền tảng
 
-- Repo theo cấu trúc trong `AGENTS.md`, `pyproject.toml`, ruff, mypy, pytest, CI chạy `pytest -q`.
+- Repo theo cấu trúc trong `AGENTS.md`, `pyproject.toml`, ruff, mypy, pytest, CI chạy lệnh kiểm tra mặc định `pytest -q -m "not slow" && ruff check . && ruff format --check . && mypy core api` (giống hệt `AGENTS.md` §4).
+- Sổ chi phí chung và lệnh kiểm tra cấu hình giám khảo không gọi API (T07), có trước Q01.
 - Docker Compose: api, qdrant, ollama. `.env.example`.
 - `core/config.py`, `core/schemas.py` (Pydantic khớp `schemas/*.json`), `core/llm/client.py` với `FakeLLM`, logger F10.3.
 - CSDL: bảng cho 12 thực thể (SQLModel hoặc SQLAlchemy), migration đầu.
 - Test `tests/test_fixtures_schema.py` validate 8 fixture có schema trong `tests/fixtures/expected/`.
 - `app/Home.py` tối giản chỉ hiện trạng thái `/health`, để dịch vụ `ui` trong Docker Compose chạy được từ đầu.
-- **Cổng 0:** `pytest -q` xanh; `/health` trả trạng thái từng dịch vụ.
+- **Cổng 0:** lệnh kiểm tra mặc định xanh; `/health` trả trạng thái từng dịch vụ.
 
 ## Giai đoạn 1 — Dữ liệu và ingestion
 
@@ -30,13 +31,15 @@ Danh sách task chi tiết cho agent ở `docs/TASKS.md`. Không có bước gá
 - M2: F2.1, F2.2, F2.3 (P1).
 - Tải D1, D2, D3; data card; loại trùng; ẩn danh. Bắt đầu soạn D4 (JD, CV giả lập).
 - EDA bản đầu.
-- **Cổng 1:** `POST /cvs` với một fixture lưu được bản ghi `uploaded`; toàn bộ kho CV (D1 + CV giả lập của D4, D01) đã `indexed`; test không lộ PII vào prompt và vào log xanh; recall PII email/SĐT ≥ 95% trên 20 CV giả lập có PII biết trước (D02, T26).
+- **Cổng 1** (qua khi T23, T26, T27, D01 xong): `POST /cvs` với một fixture lưu được bản ghi `uploaded`; toàn bộ kho CV (D1, D2 qua T27, CV giả lập của D4 qua D01) đã `indexed`; test không lộ PII vào prompt và vào log xanh; recall PII email/SĐT ≥ 95% trên 20 CV giả lập có PII biết trước (D02, T26).
 
 ## Giai đoạn 2 — Baseline và gán nhãn
 
 - F5.1 (M-A), M-B, F5.9 một phần; F9.1, F9.2 (P1); khung `eval.report`.
-- M8: F8.1–F8.6; calibration 30 cặp; gán nhãn D4; chia tập D1 và D4.
+- M8: F8.1–F8.6; hiệu chỉnh giám khảo trên 100 cặp val của D1; gán nhãn D4; chia tập D1 và D4.
+- Yêu cầu JD cho prompt giám khảo lấy từ F4.1–F4.4 chạy tự động (`scripts/prepare_jds.py`, T43), nên T40–T43 và T46 làm trước D03.
 - **Cổng 2:** P@k, nDCG@k của M-A và M-B trên val của D1 và D4 (T39; hai phương pháp này dùng toàn văn JD nên không cần F4.2 ở giai đoạn 3); kappa giữa hai giám khảo LLM ≥ 0,6 và kappa với nhãn D1 ≥ 0,4 (D03); file chia tập đã commit.
+- **Luật Cổng 2 (giống hệt `docs/LABELING.md` §6 và D03):** chỉ qua khi đạt **cả hai** ngưỡng kappa. Hiệu chỉnh được sửa prompt và chấm lại tối đa 3 vòng, đồng thuận tối đa 2 vòng; hết số vòng mà vẫn dưới ngưỡng thì dừng và báo, không qua cổng, không chạy T39. Người chốt lại Q01 (đổi giám khảo) rồi chạy lại D03.
 
 ## Giai đoạn 3 — LLM và RAG
 
@@ -45,7 +48,7 @@ Danh sách task chi tiết cho agent ở `docs/TASKS.md`. Không có bước gá
 - M7: F7.1–F7.5 (P1).
 - Prompt v1 cho cả 5 prompt; few-shot từ train.
 - Đo độ ổn định LLM.
-- **Cổng 3:** M-C và M-D chạy được trên val; faithfulness tự động có số; RAG trả lời 20 câu mẫu, 100% claim có nguồn hợp lệ.
+- **Cổng 3** (T55): M-C và M-D chạy được trên val với model thật; faithfulness tự động có số; RAG trả lời 20 câu mẫu, 100% claim có nguồn hợp lệ; bảng "AC chờ model thật" không còn dòng của giai đoạn 1–3.
 
 ## Giai đoạn 4 — Giao diện và tích hợp (chạy song song với GĐ 2–3)
 
@@ -55,10 +58,13 @@ Danh sách task chi tiết cho agent ở `docs/TASKS.md`. Không có bước gá
 
 ## Giai đoạn 5 — Đánh giá cuối
 
+Bắt đầu sau Cổng 3. Giai đoạn 4 chạy song song nên Cổng 4 không chặn giai đoạn 5, nhưng phải qua trước Cổng 6.
+
 - Chốt cấu hình trên val, tag `eval-final`.
 - Chạy test một lần cho mỗi cặp bộ dữ liệu × phương pháp (M-A…M-D, và M-D' nếu có); F9.3, F9.4, F9.5, F9.8 (P1) và F9.6 kiểm định thống kê (P2 trong thiết kế, nhưng **bắt buộc trước Cổng 5** vì bảng so sánh cần khoảng tin cậy); F9.7, F9.9 chỉ khi có thời gian (B13, B14).
 - Chạy D2.
-- **Cổng 5:** `reports/<date>/comparison.md` sinh tự động đủ cột; bảng thiên lệch; bảng lỗi đã điền nguyên nhân.
+- Thứ tự cố định để không chạy lại test: chốt cấu hình và chạy test một lần (T73) → giám khảo LLM chấm 50 giải thích và 20 cặp sai từ kết quả đã lưu (D05) → sinh báo cáo (T74).
+- **Cổng 5** (T74): `reports/<ngày eval-final>/comparison.md` sinh tự động đủ cột; bảng thiên lệch; bảng lỗi đã điền nguyên nhân.
 
 ## Giai đoạn 6 — Đóng gói
 

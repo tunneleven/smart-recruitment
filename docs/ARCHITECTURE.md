@@ -325,10 +325,10 @@ Quy tắc: module chỉ gọi nhau qua hàm công khai trong `core/<module>/__in
 | `CITATION_FUZZ_THRESHOLD` | 90 | F6.2 |
 | `MUST_HAVE_PENALTY` | 0.7 | F5.8 |
 | `LLM_MAX_RETRIES` | 2 | F2.2 |
-| `JUDGE_MODEL_A`, `JUDGE_MODEL_B`, `JUDGE_MODEL_C` | (bắt buộc khi chấm nhãn) | Giám khảo LLM, khác họ với `LLM_MODEL`; kiểm bằng bảng họ model trong `core/config.py` |
+| `JUDGE_MODEL_A`, `JUDGE_MODEL_B`, `JUDGE_MODEL_C` | (bắt buộc khi chấm nhãn) | Giám khảo LLM, khác họ với `LLM_MODEL`; kiểm bằng bảng họ model trong `core/llm/judges.py` (T07) |
 | `JUDGE_API_KEY` | rỗng | Khóa API cho giám khảo; chỉ gửi văn bản đã ẩn danh hoặc giả lập |
 | `GENERATOR_MODEL` | (bắt buộc khi sinh D4) | Model sinh CV giả lập |
-| `LLM_BUDGET_USD` | (bắt buộc khi gọi API) | Trần chi phí; script dừng trước khi vượt |
+| `LLM_BUDGET_USD` | (bắt buộc khi gọi API) | Trần chi phí của **cả dự án**, cộng dồn mọi lượt gọi trả phí qua sổ chi phí (§9.1); lượt hoặc đợt làm tổng vượt trần bị từ chối trước khi gọi |
 
 ## 9. Lớp LLM
 
@@ -345,6 +345,11 @@ def complete_json(prompt_id: str, variables: dict, schema: type[BaseModel],
 - Ghi log có cấu trúc: prompt_id, prompt_version, model, token vào/ra, thời gian, lỗi (F10.3).
 - Từ chối chạy nếu `LLM_MODE=api` và dữ liệu không được phép (NFR-2).
 - Có `FakeLLM` trong `tests/fakes/` trả JSON cố định theo prompt_id để test không cần model.
+- Mọi lượt gọi có tính tiền (giám khảo, bộ sinh, `LLM_MODE=api`) đi qua sổ chi phí (§9.1).
+
+### 9.1 Sổ chi phí
+
+`core/llm/budget.py` (T07) giữ một sổ chung cho cả dự án ở `data/costs/ledger.jsonl` (commit được, không chứa khóa). `complete_json` ở nhánh trả phí gọi `reserve(estimate)` trước khi gửi và `record(actual)` sau khi nhận; script chạy theo đợt gọi `preflight(task, n_calls, ...)` trước lượt đầu. Lượt hoặc đợt làm tổng đã chi + đang giữ chỗ vượt `LLM_BUDGET_USD` bị từ chối bằng `BudgetExceeded`, không gọi API. Giá và ước lượng token theo model nằm trong `eval/judges.yaml`. Lượt `LLM_MODE=local` không vào sổ. Chi tiết ngân sách theo đợt ở `docs/LABELING.md` §9.
 
 ## 10. Lưu trữ file
 
@@ -358,4 +363,5 @@ data/
   labels/         # labels.csv
   splits/         # split_<version>.json
   runs/           # kết quả thí nghiệm theo run_id
+  costs/          # ledger.jsonl: sổ chi phí API cả dự án (commit)
 ```
