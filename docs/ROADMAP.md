@@ -2,6 +2,8 @@
 
 Không gắn ngày. Mỗi giai đoạn kết thúc bằng một đầu ra kiểm tra được ("cổng"); chỉ sang giai đoạn sau khi qua cổng, trừ các việc được đánh dấu chạy song song. Làm hết P1 trước; P2, P3 chỉ sau khi có bảng so sánh.
 
+Danh sách task chi tiết cho agent và việc của nhóm (H01–H05) ở `docs/TASKS.md`.
+
 ## Phân công
 
 | Thành viên | Module chính | Việc cụ thể |
@@ -28,13 +30,13 @@ Không gắn ngày. Mỗi giai đoạn kết thúc bằng một đầu ra kiểm
 - M2: F2.1, F2.2, F2.3 (P1).
 - Tải D1, D2, D3; data card; loại trùng; ẩn danh. Bắt đầu soạn D4 (JD, CV giả lập).
 - EDA bản đầu.
-- **Cổng 1:** `POST /cvs` với một fixture lưu được bản ghi `uploaded`; toàn bộ kho CV (D1 + CV có sẵn của D4) đã `indexed`; test NFR-1 xanh; recall PII email/SĐT ≥ 95% trên 20 CV gán tay.
+- **Cổng 1:** `POST /cvs` với một fixture lưu được bản ghi `uploaded`; toàn bộ kho CV (D1 + CV có sẵn của D4, H01) đã `indexed`; test không lộ PII vào prompt và vào log xanh; recall PII email/SĐT ≥ 95% trên 20 CV gán tay (H02, T26).
 
 ## Giai đoạn 2 — Baseline và gán nhãn
 
 - F5.1 (M-A), M-B, F5.9 một phần; F9.1, F9.2 (P1); khung `eval.report`.
 - M8: F8.1–F8.6; calibration 30 cặp; gán nhãn D4; chia tập D1 và D4.
-- **Cổng 2:** P@k, nDCG@k của M-A và M-B trên val của D1 và D4; kappa ≥ 0,6; file chia tập đã commit.
+- **Cổng 2:** P@k, nDCG@k của M-A và M-B trên val của D1 và D4 (T39; hai phương pháp này dùng toàn văn JD nên không cần F4.2 ở giai đoạn 3); kappa ≥ 0,6 (H03); file chia tập đã commit.
 
 ## Giai đoạn 3 — LLM và RAG
 
@@ -49,12 +51,12 @@ Không gắn ngày. Mỗi giai đoạn kết thúc bằng một đầu ra kiểm
 
 - Streamlit 4 trang theo `specs/ui.md`, ban đầu dùng dữ liệu giả lập và API giả; nối API thật khi GĐ 3 xong.
 - F10.1–F10.3 (P1); F6.4 tóm tắt và F6.5 tô sáng (P2 trong thiết kế, nhưng bắt buộc trước Cổng 4 vì kịch bản demo cần); F10.4, F10.5 (P2) nếu kịp.
-- **Cổng 4:** kịch bản demo §6 của `specs/ui.md` chạy hết 7 bước.
+- **Cổng 4:** kịch bản demo §6 của `specs/ui.md` chạy hết 7 bước, xác nhận bằng script API, test `AppTest` cho tóm tắt, tô sáng, trang Đánh giá, và checklist thao tác tay (T66).
 
 ## Giai đoạn 5 — Đánh giá cuối
 
 - Chốt cấu hình trên val, tag `eval-final`.
-- Chạy test một lần cho M-A…M-D (và M-D' nếu có); F9.3, F9.4, F9.5, F9.6, F9.8; F9.7 (P2); ablation F9.9 (P3) trên val.
+- Chạy test một lần cho mỗi cặp bộ dữ liệu × phương pháp (M-A…M-D, và M-D' nếu có); F9.3, F9.4, F9.5, F9.8 (P1) và F9.6 kiểm định thống kê (P2 trong thiết kế, nhưng **bắt buộc trước Cổng 5** vì bảng so sánh cần khoảng tin cậy); F9.7, F9.9 chỉ khi có thời gian (B13, B14).
 - Chạy D2.
 - **Cổng 5:** `reports/<date>/comparison.md` sinh tự động đủ cột; bảng thiên lệch; bảng lỗi đã điền nguyên nhân.
 
@@ -66,7 +68,7 @@ Không gắn ngày. Mỗi giai đoạn kết thúc bằng một đầu ra kiểm
 
 ## Việc P2/P3 làm sau khi có bảng so sánh
 
-F1.11, F2.4–F2.6, F3.3, F3.4, F4.5–F4.6 (nếu chưa), F5.10, F5.11, F6.6, F7.6, F8.7, F9.6–F9.9, F10.4, F10.5; mở rộng EXT-OCR, EXT-NLI; fine-tune nhẹ cross-encoder hoặc LoRA model ~4B (ngoài phạm vi chính).
+F1.11, F2.4–F2.6, F3.3, F3.4, F4.5–F4.6 (nếu chưa), F5.10, F5.11, F6.6, F7.6, F8.7, F9.7, F9.9, F10.4, F10.5; mở rộng EXT-OCR, EXT-NLI; fine-tune nhẹ cross-encoder hoặc LoRA model ~4B (ngoài phạm vi chính).
 
 ## Danh sách P1 (51 chức năng) để theo dõi
 

@@ -10,6 +10,7 @@ FastAPI tự sinh OpenAPI ở `/docs` và `/openapi.json`; file này là hợp �
 - **Job nền:** endpoint chạy lâu trả `202 {"job_id": "...", "status": "queued"}`; xem tiến độ ở `GET /jobs/{job_id}`.
 - **Phân trang:** `?limit=50&offset=0`, trả `{"items": [...], "total": n}`.
 - **ID:** xem `docs/ARCHITECTURE.md` §5.
+- **Metadata kết quả LLM:** `GET /cvs/{cv_id}/extracted` và `POST /jds/{jd_id}/analyze` trả `{"data": ..., "meta": {"prompt_version", "model", "created_at"}}`. `data` theo schema công khai, không chứa `prompt_version` (F10.2).
 
 ## 2. Hệ thống
 
@@ -27,7 +28,7 @@ FastAPI tự sinh OpenAPI ở `/docs` và `/openapi.json`; file này là hợp �
 | POST | `/cvs` | Upload nhiều file (`files[]`), trường `source` tùy chọn | F1.1 → job ingestion |
 | GET | `/cvs` | Danh sách CV, lọc `?status=` | |
 | GET | `/cvs/{cv_id}` | Metadata + `anon_text` + sections | |
-| GET | `/cvs/{cv_id}/extracted` | ExtractedCV | F2.1 |
+| GET | `/cvs/{cv_id}/extracted` | `{data: ExtractedCV, meta}` | F2.1, F10.2 |
 | GET | `/cvs/{cv_id}/contact` | Giải ẩn danh (ghi log, cần header `X-Confirm: yes`) | F1.5 |
 | DELETE | `/cvs/{cv_id}` | Xóa toàn bộ dữ liệu liên quan | F1.11 |
 
@@ -57,7 +58,7 @@ FastAPI tự sinh OpenAPI ở `/docs` và `/openapi.json`; file này là hợp �
 |---|---|---|---|
 | POST | `/jds` | `{"title", "text"}` hoặc multipart `file` | F4.1 |
 | GET | `/jds`, `/jds/{jd_id}` | Danh sách / chi tiết, mọi version | |
-| POST | `/jds/{jd_id}/analyze` | Tách yêu cầu → bản nháp (`version=0`) theo `jd_requirements.schema.json` | F4.2, F4.3, F4.6 |
+| POST | `/jds/{jd_id}/analyze` | Tách yêu cầu → `{data: <jd_requirements.schema.json, version=0>, meta}` | F4.2, F4.3, F4.6, F10.2 |
 | PUT | `/jds/{jd_id}/requirements` | Ghi đè danh sách yêu cầu nháp | F4.4 |
 | POST | `/jds/{jd_id}/lock` | Khóa → `{"jd_id","version","locked_at"}` | F4.4 |
 | GET | `/jds/{jd_id}/versions/{version}` | Yêu cầu của một version | |

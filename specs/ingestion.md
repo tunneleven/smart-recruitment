@@ -122,12 +122,13 @@ Xem `specs/anonymization.md`.
 ## 4. Lỗi chung và chịu lỗi
 
 - Mỗi CV xử lý trong khối try riêng; một CV lỗi → `failed` với `error` ngắn, các CV khác vẫn chạy (NFR-6).
-- Bước LLM (M2) lỗi không làm CV `failed`: dùng fallback F2.6 và gắn cờ `extraction_fallback`.
+- Bước LLM (M2) lỗi không làm CV `failed`: dùng fallback F2.6a (hoặc F2.6 khi đã có) và gắn cờ `extraction_fallback`.
 - Ghi log thời gian từng bước để tính giây/CV (F9.3).
 
 ## 5. Test tích hợp
 
-- IT-M1-1: tải 5 fixture (2 VI, 2 EN, 1 scan) → 4 `indexed`, 1 `needs_ocr`, trong < 2 phút với fake LLM.
+- IT-M1-1: tải 5 fixture `cv_synth_01_vi.docx`, `cv_synth_03_vi.docx`, `cv_synth_02_en.pdf`, `cv_synth_04_en.pdf`, `cv_scan_no_text.pdf` → 4 `indexed`, 1 `needs_ocr`, không file nào bị coi là trùng, trong < 2 phút với fake LLM. (`cv_injection_hidden.pdf` không dùng ở đây vì sau khi bỏ chữ trắng nó trùng nội dung với `cv_synth_02_en`.)
+- IT-M1-3 (AC10.3.2): sau IT-M1-1, đọc toàn bộ log JSON lines; không dòng nào chứa giá trị trong `expected/pii_values.json`. Test này khác IT-M1-2: IT-M1-2 kiểm prompt, IT-M1-3 kiểm log.
 - IT-M1-2: kiểm tra NFR-1 — fake LLM ghi lại mọi prompt; không prompt nào chứa email, SĐT hay tên thật trong fixture.
 
 ## EXT-OCR — Mở rộng tùy chọn: OCR cho CV ảnh (chưa có trong tài liệu thiết kế)

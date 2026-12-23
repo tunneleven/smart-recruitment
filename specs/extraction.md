@@ -34,7 +34,7 @@ def extract_cv(cv_id: str, anon_text: str, sections: list[Section]) -> Extractio
 - **Quy tắc:** parse JSON (bỏ rào ```json nếu có) → validate Pydantic → lỗi thì gọi lại, thêm vào prompt dòng "Lần trước lỗi: <thông báo lỗi Pydantic rút gọn ≤ 500 ký tự>. Trả lại JSON đúng schema." Tối đa `LLM_MAX_RETRIES=2` lần gọi lại (tổng 3 lượt).
 - **AC:**
   - AC2.2.1 FakeLLM trả JSON sai ở lượt 1, đúng ở lượt 2 → `valid=true`, đúng 2 lượt gọi.
-  - AC2.2.2 FakeLLM luôn trả sai → đúng 3 lượt gọi, `valid=false`, chuyển sang F2.6.
+  - AC2.2.2 FakeLLM luôn trả sai → đúng 3 lượt gọi, `valid=false`, chuyển sang fallback tối giản F2.6a (P1); khi F2.6 đầy đủ đã làm thì dùng F2.6.
   - AC2.2.3 Lượt gọi lại có chứa thông báo lỗi lượt trước.
 
 ### F2.3 — Chuẩn hóa kỹ năng (P1, dùng chung với F4.3)
@@ -63,7 +63,14 @@ def extract_cv(cv_id: str, anon_text: str, sections: list[Section]) -> Extractio
   - AC2.5.1 Evidence bịa ("10 năm Kubernetes") → `unverified=true`.
   - AC2.5.2 Evidence khác CV chỉ ở khoảng trắng → `unverified=false`.
 
-### F2.6 — Trích xuất bằng rule (fallback) (P2)
+### F2.6a — Fallback tối giản (P1)
+- **Lý do:** AC2.2.2 cần một đường lui khi LLM lỗi hẳn, nên phần nhỏ nhất của F2.6 được làm ở P1; phần còn lại giữ P2.
+- **Đầu vào:** `anon_text`. **Đầu ra:** ExtractedCV chỉ có `skills`: quét `tokenize(anon_text)` (F1.10) với tên và alias trong từ điển (khớp exact và synonym, không fuzzy), mỗi kỹ năng một lần, `evidence` là dòng chứa kỹ năng; các mảng khác rỗng; `total_years=null`; `method="rule"`, cờ `extraction_fallback`.
+- **AC:**
+  - AC2.6a.1 Với `cv_synth_01_vi` và LLM luôn lỗi, `skills` chứa `python`, `django`, `postgresql`, `docker`.
+  - AC2.6a.2 Kết quả qua validate schema; mọi `evidence` có trong `anon_text`.
+
+### F2.6 — Trích xuất bằng rule (fallback đầy đủ) (P2)
 - **Đầu vào:** `anon_text`, sections. **Đầu ra:** ExtractedCV tối giản: `skills` (quét từ điển + alias trên token, ưu tiên mục `skills`), `total_years` ước lượng từ regex khoảng năm ("2019 - 2022", "03/2021 – nay") trong mục `experience`; `method="rule"`, cờ `extraction_fallback`.
 - **AC:**
   - AC2.6.1 Với `cv_synth_01_vi` và LLM lỗi, kết quả có ít nhất các kỹ năng có trong mục Kỹ năng của CV.

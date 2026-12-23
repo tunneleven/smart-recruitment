@@ -12,6 +12,8 @@ JSON Schema (draft 2020-12) là nguồn chuẩn của cấu trúc dữ liệu. P
 | `label.schema.json` | Nhãn cặp CV–JD | F8.2–F8.7 |
 | `run_config.schema.json` | File cấu hình thí nghiệm | F9.1 |
 
+`prompt_version` không nằm trong `extracted_cv` và `jd_requirements`; nó là metadata nội bộ và nằm ở `meta` của response API (`specs/admin.md` F10.2).
+
 Quy tắc khi sửa: đổi schema, Pydantic model, fixture và (nếu là đầu ra LLM) prompt trong cùng một commit; tăng version prompt nếu schema đầu ra LLM đổi.
 
 Kiểm tra nhanh:

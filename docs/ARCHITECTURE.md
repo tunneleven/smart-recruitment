@@ -217,7 +217,7 @@ flowchart TD
 
 ## 5. Mô hình dữ liệu
 
-12 thực thể. Bảng ánh xạ PII tách riêng khỏi mọi thứ LLM được đọc.
+12 thực thể nghiệp vụ, cộng bảng metadata `JDAnalysis`. Bảng ánh xạ PII tách riêng khỏi mọi thứ LLM được đọc.
 
 ```mermaid
 erDiagram
@@ -244,6 +244,7 @@ erDiagram
 | ExtractedCV | cv_id, data, model, prompt_version, valid | `data` theo `schemas/extracted_cv.schema.json` |
 | Skill | skill_id, name, category, aliases[], parent_id, related_ids[] | Lưu YAML trong `data/skills/`, nạp vào DB khi khởi động |
 | JobDescription | jd_id, version, title, text, locked_at | Mỗi lần chốt tạo version mới |
+| JDAnalysis | jd_id, version, prompt_version, model, created_at | Metadata mỗi lần chạy F4.2; không nằm trong schema công khai (F10.2) |
 | JDRequirement | req_id, jd_id, version, type, text, skill_id, min_years, priority, weight, excluded_reason | `schemas/jd_requirements.schema.json` |
 | ScreeningRun | run_id, jd_id, jd_version, method, N, k, models, prompt_version, started_at, duration_s, tokens | |
 | MatchResult | run_id, cv_id, rank, final_score, stage_scores, flags[], summary | `schemas/match_result.schema.json` |

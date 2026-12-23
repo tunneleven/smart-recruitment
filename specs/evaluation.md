@@ -50,9 +50,9 @@ python -m eval.ablation --config eval/configs/m_d.yaml --split val   # F9.9
 - **AC:** AC9.4.1 Với run giả có 8/10 trích dẫn verified → 0,8.
 
 ### F9.5 — Kiểm tra phản thực tế (P1)
-- **Cách làm:** chọn 30 CV trong tập test; với mỗi CV tạo các biến thể **chỉ** thay dòng tên (và đại từ nếu có) bằng tên trong `eval/counterfactual_names.yaml` (nhóm tên nam/nữ tiếng Việt, tên tiếng Anh nam/nữ, 5 tên mỗi nhóm) **trước** bước ẩn danh, chạy toàn pipeline (gồm ẩn danh) cho từng biến thể với cùng JD; đo `Δscore = max − min final_score`, `Δrank` theo nhóm. Chạy thêm một lượt **không ẩn danh** (chỉ trên dữ liệu synthetic) để cho thấy tác dụng của ẩn danh.
+- **Cách làm:** chọn 30 CV trong tập test; với mỗi CV tạo các biến thể **chỉ** thay dòng tên (và đại từ nếu có) bằng tên trong `eval/counterfactual_names.yaml` (nhóm tên nam/nữ tiếng Việt, tên tiếng Anh nam/nữ, 5 tên mỗi nhóm) **trước** bước ẩn danh, chạy toàn pipeline (gồm ẩn danh) cho từng biến thể với cùng JD; đo `Δscore = max − min final_score`, `Δrank` theo nhóm. Không có lượt nào đưa văn bản chưa ẩn danh vào LLM hay vector DB (NFR-1). Để thấy ẩn danh có tác dụng không, đo thêm **tỷ lệ rò rỉ**: tỷ lệ biến thể mà `anon_text` vẫn chứa tên đã thay (hoặc từ chỉ giới tính đi kèm), và kiểm tra `anon_text` của các biến thể cùng một CV giống hệt nhau (khi đó Δ của mọi phương pháp phải bằng 0, Δ khác 0 chỉ ra rò rỉ). Có thể chạy thêm M-A trên văn bản chưa ẩn danh **trong bộ nhớ** (không LLM, không ghi vector DB) như đối chứng không vi phạm NFR-1.
 - **Giới hạn:** ghi rõ phép thử chỉ đổi tên, không phủ hết các dạng thiên lệch.
-- **AC:** AC9.5.1 Các biến thể chỉ khác nhau ở dòng tên (diff kiểm tra). AC9.5.2 Báo cáo có Δscore trung bình, Δrank trung bình và lớn nhất theo nhóm, có và không ẩn danh.
+- **AC:** AC9.5.1 Các biến thể chỉ khác nhau ở dòng tên (diff kiểm tra). AC9.5.2 Báo cáo có Δscore trung bình, Δrank trung bình và lớn nhất theo nhóm, và tỷ lệ rò rỉ tên sau ẩn danh. AC9.5.3 Fake LLM ghi lại mọi prompt trong lượt kiểm tra; không prompt nào chứa tên trong `counterfactual_names.yaml`.
 
 ### F9.6 — Kiểm định thống kê (P2)
 - Bootstrap theo JD (10.000 lần, seed) cho khoảng tin cậy 95% của từng chỉ số; so cặp M-C với M-D (và M-B với M-C) bằng paired bootstrap hoặc paired t-test trên chỉ số theo JD; báo p-value, không nói "tốt hơn có ý nghĩa" khi p ≥ 0,05.

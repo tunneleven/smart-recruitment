@@ -1,0 +1,29 @@
+DAVID NGUYEN
+Data Engineer
+Email: david.nguyen.synth@example.com | Phone: +84 938 222 333
+Address: 18 Le Loi Street, District 1, Ho Chi Minh City
+Date of birth: 05/06/1996
+
+Summary
+Data engineer with 4 years of experience building batch and streaming data pipelines in Python and SQL.
+
+Work Experience
+Data Engineer – Saigon Logistics Analytics (logistics), 02/2022 – present
+- Built Airflow pipelines that load shipment events from Kafka into a PostgreSQL data warehouse.
+- Wrote PySpark jobs to aggregate daily delivery metrics; deployed jobs in Docker containers on AWS.
+Data Analyst – RetailMind JSC, 08/2020 – 01/2022
+- Wrote SQL reports and Python scripts with pandas for weekly sales dashboards.
+
+Education
+BSc in Information Systems, Ho Chi Minh City University of Technology, 2016 – 2020
+
+Skills
+Python, SQL, PostgreSQL, Apache Airflow, Apache Spark, Kafka, pandas, Docker, AWS
+
+Certifications
+AWS Certified Data Engineer – Associate (2024)
+
+Languages
+English: IELTS 7.0. Vietnamese: native.
+
+Note: synthetic CV for testing, not a real person.

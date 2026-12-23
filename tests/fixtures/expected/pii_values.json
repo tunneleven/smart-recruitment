@@ -61,5 +61,22 @@
       "Giới tính: Nữ"
     ]
   },
+  "cv_0a1b2c04": {
+    "name": [
+      "DAVID NGUYEN"
+    ],
+    "email": [
+      "david.nguyen.synth@example.com"
+    ],
+    "phone": [
+      "+84 938 222 333"
+    ],
+    "address": [
+      "18 Le Loi Street, District 1, Ho Chi Minh City"
+    ],
+    "dob": [
+      "05/06/1996"
+    ]
+  },
   "_note": "Với 'sensitive', nhãn 'Giới tính:' được giữ, chỉ giá trị (Nam/Nữ) bị thay bằng [SENSITIVE]. Kiểm tra AC1.5.1 trên giá trị, không trên nhãn."
 }

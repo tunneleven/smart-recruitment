@@ -10,7 +10,7 @@ Kết quả chính của đề tài là một bảng so sánh 4 phương pháp t
 | RQ2 | Truy xuất lai + cross-encoder có thêm giá trị so với bi-encoder đơn? | M-B vs M-C |
 | RQ3 | LLM chấm rubric có cải thiện xếp hạng so với cross-encoder, và tốn thêm bao nhiêu? | M-C vs M-D |
 | RQ4 | Giải thích của LLM trung thực đến đâu trước và sau xác minh trích dẫn? | Faithfulness, claim correctness |
-| RQ5 | Xếp hạng có thay đổi khi chỉ đổi tên/giới tính không, và ẩn danh giúp bao nhiêu? | Δscore, Δrank |
+| RQ5 | Xếp hạng có thay đổi khi chỉ đổi tên/giới tính không, và ẩn danh có che hết tên đã đổi không? | Δscore, Δrank, tỷ lệ rò rỉ tên |
 | RQ6 | Model local ~4B kém model API bao nhiêu? | M-D vs M-D' |
 
 ## 2. Phương pháp so sánh
@@ -38,7 +38,7 @@ params: {top_n: 20, top_n_llm: 20, retrieve_top_chunks: 100, rrf_k: 60, bm25_wei
 seed: 13
 ```
 
-Với bộ D1 (cặp có sẵn), yêu cầu JD lấy từ F4.2 chạy tự động, **không** chỉnh tay (để công bằng giữa các JD); với D4 dùng yêu cầu đã được nhóm duyệt. Ghi rõ điều này.
+M-A và M-B so CV với **toàn văn JD** (sau F1.4), không cần danh sách yêu cầu, nên chạy được ngay ở giai đoạn 2 mà không cần F4.2. Danh sách yêu cầu chỉ cần cho M-C, M-D, M-D': với bộ D1 (cặp có sẵn), yêu cầu lấy từ F4.2 chạy tự động, **không** chỉnh tay (để công bằng giữa các JD); với D4 dùng yêu cầu đã được nhóm duyệt. Ghi rõ điều này.
 
 ## 3. Dữ liệu đánh giá
 
@@ -77,7 +77,7 @@ Xem `docs/DATA.md`. Tóm tắt:
 7. Chạy M-A đến M-D (và M-D' nếu có) trên test **một lần** với `--final`.
 8. Báo cáo trung bình kèm khoảng tin cậy bootstrap 95% theo JD; so cặp M-A/M-B, M-B/M-C, M-C/M-D bằng kiểm định paired; nêu p-value.
 9. Faithfulness tự động trên toàn test; claim correctness trên mẫu 50.
-10. Kiểm tra phản thực tế trên 30 CV test, có và không ẩn danh.
+10. Kiểm tra phản thực tế trên 30 CV test: đổi tên/giới tính rồi chạy toàn pipeline có ẩn danh, đo Δscore, Δrank, và đo tỷ lệ rò rỉ tên sau ẩn danh (không có lượt nào đưa CV chưa ẩn danh vào LLM, theo NFR-1).
 11. Phân tích lỗi: 20 cặp sai lớn nhất, phân loại nguyên nhân (trích văn bản, từ đồng nghĩa, truy xuất sót, LLM chấm sai, nhãn sai).
 12. Chạy cấu hình đã chốt trên D2 để xem kết luận có giữ không.
 

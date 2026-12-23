@@ -14,8 +14,8 @@ Thu hẹp từ toàn kho CV xuống top N ứng viên bằng các phương pháp
 
 | `method` | Mã báo cáo | Luồng |
 |---|---|---|
-| `tfidf` | M-A | F5.1 trên toàn văn CV, xếp theo cosine; không rerank |
-| `dense` | M-B | Bi-encoder: embedding JD (toàn văn) với embedding CV (trung bình chunk hoặc max-sim theo chunk, chọn một và ghi trong config, mặc định max-sim); không rerank |
+| `tfidf` | M-A | F5.1 trên toàn văn CV và toàn văn JD, xếp theo cosine; không rerank; không cần danh sách yêu cầu (F4.2) |
+| `dense` | M-B | Không cần F4.2. Bi-encoder: embedding JD (toàn văn) với embedding CV (trung bình chunk hoặc max-sim theo chunk, chọn một và ghi trong config, mặc định max-sim); không rerank |
 | `hybrid_ce` | M-C | F5.2 + F5.3 → F5.4 → F5.5 → F5.6; điểm cuối = điểm cross-encoder gộp theo yêu cầu |
 | `hybrid_ce_llm` | M-D | M-C → F5.7 → F6.2 → F5.8 |
 | `hybrid_ce_llm_api` | M-D' | Như M-D, `LLM_MODE=api`; chỉ chạy trên dữ liệu `public_dataset`/`synthetic` |

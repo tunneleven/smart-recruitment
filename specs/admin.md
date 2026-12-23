@@ -12,7 +12,11 @@
 
 ## F10.2 — Quản lý phiên bản prompt (P1)
 - **Quy ước:** `prompts/<prompt_id>_v<N>.md`, front matter YAML có `id`, `version`, `function`, `schema`, `changelog`. File đã dùng cho một run trên val/test thì **không sửa**, tạo version mới. `prompts/ACTIVE.yaml` chọn version đang dùng cho từng prompt.
-- **Gắn vào kết quả:** mọi ExtractedCV, JDRequirement, MatchResult, QAAnswer lưu `prompt_version` dạng `rerank@1`.
+- **Gắn vào kết quả:** mọi kết quả do LLM sinh ra lưu `prompt_version` dạng `rerank@1`, kèm `model`.
+  - **Nơi lưu:** metadata nội bộ trong CSDL: bản ghi `ExtractedCV` (trường `prompt_version`, `model`) và bản ghi `JDAnalysis` cho mỗi lần chạy F4.2 (`jd_id, version, prompt_version, model, created_at`). `ScreeningRun` lưu cho M5, M6.
+  - **Schema công khai:** `extracted_cv.schema.json` và `jd_requirements.schema.json` mô tả dữ liệu nghiệp vụ, **không** chứa `prompt_version` (đầu ra LLM không tự khai phiên bản). `match_result.schema.json` và `qa_answer.schema.json` giữ trường `prompt_version` như hiện có.
+  - **API:** `GET /cvs/{cv_id}/extracted` và `POST /jds/{jd_id}/analyze` trả `{"data": <đối tượng theo schema>, "meta": {"prompt_version": "...", "model": "...", "created_at": "..."}}` (xem `docs/API.md` §1).
+- **AC10.2.3** Truy ngược được phiên bản: sau khi trích xuất một CV và phân tích một JD bằng FakeLLM với `ACTIVE.yaml` trỏ v1, rồi đổi sang v2 và chạy lại, CSDL có hai bản ghi với `prompt_version` lần lượt `extract_cv@1`, `extract_cv@2` (tương tự `jd_analysis@1`, `@2`); API trả đúng `meta.prompt_version` của bản mới nhất.
 - **AC:** AC10.2.1 Đổi `ACTIVE.yaml` → kết quả mới ghi version mới. AC10.2.2 Hash nội dung file prompt lưu kèm run; sửa file đã có hash trong run → `pytest` (test `test_prompts_immutable`) báo lỗi.
 
 ## F10.3 — Nhật ký xử lý (P1)
