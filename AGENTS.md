@@ -22,6 +22,7 @@ Tài liệu nguồn: tài liệu thiết kế "Thiết kế hệ thống hỗ tr
 | Dữ liệu, gán nhãn | `docs/DATA.md`, `docs/LABELING.md` |
 | Thí nghiệm | `docs/EVALUATION.md` |
 | Làm theo thứ tự nào | `docs/ROADMAP.md` |
+| Chọn việc tiếp theo | `docs/TASKS.md` (task theo thứ tự, có phụ thuộc và lệnh kiểm tra) |
 
 ## 3. Cấu trúc thư mục
 
