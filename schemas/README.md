@@ -1,6 +1,6 @@
 # schemas/
 
-JSON Schema (draft 2020-12) là nguồn chuẩn của cấu trúc dữ liệu. Pydantic model trong `core/schemas.py` phải khớp các schema này; test `tests/test_fixtures_schema.py` kiểm tra mọi fixture trong `tests/fixtures/expected/` validate được.
+JSON Schema (draft 2020-12) là nguồn chuẩn của cấu trúc dữ liệu. Pydantic model trong `core/schemas.py` phải khớp các schema này; test `tests/test_fixtures_schema.py` kiểm tra 8 fixture có schema trong `tests/fixtures/expected/` validate được (`pii_values.json`, `sections.json` không có schema).
 
 | File | Dùng cho | Chức năng |
 |---|---|---|

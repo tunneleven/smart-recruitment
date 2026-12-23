@@ -38,4 +38,4 @@ Mọi CV và JD ở đây là **giả lập**, viết tay cho kiểm thử, khô
 
 ## Kiểm tra
 
-`tests/test_fixtures_schema.py` validate mọi file `expected/*.json` theo schema tương ứng. Chạy `pytest tests/test_fixtures_schema.py -q`.
+`tests/test_fixtures_schema.py` validate 8 file có schema trong `expected/` theo schema tương ứng; `pii_values.json` và `sections.json` không có schema. Chạy `pytest tests/test_fixtures_schema.py -q`.

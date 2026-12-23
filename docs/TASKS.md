@@ -35,11 +35,11 @@ Tổng: 69 task (58 trong giai đoạn 0–6, 11 trong backlog P2/P3 và mở r�
   - **Kiểm tra:** `pytest tests/unit/test_config.py -q`
 
 - [ ] **T02 — Pydantic model khớp JSON schema**
-  - **Mục tiêu:** viết model cho 7 schema trong `schemas/`; test so model với schema bằng cách validate mọi fixture `expected/*.json` qua cả hai.
+  - **Mục tiêu:** viết model cho 7 schema trong `schemas/`; test so model với schema bằng cách validate 8 fixture có schema trong `expected/` qua cả hai.
   - **File:** `core/schemas.py`, `tests/unit/test_schemas_pydantic.py`
   - **Thực hiện:** `schemas/README.md`
   - **Phụ thuộc:** T00
-  - **Nghiệm thu:** mọi fixture trong `tests/fixtures/expected/` parse được bằng model tương ứng; `model.model_dump(mode="json")` validate lại được bằng JSON schema.
+  - **Nghiệm thu:** 8 fixture có schema (danh sách `CASES` trong `tests/test_fixtures_schema.py`) parse được bằng model tương ứng; `model.model_dump(mode="json")` validate lại được bằng JSON schema. `pii_values.json` và `sections.json` không có schema, không thuộc task này (T14, T16 dùng).
   - **Kiểm tra:** `pytest tests/unit/test_schemas_pydantic.py -q`
 
 - [ ] **T03 — CSDL cho 12 thực thể**
@@ -69,7 +69,7 @@ Tổng: 69 task (58 trong giai đoạn 0–6, 11 trong backlog P2/P3 và mở r�
 - [ ] **T06 — Docker Compose**
   - **Mục tiêu:** dịch vụ `api`, `qdrant`, `ollama` (volume model), `ui`; healthcheck; tài liệu lệnh trong README.
   - **File:** `docker-compose.yml`, `Dockerfile`, `README.md`
-  - **Thực hiện:** `AGENTS.md` §4, Cổng 0
+  - **Thực hiện:** `AGENTS.md` §4, Cổng 0 (`pytest -q` xanh và `/health`)
   - **Phụ thuộc:** T05
   - **Nghiệm thu:** `docker compose up -d` rồi `curl localhost:8000/api/v1/health` trả JSON có trạng thái từng dịch vụ.
   - **Kiểm tra:** `docker compose up -d && curl -s localhost:8000/api/v1/health`
@@ -185,7 +185,7 @@ Tổng: 69 task (58 trong giai đoạn 0–6, 11 trong backlog P2/P3 và mở r�
 - [ ] **T23 — Điều phối ingestion và POST /cvs**
   - **Mục tiêu:** `ingest_cv` chạy F1.2 → F1.10 + M2 theo máy trạng thái, mỗi CV một khối try; endpoint `POST /cvs` (job), `GET /cvs`, `GET /cvs/{id}`, `GET /cvs/{id}/extracted`.
   - **File:** `core/ingestion/pipeline.py`, `api/routers/cvs.py`, `tests/integration/test_ingest_pipeline.py`
-  - **Thực hiện:** UC01, UC02, `specs/ingestion.md` §4–§5, NFR-1, NFR-6
+  - **Thực hiện:** UC01, UC02, `specs/ingestion.md` §4–§5, NFR-1, NFR-6, Cổng 1 (kiểm tra upload)
   - **Phụ thuộc:** T10–T19, T22
   - **Nghiệm thu:** IT-M1-1 (4 `indexed`, 1 `needs_ocr`); IT-M1-2 (`test_nfr1_no_pii_reaches_llm`); một CV lỗi không làm dừng lô; LLM lỗi hẳn thì CV vẫn `indexed` với cờ `extraction_fallback` (fallback tối giản: danh sách kỹ năng rỗng cho tới khi làm B03).
   - **Kiểm tra:** `pytest tests/integration/test_ingest_pipeline.py -q`
@@ -299,7 +299,7 @@ Tổng: 69 task (58 trong giai đoạn 0–6, 11 trong backlog P2/P3 và mở r�
   - **File:** `core/jd/analyze.py`, `tests/unit/test_jd_analyze.py`
   - **Thực hiện:** F4.2, F4.3, `prompts/jd_analysis_v1.md`
   - **Phụ thuộc:** T40, T21, T46 (dùng `verify_quote`)
-  - **Nghiệm thu:** AC4.2.1, AC4.2.2, AC4.3.1; AC4.2.3 với model thật (`slow`).
+  - **Nghiệm thu:** AC4.2.1a (đủ 9 yêu cầu, validate schema), AC4.2.2, AC4.3.1; AC4.2.3 với model thật (`slow`). Việc loại `r9` kiểm ở T42.
   - **Kiểm tra:** `pytest tests/unit/test_jd_analyze.py -q`
 
 - [ ] **T42 — Cảnh báo yêu cầu nhạy cảm**
@@ -307,7 +307,7 @@ Tổng: 69 task (58 trong giai đoạn 0–6, 11 trong backlog P2/P3 và mở r�
   - **File:** `core/jd/sensitive.py`, `core/jd/sensitive_terms.yaml`, `tests/unit/test_jd_sensitive.py`
   - **Thực hiện:** F4.6
   - **Phụ thuộc:** T41
-  - **Nghiệm thu:** AC4.6.1, AC4.6.2 (AC4.6.3 kiểm ở T47); `r9` của `jd_backend_vi` có `excluded_reason=gender`.
+  - **Nghiệm thu:** AC4.6.1, AC4.6.2, AC4.2.1b (`r9` của `jd_backend_vi` có `excluded_reason=gender`, còn 8 yêu cầu dùng để chấm); AC4.6.3 kiểm ở T48.
   - **Kiểm tra:** `pytest tests/unit/test_jd_sensitive.py -q`
 
 - [ ] **T43 — Chỉnh và khóa yêu cầu JD**

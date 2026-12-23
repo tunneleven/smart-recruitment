@@ -17,8 +17,8 @@ Không gắn ngày. Mỗi giai đoạn kết thúc bằng một đầu ra kiểm
 - Docker Compose: api, qdrant, ollama. `.env.example`.
 - `core/config.py`, `core/schemas.py` (Pydantic khớp `schemas/*.json`), `core/llm/client.py` với `FakeLLM`, logger F10.3.
 - CSDL: bảng cho 12 thực thể (SQLModel hoặc SQLAlchemy), migration đầu.
-- Test `tests/test_fixtures_schema.py` validate mọi fixture.
-- **Cổng 0:** `POST /cvs` với một fixture lưu được bản ghi `uploaded`; `pytest -q` xanh; `/health` trả trạng thái từng dịch vụ.
+- Test `tests/test_fixtures_schema.py` validate 8 fixture có schema trong `tests/fixtures/expected/`.
+- **Cổng 0:** `pytest -q` xanh; `/health` trả trạng thái từng dịch vụ.
 
 ## Giai đoạn 1 — Dữ liệu và ingestion
 
@@ -27,7 +27,7 @@ Không gắn ngày. Mỗi giai đoạn kết thúc bằng một đầu ra kiểm
 - M2: F2.1, F2.2, F2.3 (P1).
 - Tải D1, D2, D3; data card; loại trùng; ẩn danh. Bắt đầu soạn D4 (JD, CV giả lập).
 - EDA bản đầu.
-- **Cổng 1:** toàn bộ kho CV (D1 + CV có sẵn của D4) đã `indexed`; test NFR-1 xanh; recall PII email/SĐT ≥ 95% trên 20 CV gán tay.
+- **Cổng 1:** `POST /cvs` với một fixture lưu được bản ghi `uploaded`; toàn bộ kho CV (D1 + CV có sẵn của D4) đã `indexed`; test NFR-1 xanh; recall PII email/SĐT ≥ 95% trên 20 CV gán tay.
 
 ## Giai đoạn 2 — Baseline và gán nhãn
 

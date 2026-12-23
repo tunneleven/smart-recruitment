@@ -33,7 +33,8 @@ def build_queries(jd_id: str, version: int) -> list[Query]: ...   # F4.5
 - **Prompt:** `P-JD` (`prompts/jd_analysis_v1.md`), nhiệt độ 0, JSON mode, retry như F2.2.
 - **Quy tắc nguyên tử:** mỗi yêu cầu một kỹ năng hoặc một điều kiện. "3+ năm React hoặc Vue" → một yêu cầu `type=skill`, `text` giữ nguyên, `skill_id=react`, `alt_skill_ids=[vue]`. "Thành thạo Python, Django" → hai yêu cầu. `type ∈ {skill, experience, education, language, certification, other}`; `priority ∈ {must, nice}`: từ "bắt buộc", "yêu cầu", "must", "required" → `must`; "ưu tiên", "là lợi thế", "nice to have", "preferred", "plus" → `nice`; không rõ → `must` cho mục "Yêu cầu", `nice` cho mục "Ưu tiên". `weight` mặc định: must = 3, nice = 1. `source_quote` là câu gốc trong JD.
 - **AC:**
-  - AC4.2.1 FakeLLM trả `expected/jd_backend_requirements.json` → validate schema, đủ 9 yêu cầu, trong đó `r9` ("Ưu tiên ứng viên nam") có `excluded_reason=gender` sau F4.6, còn 8 yêu cầu dùng để chấm.
+  - AC4.2.1a FakeLLM trả `expected/jd_backend_requirements.json` → kết quả validate schema và có đủ 9 yêu cầu `r1`–`r9`, kể cả `r9` ("Ưu tiên ứng viên nam", `type=other`). Không kiểm `excluded_reason` ở bước này.
+  - AC4.2.1b (kiểm ở F4.6) Sau F4.6, `r9` có `excluded_reason=gender` và còn đúng 8 yêu cầu dùng để chấm.
   - AC4.2.2 Mọi `source_quote` có trong JD (verify_quote ≥ 90); yêu cầu có `source_quote` không tìm thấy bị bỏ và ghi cảnh báo.
   - AC4.2.3 (slow) Với 2 JD fixture, model thật tách được ≥ 80% yêu cầu trong file expected (so theo `skill_id`/`type`).
 
@@ -62,3 +63,4 @@ def build_queries(jd_id: str, version: int) -> list[Query]: ...   # F4.5
   - AC4.6.1 JD có "Ưu tiên nam, dưới 30 tuổi" → 2 cảnh báo `gender`, `age`; các yêu cầu đó không vào chấm điểm.
   - AC4.6.2 "Làm việc tại TP. Hồ Chí Minh, Việt Nam" không tạo cảnh báo.
   - AC4.6.3 Yêu cầu có `excluded_reason` không xuất hiện trong prompt P-RERANK.
+  - AC4.2.1b Với `jd_backend_vi`, `r9` có `excluded_reason=gender`, còn 8 yêu cầu dùng để chấm (xem F4.2).
