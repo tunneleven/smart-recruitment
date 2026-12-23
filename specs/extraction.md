@@ -78,4 +78,4 @@ def extract_cv(cv_id: str, anon_text: str, sections: list[Section]) -> Extractio
 
 ## 4. Đánh giá module (F9.7)
 
-50 CV gán tay danh sách `skill_id`; tính Precision/Recall/F1 sau chuẩn hóa cho LLM và cho rule fallback. Xem `docs/EVALUATION.md` §4.
+50 CV có nhãn kỹ năng chuẩn (25 từ đặc tả bộ sinh, 25 do giám khảo LLM, xem `docs/LABELING.md` §7); tính Precision/Recall/F1 sau chuẩn hóa cho LLM và cho rule fallback. Xem `docs/EVALUATION.md` §4.

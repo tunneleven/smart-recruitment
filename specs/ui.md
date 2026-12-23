@@ -32,7 +32,7 @@ Bố cục theo 5 bước của quy trình 5.1, dạng các khối mở/đóng:
 
 ## 4. Trang Gán nhãn (`3_Gan_nhan.py`) — UC09, UC10
 
-Theo `specs/labeling.md` F8.2: chọn tên người chấm ở sidebar; JD trái, CV phải; radio 0–3 kèm mô tả rubric ngắn; ghi chú; "Không chắc"; tiến độ. Tab "Bất đồng" (F8.5): danh sách cặp lệch ≥ 2 mức, chọn nhãn cuối. Tab "Đồng thuận": kappa theo cặp người chấm (F8.4).
+Theo `specs/labeling.md` F8.2: trang chỉ để xem nhãn do giám khảo LLM tạo (không chấm tay); JD trái, CV phải; nhãn và lý do của A, B, C, nhãn cuối; lọc cặp lệch. Tab "Bất đồng" (F8.5): danh sách cặp lệch ≥ 2 mức, chọn nhãn cuối. Tab "Đồng thuận": kappa theo cặp người chấm (F8.4).
 
 ## 5. Trang Đánh giá (`4_Danh_gia.py`) — UC13, UC14
 

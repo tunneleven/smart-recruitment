@@ -42,7 +42,7 @@ pytest tests/test_fixtures_schema.py -q
 ## Những điểm bộ spec bổ sung so với tài liệu thiết kế
 
 - OCR cho CV ảnh vẫn ngoài phạm vi như thiết kế; mô tả thành mở rộng tùy chọn EXT-OCR (`specs/ingestion.md`), kèm chỉ số đo xếp hạng tụt bao nhiêu khi đi qua OCR.
-- Dữ liệu đánh giá chính trên bộ cặp CV–JD tiếng Anh có nhãn sẵn, cộng tập tiếng Việt nhóm tự gán (`docs/DATA.md`).
+- Dữ liệu đánh giá chính trên bộ cặp CV–JD tiếng Anh có nhãn sẵn, cộng tập tiếng Việt gồm CV giả lập và nhãn do hai giám khảo LLM chấm, có phân xử và lưu vết (`docs/DATA.md`, `docs/LABELING.md`). Không có bước gán tay hay chấm tay.
 - Chia tập vừa theo JD (như thiết kế) vừa bảo đảm không CV nào nằm ở hai tập.
 - Kiểm tra câu giải thích bằng NLI là mở rộng tùy chọn EXT-NLI (`specs/explanation.md`).
 - Định dạng file prompt `.md` có front matter thay cho `.txt` trong ví dụ của thiết kế.

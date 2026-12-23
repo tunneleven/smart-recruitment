@@ -1,9 +1,9 @@
-cv_id,jd_id,annotator,grade,note,uncertain,is_final,split,source,original_label,reviewed_by,created_at
-cv_0a1b2c01,jd_1,Tu,3,Đủ mọi yêu cầu bắt buộc,false,false,,team,,,2026-12-23T10:00:00Z
-cv_0a1b2c01,jd_1,Hung,3,,false,false,,team,,,2026-12-23T10:05:00Z
-cv_0a1b2c01,jd_1,consensus,3,,false,true,test,team,,,2026-12-23T11:00:00Z
-cv_0a1b2c02,jd_1,Canh,1,Chủ yếu frontend,false,true,test,team,,,2026-12-23T10:10:00Z
-cv_0a1b2c03,jd_1,Tu,0,Khác nghề,false,true,test,team,,,2026-12-23T10:12:00Z
-cv_0a1b2c02,jd_2,Hung,2,Thiếu Next.js,false,false,,team,,,2026-12-23T10:20:00Z
-cv_0a1b2c02,jd_2,Canh,3,,false,false,,team,,,2026-12-23T10:22:00Z
-cv_0a1b2c02,jd_2,consensus,2,Lệch 1 mức lấy mức thấp hơn,false,true,test,team,,,2026-12-23T11:05:00Z
+cv_id,jd_id,annotator,grade,reason,is_final,split,source,model,prompt_version,judged_at,resolved_by,original_label,created_at
+cv_0a1b2c01,jd_1,judge_a,3,Đủ mọi yêu cầu bắt buộc,false,,llm_judge,judge-model-a,label_judge@1,2026-12-23T10:00:00Z,,,2026-12-23T10:00:00Z
+cv_0a1b2c01,jd_1,judge_b,3,Đáp ứng toàn bộ yêu cầu bắt buộc,false,,llm_judge,judge-model-b,label_judge@1,2026-12-23T10:05:00Z,,,2026-12-23T10:05:00Z
+cv_0a1b2c01,jd_1,consensus,3,Hai giám khảo trùng nhau,true,test,llm_judge,judge-model-a,label_judge@1,2026-12-23T10:06:00Z,,,2026-12-23T10:06:00Z
+cv_0a1b2c02,jd_1,judge_a,1,Chủ yếu frontend,false,,llm_judge,judge-model-a,label_judge@1,2026-12-23T10:10:00Z,,,2026-12-23T10:10:00Z
+cv_0a1b2c02,jd_1,judge_b,2,Có Python và Docker,false,,llm_judge,judge-model-b,label_judge@1,2026-12-23T10:11:00Z,,,2026-12-23T10:11:00Z
+cv_0a1b2c02,jd_1,consensus,1,Python chỉ thực tập 6 tháng,true,test,llm_judge,judge-model-c,label_judge@1,2026-12-23T10:12:00Z,judge_c,,2026-12-23T10:12:00Z
+cv_0a1b2c03,jd_1,consensus,0,Khác nghề,true,test,llm_judge,judge-model-a,label_judge@1,2026-12-23T10:15:00Z,,,2026-12-23T10:15:00Z
+cv_0a1b2c02,jd_2,dataset,2,,true,test,public_dataset,,,,,Good Fit,2026-12-23T10:20:00Z

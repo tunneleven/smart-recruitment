@@ -2,7 +2,7 @@
 
 Không gắn ngày. Mỗi giai đoạn kết thúc bằng một đầu ra kiểm tra được ("cổng"); chỉ sang giai đoạn sau khi qua cổng, trừ các việc được đánh dấu chạy song song. Làm hết P1 trước; P2, P3 chỉ sau khi có bảng so sánh.
 
-Danh sách task chi tiết cho agent và việc của nhóm (H01–H05) ở `docs/TASKS.md`.
+Danh sách task chi tiết cho agent ở `docs/TASKS.md`. Không có bước gán tay hay chấm tay; việc duy nhất của người là quyết định Q01 (model giám khảo, ngân sách API) và duyệt B11.
 
 ## Phân công
 
@@ -11,7 +11,7 @@ Danh sách task chi tiết cho agent và việc của nhóm (H01–H05) ở `doc
 | Nguyễn Ngọc Tú (trưởng nhóm) | M4 (F4.2, F4.5), M5, M7, M9; prompt | Thiết kế, baseline TF-IDF, embedding, hybrid retrieval, cross-encoder, LLM rerank, RAG Q&A, thí nghiệm và kiểm định, tổng hợp báo cáo |
 | Lê Việt Hưng | M1, M2, M3, M8 | Thu thập, ẩn danh, loại trùng, trích văn bản, tách mục, chunking, LLM trích xuất CV, từ điển kỹ năng, EDA, tổ chức gán nhãn và chia tập |
 | Vũ Công Cảnh | M6, M10, giao diện, API | Streamlit 4 trang, FastAPI, hiển thị giải thích và tô sáng CV, cấu hình, log, Docker Compose, kiểm thử, hướng dẫn, slide, kịch bản demo |
-| Cả nhóm | M8 (F8.3–F8.5), M9 (F9.4, F9.8) | Gán nhãn kép, thống nhất nhãn, kiểm tra giải thích bằng tay, phân tích lỗi, viết báo cáo |
+| Cả nhóm | Quyết định Q01, báo cáo | Chọn model giám khảo và ngân sách API (Q01), viết báo cáo, slide. Gán nhãn, chấm giải thích, phân loại lỗi do agent làm bằng giám khảo LLM (quyết định ngày 23/12/2026) |
 
 ## Giai đoạn 0 — Nền tảng
 
@@ -30,13 +30,13 @@ Danh sách task chi tiết cho agent và việc của nhóm (H01–H05) ở `doc
 - M2: F2.1, F2.2, F2.3 (P1).
 - Tải D1, D2, D3; data card; loại trùng; ẩn danh. Bắt đầu soạn D4 (JD, CV giả lập).
 - EDA bản đầu.
-- **Cổng 1:** `POST /cvs` với một fixture lưu được bản ghi `uploaded`; toàn bộ kho CV (D1 + CV có sẵn của D4, H01) đã `indexed`; test không lộ PII vào prompt và vào log xanh; recall PII email/SĐT ≥ 95% trên 20 CV gán tay (H02, T26).
+- **Cổng 1:** `POST /cvs` với một fixture lưu được bản ghi `uploaded`; toàn bộ kho CV (D1 + CV giả lập của D4, D01) đã `indexed`; test không lộ PII vào prompt và vào log xanh; recall PII email/SĐT ≥ 95% trên 20 CV giả lập có PII biết trước (D02, T26).
 
 ## Giai đoạn 2 — Baseline và gán nhãn
 
 - F5.1 (M-A), M-B, F5.9 một phần; F9.1, F9.2 (P1); khung `eval.report`.
 - M8: F8.1–F8.6; calibration 30 cặp; gán nhãn D4; chia tập D1 và D4.
-- **Cổng 2:** P@k, nDCG@k của M-A và M-B trên val của D1 và D4 (T39; hai phương pháp này dùng toàn văn JD nên không cần F4.2 ở giai đoạn 3); kappa ≥ 0,6 (H03); file chia tập đã commit.
+- **Cổng 2:** P@k, nDCG@k của M-A và M-B trên val của D1 và D4 (T39; hai phương pháp này dùng toàn văn JD nên không cần F4.2 ở giai đoạn 3); kappa giữa hai giám khảo LLM ≥ 0,6 và kappa với nhãn D1 ≥ 0,4 (D03); file chia tập đã commit.
 
 ## Giai đoạn 3 — LLM và RAG
 
@@ -51,7 +51,7 @@ Danh sách task chi tiết cho agent và việc của nhóm (H01–H05) ở `doc
 
 - Streamlit 4 trang theo `specs/ui.md`, ban đầu dùng dữ liệu giả lập và API giả; nối API thật khi GĐ 3 xong.
 - F10.1–F10.3 (P1); F6.4 tóm tắt và F6.5 tô sáng (P2 trong thiết kế, nhưng bắt buộc trước Cổng 4 vì kịch bản demo cần); F10.4, F10.5 (P2) nếu kịp.
-- **Cổng 4:** kịch bản demo §6 của `specs/ui.md` chạy hết 7 bước, xác nhận bằng script API, test `AppTest` cho tóm tắt, tô sáng, trang Đánh giá, và checklist thao tác tay (T66).
+- **Cổng 4:** kịch bản demo §6 của `specs/ui.md` chạy hết 7 bước, xác nhận tự động bằng script API, test `AppTest` và ảnh chụp màn hình Streamlit bằng Playwright (T66).
 
 ## Giai đoạn 5 — Đánh giá cuối
 
@@ -64,7 +64,7 @@ Danh sách task chi tiết cho agent và việc của nhóm (H01–H05) ở `doc
 
 - Kiểm thử tích hợp, sửa lỗi; README chạy lại từ đầu trên máy sạch bằng Docker Compose.
 - Báo cáo theo mẫu, slide, diễn tập demo.
-- **Cổng 6:** một thành viên không viết phần đó chạy lại được demo và một run đánh giá theo README.
+- **Cổng 6:** agent dựng container sạch, làm theo README từ đầu, chạy được demo và một run đánh giá (T80).
 
 ## Việc P2/P3 làm sau khi có bảng so sánh
 

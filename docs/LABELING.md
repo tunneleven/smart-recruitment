@@ -1,6 +1,8 @@
 # LABELING — Hướng dẫn gán nhãn cặp CV–JD
 
-Dành cho người gán nhãn (cả nhóm). Phần chức năng phần mềm ở `specs/labeling.md`.
+Quyết định của nhóm (23/12/2026): **không có bước gán tay hay chấm tay**. Mọi nhãn do agent tạo bằng giám khảo LLM theo quy trình ở §6. Hướng dẫn chấm ở §1–§5 vẫn là chuẩn chung: nó được đưa nguyên văn vào prompt giám khảo `prompts/label_judge_v1.md`, nên sửa hướng dẫn thì phải tăng version prompt. Phần chức năng phần mềm ở `specs/labeling.md`.
+
+> **Cảnh báo bắt buộc trong báo cáo:** Nhãn của tập tiếng Việt D4, nhãn kỹ năng chuẩn, nhãn PII của CV giả lập và phần chấm giải thích đều do LLM sinh ra (theo quyết định của nhóm ngày 23/12/2026, không có bước gán tay hay chấm tay). Vì hệ thống được đánh giá cũng dùng LLM, kết quả trên các nhãn này có nguy cơ vòng lặp (circularity): giám khảo và hệ thống có thể cùng thiên lệch. Bộ dữ liệu công khai tiếng Anh với nhãn có sẵn (D1, D2) là thước đo chính; số liệu trên D4 chỉ là bổ trợ.
 
 ## 1. Bạn chấm gì
 
@@ -13,7 +15,7 @@ Với mỗi cặp (JD, CV đã ẩn danh), chọn **mức phù hợp tổng th�
 | 1 | Phù hợp yếu | Có kỹ năng liên quan nhưng thiếu nhiều yêu cầu bắt buộc, hoặc chỉ liệt kê tên kỹ năng không có bối cảnh |
 | 0 | Không phù hợp | Khác nghề, hoặc thiếu gần hết yêu cầu bắt buộc |
 
-## 2. Quy trình cho mỗi cặp (khoảng 2–4 phút)
+## 2. Quy trình cho mỗi cặp
 
 1. Đọc danh sách yêu cầu của JD (đã tách sẵn). Đánh dấu trong đầu các yêu cầu bắt buộc.
 2. Với từng yêu cầu bắt buộc, tìm bằng chứng trong CV và chấm nhẩm theo rubric yêu cầu (`prompts/rubric.md`): 3 met, 2 mostly_met, 1 partial, 0 missing.
@@ -31,7 +33,7 @@ Với mỗi cặp (JD, CV đã ẩn danh), chọn **mức phù hợp tổng th�
 - Yêu cầu bị loại do nhạy cảm trong JD (hiển thị nền vàng).
 - Trường đại học "danh tiếng" hay công ty "lớn" chỉ là bằng chứng khi JD yêu cầu rõ.
 - Hình thức trình bày CV.
-- Điểm của hệ thống: giao diện gán nhãn không hiển thị, đừng mở trang Sàng lọc để xem khi đang gán.
+- Điểm của hệ thống: giám khảo không bao giờ được thấy điểm hay thứ hạng của phương pháp nào.
 
 ## 4. Ca khó và cách xử lý thống nhất
 
@@ -55,15 +57,24 @@ JD fixture `tests/fixtures/jd_backend_vi.txt` (Backend Python, yêu cầu bắt 
 | `cv_synth_02_en` | 1 | Chủ yếu frontend React; Python chỉ 6 tháng thực tập; có Docker trong dự án cá nhân; thiếu Django/FastAPI và PostgreSQL |
 | `cv_synth_03_vi` | 0 | Kế toán, không có kỹ năng lập trình |
 
-Trước khi gán thật, cả nhóm chấm độc lập 30 cặp hiệu chỉnh (calibration) rồi so sánh, thảo luận các cặp lệch, bổ sung ca khó vào §4.
+Ba ví dụ này là few-shot cố định trong prompt giám khảo (chúng là dữ liệu kiểm thử giả lập, không thuộc tập đánh giá).
 
-## 6. Nhãn kép và đồng thuận
+## 6. Quy trình giám khảo LLM
 
-- ≥ 30% cặp do 2 người chấm độc lập (hệ thống tự giao).
-- Kappa có trọng số bậc hai ≥ 0,6 mới gán tiếp; dưới ngưỡng thì họp, sửa tài liệu này, gán lại 30 cặp.
-- Lệch 1 mức: lấy mức thấp hơn. Lệch ≥ 2 mức: cả nhóm họp quyết, ghi lý do.
-- Mỗi người chấm tối đa khoảng 60 cặp/ngày để tránh mệt làm giảm chất lượng.
+1. **Chọn giám khảo (Q01):** hai model giám khảo A và B, mạnh hơn và **khác họ model** với LLM dùng cho M-D (ví dụ M-D chạy Qwen thì A, B không được là Qwen), và khác họ với nhau nếu có thể; model C để phân xử. Cấu hình ở `eval/judges.yaml`. Code từ chối chạy nếu A, B hoặc C cùng họ với `LLM_MODEL` (bảng họ model trong `core/config.py`).
+2. **Dữ liệu được gửi:** chỉ văn bản đã ẩn danh hoặc CV giả lập (NFR-1, NFR-2). Giám khảo không thấy điểm, thứ hạng hay tên phương pháp đã đưa cặp vào pool.
+3. **Hiệu chỉnh trên nhãn công khai (thay cho 30 cặp hiệu chỉnh của người):** A và B chấm 100 cặp lấy ngẫu nhiên (seed) từ tập val của D1. Gộp thang 0–3 về 3 mức của D1 (0 → No Fit, 1–2 → Potential Fit, 3 → Good Fit) và đo kappa trọng số giữa mỗi giám khảo và nhãn D1. Đạt khi cả hai ≥ 0,4; nếu không, sửa prompt (tăng version) và chấm lại, tối đa 3 vòng; sau 3 vòng vẫn dưới ngưỡng thì vẫn tiếp tục nhưng ghi rõ số đo trong báo cáo.
+4. **Chấm độc lập:** A và B chấm **mọi** cặp trong pool của D4, mỗi cặp một lượt gọi, nhiệt độ 0, thứ tự cặp trộn ngẫu nhiên và khác nhau giữa A và B.
+5. **Đồng thuận:** kappa trọng số bậc hai giữa A và B trên toàn bộ cặp phải ≥ 0,6. Dưới ngưỡng: xem lại prompt (tăng version) và chấm lại toàn bộ, tối đa 2 vòng; vẫn dưới ngưỡng thì ghi rõ và tiếp tục.
+6. **Phân xử:** cặp A và B lệch nhau (bất kỳ mức nào) được gửi cho C kèm cả hai nhãn và lý do; nhãn của C là nhãn cuối. Cặp trùng nhau lấy nhãn chung.
+7. **Lưu vết:** mọi nhãn lưu `annotator` (`judge_a`, `judge_b`, `judge_c`, `consensus`), `model`, `prompt_version`, `judged_at`, `source="llm_judge"` theo `schemas/label.schema.json`. Không xóa nhãn của vòng trước khi chấm lại; đánh dấu `is_final=false`.
 
-## 7. Gán tay kỹ năng (F9.7)
+Ngân sách: số lượt gọi dự kiến ≈ 2 × số cặp + số cặp lệch + 200 (hiệu chỉnh). Agent dừng nếu chi phí ước tính vượt `LLM_BUDGET_USD`.
 
-50 CV (25 VI, 25 EN, lấy ngẫu nhiên từ val/test): liệt kê mọi kỹ năng **được nêu rõ** trong CV theo `skill_id` của từ điển; kỹ năng chưa có trong từ điển ghi tên thô. Lưu `data/labels/skills_gold.jsonl`: `{"cv_id": "...", "skill_ids": [...], "unmapped": [...]}`.
+## 7. Nhãn kỹ năng chuẩn (F9.7)
+
+50 CV: 25 CV giả lập của D4 lấy nhãn trực tiếp từ siêu dữ liệu của bộ sinh (danh sách kỹ năng đã cài vào CV, đã kiểm có xuất hiện trong văn bản); 25 CV tiếng Anh của D1 do A và B liệt kê `skill_id` độc lập bằng `prompts/skill_annotate_v1.md`, C phân xử phần khác nhau. Lưu `data/labels/skills_gold.jsonl`: `{"cv_id", "skill_ids", "unmapped", "source": "generator" | "llm_judge", "models", "prompt_version", "judged_at"}`.
+
+## 8. Nhãn PII chuẩn (AC1.5.8)
+
+20 CV giả lập của D4: PII (tên, email, SĐT, địa chỉ, ngày sinh) do bộ sinh chèn vào nên biết chính xác; lưu `data/labels/pii_gold.jsonl` với `source="generator"`. Không dùng LLM để gán PII trên CV thật.

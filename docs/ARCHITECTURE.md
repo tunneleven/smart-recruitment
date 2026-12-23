@@ -325,6 +325,10 @@ Quy tắc: module chỉ gọi nhau qua hàm công khai trong `core/<module>/__in
 | `CITATION_FUZZ_THRESHOLD` | 90 | F6.2 |
 | `MUST_HAVE_PENALTY` | 0.7 | F5.8 |
 | `LLM_MAX_RETRIES` | 2 | F2.2 |
+| `JUDGE_MODEL_A`, `JUDGE_MODEL_B`, `JUDGE_MODEL_C` | (bắt buộc khi chấm nhãn) | Giám khảo LLM, khác họ với `LLM_MODEL`; kiểm bằng bảng họ model trong `core/config.py` |
+| `JUDGE_API_KEY` | rỗng | Khóa API cho giám khảo; chỉ gửi văn bản đã ẩn danh hoặc giả lập |
+| `GENERATOR_MODEL` | (bắt buộc khi sinh D4) | Model sinh CV giả lập |
+| `LLM_BUDGET_USD` | (bắt buộc khi gọi API) | Trần chi phí; script dừng trước khi vượt |
 
 ## 9. Lớp LLM
 

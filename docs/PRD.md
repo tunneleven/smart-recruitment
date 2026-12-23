@@ -30,7 +30,7 @@ Không đặt mục tiêu con số chất lượng trước; mọi số lấy t�
 | Xếp hạng | Truy xuất lai BM25 + embedding, cross-encoder, LLM chấm theo rubric |
 | Giải thích | Kỹ năng khớp, kỹ năng thiếu, trích dẫn nguyên văn từ CV cho mỗi ý |
 | RAG Q&A | Hỏi bằng ngôn ngữ tự nhiên trên kho CV, trả lời kèm nguồn |
-| Đánh giá | 300–500 cặp CV–JD có nhãn do nhóm gán, cộng bộ dữ liệu công khai có nhãn; chia tập không trùng CV |
+| Đánh giá | Bộ dữ liệu công khai tiếng Anh có nhãn sẵn là thước đo chính; cộng 300–500 cặp CV–JD tiếng Việt (CV giả lập) do hai giám khảo LLM chấm, có phân xử (không có bước gán tay); chia tập không trùng CV |
 | Triển khai | Chạy local hoặc một máy có GPU; LLM local (mặc định) hoặc LLM qua API (chỉ dữ liệu đã ẩn danh) |
 
 ### Ngoài phạm vi
@@ -46,7 +46,7 @@ Không đặt mục tiêu con số chất lượng trước; mọi số lấy t�
 | Tác nhân | Vai trò | Use case |
 |---|---|---|
 | Nhà tuyển dụng (Recruiter) | Người dùng cuối, ra quyết định | UC01–UC08, UC15 |
-| Người gán nhãn (Annotator) | Thành viên nhóm chấm mức phù hợp CV–JD | UC09, UC10 |
+| Giám khảo LLM (hệ thống) | Hai model giám khảo A, B và model phân xử C, khác họ với LLM của hệ thống, chấm mức phù hợp CV–JD (quyết định ngày 23/12/2026: không gán tay) | UC09, UC10 |
 | Quản trị/nhà phát triển (Admin) | Cấu hình model, từ điển kỹ năng, chạy đánh giá | UC11–UC14 |
 | Dịch vụ LLM (hệ thống) | Model local Qwen/Gemma ~4B qua Ollama/vLLM, hoặc API | Phục vụ UC03, UC05, UC07, UC08 |
 | Vector DB (hệ thống) | Lưu chunk và vector CV | Phục vụ UC02, UC05, UC08 |
@@ -100,13 +100,13 @@ Mỗi use case ghi tác nhân, điều kiện trước, luồng chính, ngoại 
 - **Chức năng:** F7.1–F7.6.
 
 ### UC09 — Gán nhãn cặp CV–JD
-- **Tác nhân:** Annotator.
-- **Luồng chính:** hệ thống chọn cặp (pooling) → hiển thị JD và CV ẩn danh → chấm 0–3 kèm ghi chú → 30% cặp có người chấm thứ hai độc lập.
-- **Chức năng:** F8.1, F8.2, F8.3, F8.7.
+- **Tác nhân:** Admin khởi chạy; giám khảo LLM A, B chấm.
+- **Luồng chính:** hệ thống chọn cặp (pooling) → gửi JD và CV ẩn danh cho A và B độc lập → mỗi giám khảo trả nhãn 0–3 kèm lý do → lưu nhãn kèm model, prompt_version, ngày chấm → trang Gán nhãn hiển thị để xem.
+- **Chức năng:** F8.1, F8.2, F8.3.
 
 ### UC10 — Rà soát bất đồng nhãn
-- **Tác nhân:** Annotator (cả nhóm).
-- **Luồng chính:** tính kappa có trọng số → liệt kê cặp lệch ≥ 2 mức → nhóm thống nhất nhãn cuối.
+- **Tác nhân:** hệ thống (giám khảo C phân xử).
+- **Luồng chính:** tính kappa có trọng số giữa A và B → cặp lệch nhau gửi cho C kèm hai nhãn và lý do → nhãn của C là nhãn cuối → chia tập.
 - **Chức năng:** F8.4, F8.5, F8.6.
 
 ### UC11 — Quản lý từ điển kỹ năng

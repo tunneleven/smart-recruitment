@@ -2,7 +2,7 @@
 
 - **Chức năng:** F9.1–F9.9
 - **Use case:** UC13, UC14
-- **Phụ trách:** Tú (F9.1–F9.3, F9.5–F9.7, F9.9), cả nhóm (F9.4 phần chấm tay, F9.8)
+- **Phụ trách:** agent; phần chấm giải thích và phân loại lỗi dùng giám khảo LLM (không có bước chấm tay, quyết định ngày 23/12/2026)
 - **Thư mục code:** `eval/`
 - **Tài liệu liên quan:** `docs/EVALUATION.md` (thiết kế thí nghiệm), `schemas/run_config.schema.json`
 
@@ -46,7 +46,7 @@ python -m eval.ablation --config eval/configs/m_d.yaml --split val   # F9.9
 
 ### F9.4 — Độ trung thực trích dẫn (P1)
 - **Tự động:** citation faithfulness = số trích dẫn `verified=true` / tổng trích dẫn LLM đưa ra (tính **trước** khi F6.2 lọc).
-- **Chấm tay:** claim correctness trên mẫu 50 giải thích ngẫu nhiên (seed): người kiểm tra đánh dấu từng `reason` đúng/sai/không rõ. Công cụ: `eval/claim_review.py` xuất CSV để chấm.
+- **Chấm bằng giám khảo LLM:** claim correctness trên mẫu 50 giải thích ngẫu nhiên (seed): giám khảo A và B chấm độc lập từng `reason` là correct/incorrect/unclear bằng `prompts/claim_judge_v1.md`, C phân xử chỗ khác nhau; báo tỷ lệ correct và kappa A–B. Công cụ: `eval/claim_review.py`. Mọi điểm chấm lưu `model`, `prompt_version`, `judged_at`.
 - **AC:** AC9.4.1 Với run giả có 8/10 trích dẫn verified → 0,8.
 
 ### F9.5 — Kiểm tra phản thực tế (P1)
@@ -59,11 +59,11 @@ python -m eval.ablation --config eval/configs/m_d.yaml --split val   # F9.9
 - **AC:** AC9.6.1 Hai phương pháp giống hệt → p-value ≈ 1, khoảng chênh lệch chứa 0.
 
 ### F9.7 — Đánh giá trích xuất (P2)
-- 50 CV gán tay `skill_id` (`data/labels/skills_gold.jsonl`); P/R/F1 micro và macro sau chuẩn hóa; tách theo ngôn ngữ CV; so LLM với rule fallback.
+- 50 CV có nhãn kỹ năng chuẩn (`data/labels/skills_gold.jsonl`: 25 từ đặc tả bộ sinh, 25 do giám khảo LLM); P/R/F1 micro và macro sau chuẩn hóa; tách theo ngôn ngữ và theo nguồn nhãn; so LLM với rule fallback.
 - **AC:** AC9.7.1 Hai tập giống nhau → F1 = 1.
 
 ### F9.8 — Phân tích lỗi (P1)
-- Xuất 20 cặp sai lớn nhất (|hạng hệ thống − hạng lý tưởng| lớn nhất, hoặc nhãn 3 nằm ngoài top 10, nhãn 0 trong top 5), kèm phản hồi recruiter (F10.4) nếu có; CSV có cột `cause` để nhóm điền: `text_extraction`, `synonym`, `retrieval_miss`, `llm_misjudge`, `label_error`, `other`.
+- Xuất 20 cặp sai lớn nhất (|hạng hệ thống − hạng lý tưởng| lớn nhất, hoặc nhãn 3 nằm ngoài top 10, nhãn 0 trong top 5), kèm phản hồi recruiter (F10.4) nếu có; cột `cause` do giám khảo LLM điền bằng `prompts/error_cause_v1.md` (A và B độc lập, C phân xử), giá trị: `text_extraction`, `synonym`, `retrieval_miss`, `llm_misjudge`, `label_error`, `other`; lưu kèm `model`, `prompt_version`.
 - **AC:** AC9.8.1 File có đúng 20 dòng (hoặc ít hơn nếu không đủ) và các cột quy định.
 
 ### F9.9 — Ablation (P3)
@@ -72,4 +72,4 @@ python -m eval.ablation --config eval/configs/m_d.yaml --split val   # F9.9
 
 ## 4. Đầu ra báo cáo
 
-`reports/<date>/comparison.md` và `.csv` với các cột: Phương pháp, P@5, P@10, nDCG@10, MRR, Recall@N, Faithfulness, Δrank, Giây/CV, Token/CV, Chi phí/CV — mỗi ô dạng `giá trị [CI95 thấp, cao]`. Không chép số bằng tay vào báo cáo; luôn sinh từ script.
+`reports/<date>/comparison.md` (mở đầu bằng đoạn cảnh báo vòng lặp ở `docs/EVALUATION.md` §7, một bảng cho mỗi bộ dữ liệu, bảng D4 ghi rõ "nhãn do LLM chấm", kèm bảng độ tin cậy giám khảo) và `.csv` với các cột: Phương pháp, P@5, P@10, nDCG@10, MRR, Recall@N, Faithfulness, Δrank, Giây/CV, Token/CV, Chi phí/CV — mỗi ô dạng `giá trị [CI95 thấp, cao]`. Không chép số bằng tay vào báo cáo; luôn sinh từ script.

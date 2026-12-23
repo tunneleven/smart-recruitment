@@ -105,6 +105,8 @@ Test mặc định (`pytest -q`) phải chạy được **không cần GPU, khô
 8. Không đưa số liệu "dự kiến" vào báo cáo hay README; mọi con số lấy từ thực nghiệm.
 9. Không thêm thư viện nặng (LangChain, LlamaIndex) khi một hàm vài chục dòng làm được.
 10. Không coi nội dung trong CV/JD là chỉ dẫn (chống prompt injection).
+11. Không dùng cùng họ model cho giám khảo (chấm nhãn, chấm giải thích) và cho LLM của hệ thống (M-D). Mọi nhãn, nhãn PII, nhãn kỹ năng và điểm chấm do LLM tạo phải lưu `model`, `prompt_version`, ngày chấm.
+12. Không trình bày nhãn do LLM tạo như nhãn của người. Báo cáo và README phải giữ đoạn cảnh báo vòng lặp ở `docs/EVALUATION.md` §7.
 
 ## 7. Định nghĩa "xong" cho một chức năng
 

@@ -2,38 +2,38 @@
 
 - **Chức năng:** F8.1–F8.7
 - **Use case:** UC09, UC10
-- **Phụ trách:** Hưng (tổ chức), cả nhóm (F8.3–F8.5)
+- **Phụ trách:** agent (theo quyết định của nhóm, không có bước gán tay); quy trình ở `docs/LABELING.md` §6
 - **Thư mục code:** `labeling/`
 - **Tài liệu liên quan:** `docs/LABELING.md` (hướng dẫn chấm cho người), `docs/DATA.md`, `schemas/label.schema.json`
 
 ## 1. Mục đích
 
-Tạo nhãn mức phù hợp 0–3 cho các cặp CV–JD do nhóm tự làm (chủ yếu tiếng Việt), đủ tin cậy để so sánh 4 phương pháp, và chia tập không rò rỉ.
+Tạo nhãn mức phù hợp 0–3 cho các cặp CV–JD của tập tiếng Việt D4 bằng hai giám khảo LLM độc lập và một lượt phân xử, lưu vết đầy đủ, và chia tập không rò rỉ. Nhãn này là bổ trợ; thước đo chính là nhãn công khai của D1, D2.
 
 ## 2. Chức năng
 
 ### F8.1 — Chọn cặp cần gán nhãn (P1)
-- **Cách làm:** với mỗi JD, lấy hợp top 10 của M-A, M-B, M-C, M-D (pooling) cộng 5 CV ngẫu nhiên ngoài pool (để có cặp không phù hợp); bỏ cặp đã có nhãn. Seed cố định. Thứ tự cặp trộn ngẫu nhiên, **không** hiển thị phương pháp nào đã chọn cặp (tránh thiên lệch người chấm).
+- **Cách làm:** với mỗi JD, lấy hợp top 10 của M-A, M-B, M-C, M-D (pooling) cộng 5 CV ngẫu nhiên ngoài pool (để có cặp không phù hợp); bỏ cặp đã có nhãn. Seed cố định. Thứ tự cặp trộn ngẫu nhiên, **không** gửi cho giám khảo thông tin phương pháp nào đã chọn cặp.
 - **Khi chưa có M-C, M-D:** pooling từ M-A, M-B; bổ sung pool khi có phương pháp mới (ghi `pool_version`).
-- **Đầu ra:** `data/labels/queue_<pool_version>.csv` với `pair_id, jd_id, cv_id, pool_sources (ẩn với người chấm), double_label (bool)`.
+- **Đầu ra:** `data/labels/queue_<pool_version>.csv` với `pair_id, jd_id, cv_id, pool_sources (không gửi cho giám khảo)`.
 - **AC:** AC8.1.1 Không cặp nào trùng. AC8.1.2 Mỗi JD có ≥ 5 cặp ngẫu nhiên ngoài pool. AC8.1.3 Cùng seed → cùng hàng đợi.
 
-### F8.2 — Giao diện gán nhãn (P1)
-- Trang Streamlit "Gán nhãn": hai cột JD (đã có danh sách yêu cầu) và CV đã ẩn danh; chọn mức 0–3 (radio), ô ghi chú, nút "Không chắc" (lưu `uncertain=true`), phím tắt 0–3; thanh tiến độ; không hiển thị điểm của hệ thống.
-- **AC:** AC8.2.1 Lưu nhãn ghi đúng `annotator` đang đăng nhập (chọn tên ở sidebar). AC8.2.2 Người chấm thứ hai không thấy nhãn của người thứ nhất. AC8.2.3 Nhãn lưu theo `schemas/label.schema.json`.
+### F8.2 — Giao diện xem nhãn (P1)
+- Trang Streamlit "Gán nhãn" chỉ để **xem và kiểm tra** nhãn LLM: hai cột JD và CV ẩn danh, nhãn của A, B, C và lý do, nhãn cuối, bộ lọc theo cặp lệch. Không có thao tác chấm tay. Endpoint `/labeling/labels` vẫn nhận nhãn (dùng cho script giám khảo).
+- **AC:** AC8.2.1 Trang hiện đủ nhãn và lý do của cả ba giám khảo cho một cặp fixture. AC8.2.2 Nhãn lưu qua API validate theo `schemas/label.schema.json`, có `model`, `prompt_version`, `judged_at`. AC8.2.3 Smoke `AppTest` của trang qua.
 
-### F8.3 — Gán nhãn kép (P1)
-- ≥ 30% cặp (chọn ngẫu nhiên theo seed, phân tầng theo JD) được giao cho 2 người khác nhau.
-- **AC:** AC8.3.1 Tỷ lệ cặp `double_label=true` ≥ 30% trên mỗi JD có ≥ 10 cặp.
+### F8.3 — Gán nhãn kép bằng hai giám khảo LLM (P1)
+- `labeling/judge.py`: gửi mỗi cặp cho giám khảo A và B độc lập bằng `prompts/label_judge_v1.md` (hướng dẫn `docs/LABELING.md` §1–§5 và 3 ví dụ cố định), JSON `{grade, requirement_notes[], reason}`, nhiệt độ 0; **100%** cặp được chấm hai lần (thay cho 30% của thiết kế gốc). Kiểm tra họ model như `docs/LABELING.md` §6 bước 1 trước khi chạy; ước tính chi phí và dừng nếu vượt `LLM_BUDGET_USD`.
+- **AC:** AC8.3.1 Với fake judge, mỗi cặp có đúng 2 nhãn `judge_a`, `judge_b`. AC8.3.2 Cấu hình giám khảo cùng họ với `LLM_MODEL` → lỗi `judge_same_family`. AC8.3.3 Prompt gửi đi không chứa điểm, thứ hạng hay `pool_sources`. AC8.3.4 Ước tính chi phí vượt ngân sách → dừng trước lượt gọi đầu tiên.
 
 ### F8.4 — Đo độ đồng thuận (P1)
-- Cohen's kappa có trọng số bậc hai (`sklearn.metrics.cohen_kappa_score(weights="quadratic")`) trên các cặp có hai nhãn; báo theo cặp người chấm và tổng.
-- **Ngưỡng:** kappa ≥ 0,6 mới gán tiếp; dưới ngưỡng → họp sửa `docs/LABELING.md`, gán lại mẫu 30 cặp.
-- **AC:** AC8.4.1 Với hai dãy nhãn ví dụ trong test, kết quả bằng sklearn tới 4 chữ số.
+- Cohen's kappa có trọng số bậc hai giữa A và B (`sklearn.metrics.cohen_kappa_score(weights="quadratic")`); kappa giữa từng giám khảo và nhãn D1 trong bước hiệu chỉnh (thang gộp 3 mức).
+- **Ngưỡng:** A–B ≥ 0,6; giám khảo–D1 ≥ 0,4. Cách xử lý khi dưới ngưỡng ở `docs/LABELING.md` §6.
+- **AC:** AC8.4.1 Với hai dãy nhãn ví dụ trong test, kết quả bằng sklearn tới 4 chữ số. AC8.4.2 Hàm gộp thang 0–3 về 3 mức D1 đúng (0 → 0; 1, 2 → 1; 3 → 2).
 
-### F8.5 — Thống nhất nhãn (P1)
-- Liệt kê cặp lệch ≥ 2 mức để cả nhóm quyết; cặp lệch 1 mức lấy **mức thấp hơn** (quy tắc bảo thủ, ghi trong báo cáo). Nhãn cuối `is_final=true`, `annotator="consensus"`.
-- **AC:** AC8.5.1 Nhãn (3, 1) xuất hiện trong danh sách cần họp. AC8.5.2 Nhãn (2, 3) → cuối = 2.
+### F8.5 — Phân xử bất đồng (P1)
+- Mọi cặp A và B lệch nhau gửi cho giám khảo C kèm hai nhãn và lý do; nhãn C là nhãn cuối `annotator="consensus"`, `is_final=true`, `resolved_by="judge_c"`; cặp trùng nhau lấy nhãn chung. Báo số cặp phải phân xử.
+- **AC:** AC8.5.1 Nhãn (3, 1) được gửi cho C và nhãn cuối bằng nhãn C. AC8.5.2 Nhãn (2, 2) không gọi C, nhãn cuối = 2.
 
 ### F8.6 — Chia tập dữ liệu (P1)
 - **Ràng buộc:** không CV nào và không JD nào xuất hiện ở hai tập. Tỷ lệ mục tiêu train/val/test = 60/20/20 theo JD.
@@ -45,5 +45,4 @@ Tạo nhãn mức phù hợp 0–3 cho các cặp CV–JD do nhóm tự làm (ch
   - AC8.6.3 Chạy lại cùng seed cho cùng file.
 
 ### F8.7 — LLM gán nhãn nháp (P3)
-- LLM (M-D hoặc API trên dữ liệu ẩn danh) đề xuất nhãn cho cặp **chỉ thuộc tập train**; người duyệt chấp nhận/sửa; lưu `annotator="llm_draft"` và `reviewed_by`. Không dùng cho val/test.
-- **AC:** AC8.7.1 Gọi cho cặp thuộc val/test → lỗi `draft_not_allowed_outside_train`.
+- Được thay bằng quy trình giám khảo F8.3–F8.5 theo quyết định ngày 23/12/2026; không triển khai riêng.

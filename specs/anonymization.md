@@ -60,4 +60,4 @@ Ghi chú: giữ tên công ty và trường giúp đánh giá đúng hơn nhưng
 - AC1.5.5 "Giới tính: Nữ" → "Giới tính: [SENSITIVE]"; "Ngày sinh: 01/02/2001" → "Ngày sinh: [DOB]".
 - AC1.5.6 Dòng "Kỹ năng: Java, Flask, Ruby" giữ nguyên.
 - AC1.5.7 PIIMap trên đĩa không chứa chuỗi giá trị gốc ở dạng rõ (grep file DB không ra email fixture).
-- AC1.5.8 Đo trên 20 CV gán tay PII (Hưng gán): recall PII ≥ 95% với email, SĐT; báo cáo recall tên và địa chỉ trong báo cáo (không đặt ngưỡng cứng).
+- AC1.5.8 Đo trên 20 CV giả lập có PII biết trước từ đặc tả của bộ sinh (`data/labels/pii_gold.jsonl`, không gán tay): recall PII ≥ 95% với email, SĐT; báo cáo recall tên và địa chỉ trong báo cáo (không đặt ngưỡng cứng).

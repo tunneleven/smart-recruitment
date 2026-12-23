@@ -130,7 +130,7 @@ Lỗi: `jd_not_locked` (409), `no_indexed_cvs` (409), `api_mode_not_allowed` (40
 | Method | Path | Chức năng |
 |---|---|---|
 | POST | `/labeling/pools` `{"jd_ids": [...], "methods": [...], "random_per_jd": 5, "seed": 13}` | F8.1, F8.3 |
-| GET | `/labeling/next?annotator=Hung` | Cặp tiếp theo cho người chấm (không trả nhãn người khác) — F8.2 |
+| GET | `/labeling/pairs?disagreement=true` | Danh sách cặp kèm nhãn A, B, C để xem — F8.2 |
 | POST | `/labeling/labels` (body theo `label.schema.json`) | F8.2 |
 | GET | `/labeling/agreement` | F8.4 |
 | GET | `/labeling/disagreements` | F8.5 |

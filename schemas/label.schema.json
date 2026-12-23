@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://nhom3.local/schemas/label.schema.json",
   "title": "Label",
-  "description": "Một nhãn mức phù hợp cho cặp CV–JD (M8).",
+  "description": "Một nhãn mức phù hợp cho cặp CV–JD (M8). Nhãn D4 do giám khảo LLM sinh ra (docs/LABELING.md §6); mọi nhãn LLM phải có model, prompt_version, judged_at.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -22,7 +22,7 @@
     },
     "annotator": {
       "type": "string",
-      "description": "Tên người chấm, 'consensus', 'dataset' (nhãn có sẵn) hoặc 'llm_draft'"
+      "description": "'judge_a', 'judge_b', 'judge_c', 'consensus' (nhãn cuối sau phân xử) hoặc 'dataset' (nhãn có sẵn của bộ công khai)"
     },
     "grade": {
       "type": "integer",
@@ -35,10 +35,6 @@
         "string",
         "null"
       ]
-    },
-    "uncertain": {
-      "type": "boolean",
-      "default": false
     },
     "is_final": {
       "type": "boolean"
@@ -53,9 +49,8 @@
     },
     "source": {
       "enum": [
-        "team",
-        "public_dataset",
-        "llm_draft"
+        "llm_judge",
+        "public_dataset"
       ]
     },
     "original_label": {
@@ -65,15 +60,72 @@
       ],
       "description": "Nhãn gốc của bộ công khai, ví dụ 'Good Fit'"
     },
-    "reviewed_by": {
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "model": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Model đã chấm; null với nhãn có sẵn của bộ công khai"
+    },
+    "prompt_version": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Ví dụ label_judge@1"
+    },
+    "judged_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "reason": {
       "type": [
         "string",
         "null"
       ]
     },
-    "created_at": {
-      "type": "string",
-      "format": "date-time"
+    "resolved_by": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "'judge_c' khi nhãn cuối đến từ lượt phân xử"
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "source": {
+            "const": "llm_judge"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "model",
+          "prompt_version",
+          "judged_at"
+        ],
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "prompt_version": {
+            "type": "string"
+          },
+          "judged_at": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  ]
 }

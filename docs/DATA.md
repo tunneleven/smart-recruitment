@@ -9,11 +9,13 @@ Thiết kế cần 3 loại dữ liệu: cặp CV–JD có nhãn để đánh gi
 | D1 | Hugging Face `cnamuangtoun/resume-job-description-fit` | Anh | Cặp CV–JD, nhãn 3 mức No Fit / Potential Fit / Good Fit, đã chia train/test | **Đánh giá chính** của bảng so sánh 4 phương pháp |
 | D2 | Hugging Face `Philseok/resume_fit_data` | Anh | Cặp CV–JD nhỏ, cùng 3 mức nhãn | Tập kiểm tra phụ (độ ổn định kết luận) |
 | D3 | VietJobs (GitHub `VinNLP/VietJobs`, bản HF `dinhieufam/VietJobs`) | Việt | Khoảng 48.000 tin tuyển dụng từ TopCV, có ngành nghề, kỹ năng | Từ điển kỹ năng tiếng Việt; nguồn JD tiếng Việt cho tập nhóm và demo |
-| D4 | Nhóm tự làm | Việt (một phần Anh) | 15–25 JD CNTT, 200–500 CV đã ẩn danh, 300–500 cặp có nhãn 0–3 | Đánh giá trên tiếng Việt; demo |
+| D4 | Agent sinh (D01, D03) | Việt (một phần Anh) | 15–25 JD CNTT từ D3, 200–500 CV giả lập do LLM sinh, 300–500 cặp có nhãn 0–3 do giám khảo LLM chấm | Đánh giá bổ trợ trên tiếng Việt; demo |
 
 Số liệu D1, D2 lấy theo mô tả trên trang dữ liệu (D1: khoảng 8.000 cặp, 642 CV và 280 JD khác nhau; D2: khoảng 334 cặp). Kiểm tra lại khi tải và ghi số thật vào data card (§7); tên cột thực tế cũng cần kiểm tra khi tải.
 
-Tài liệu thiết kế đặt quy mô tập nhãn của nhóm là 300–500 cặp; nếu không đủ thời gian, tối thiểu 150–200 cặp vẫn chạy được bảng so sánh nhưng khoảng tin cậy sẽ rộng, ghi rõ trong báo cáo.
+Tài liệu thiết kế đặt quy mô tập nhãn là 300–500 cặp; nếu ngân sách gọi API không đủ, tối thiểu 150–200 cặp vẫn chạy được bảng so sánh nhưng khoảng tin cậy sẽ rộng, ghi rõ trong báo cáo.
+
+> Nhãn của tập tiếng Việt D4, nhãn kỹ năng chuẩn, nhãn PII của CV giả lập và phần chấm giải thích đều do LLM sinh ra (theo quyết định của nhóm ngày 23/12/2026, không có bước gán tay hay chấm tay). Vì hệ thống được đánh giá cũng dùng LLM, kết quả trên các nhãn này có nguy cơ vòng lặp (circularity): giám khảo và hệ thống có thể cùng thiên lệch. Bộ dữ liệu công khai tiếng Anh với nhãn có sẵn (D1, D2) là thước đo chính; số liệu trên D4 chỉ là bổ trợ.
 
 ## 2. Giấy phép và đạo đức
 
@@ -42,12 +44,15 @@ Chỉ dùng làm tập test thứ hai với cấu hình đã chốt trên D1; kh
 3. Chọn 15–25 JD đa dạng vị trí (backend, frontend, data, mobile, QA, DevOps) làm JD cho D4; chuẩn hóa định dạng, bỏ thông tin công ty nếu không cần.
 4. Thống kê độ dài JD, số yêu cầu trung bình cho EDA.
 
-### D4 — tập tiếng Việt của nhóm
-- **JD:** từ D3 (bước 3) và JD nhóm tự viết.
-- **CV:** (a) CV thật có đồng ý; (b) CV giả lập do LLM sinh theo khung: chọn vị trí, cấp độ (fresher/junior/middle/senior), số năm, 4–10 kỹ năng từ từ điển, 1–3 vị trí làm việc, học vấn; thêm nhiễu thực tế (lỗi chính tả nhẹ, trộn tiếng Anh, CV hai cột). Phân bố mức phù hợp được kiểm soát để có đủ cặp mức 0–3. Prompt sinh CV lưu ở `scripts/synth/` có version.
-- **Kiểm tra CV giả lập:** đọc tay 10% CV sinh ra, bỏ CV vô lý (mốc thời gian sai, kỹ năng mâu thuẫn).
-- **Gán nhãn:** theo `docs/LABELING.md`, pooling F8.1.
-- **Cảnh báo thiên lệch dữ liệu:** CV giả lập do LLM viết có văn phong đồng đều, có thể làm phương pháp LLM có lợi; báo cáo chỉ số tách riêng CV thật và CV giả lập nếu có đủ CV thật (≥ 30).
+### D4 — tập tiếng Việt (agent sinh)
+Theo quyết định ngày 23/12/2026, không có bước gán tay; agent làm mọi bước.
+- **JD (D01):** 15–25 JD từ D3 (bước 3), đa dạng vị trí.
+- **CV (D01):** 200–500 CV giả lập do `GENERATOR_MODEL` sinh bằng `prompts/synth_cv_v1.md` theo đặc tả: vị trí, cấp độ (fresher/junior/middle/senior), mốc thời gian, 4–10 kỹ năng lấy từ từ điển, học vấn, PII giả (email `@example.com`), nhiễu thực tế (lỗi chính tả nhẹ, trộn tiếng Anh, một phần xuất ra DOCX/PDF hai cột). Đặc tả từng CV lưu ở `data/team/synth_meta.jsonl` cùng `model`, `prompt_version`, ngày sinh. Phân bố mức phù hợp với từng JD được kiểm soát qua đặc tả để có đủ cặp mức 0–3. CV thật chỉ dùng nếu nhóm cung cấp kèm đồng ý.
+- **Kiểm tra tự động CV giả lập:** mọi kỹ năng trong đặc tả xuất hiện trong văn bản (so khớp theo từ điển và alias); PII trong đặc tả xuất hiện đúng; mốc thời gian không chồng vô lý; CV hỏng thì sinh lại (tối đa 3 lần) rồi bỏ.
+- **Nhãn (D03):** hai giám khảo LLM và lượt phân xử theo `docs/LABELING.md` §6, sau pooling F8.1.
+- **Nhãn PII và kỹ năng chuẩn (D02, D04):** lấy từ đặc tả của bộ sinh, xem `docs/LABELING.md` §7–§8.
+- **Họ model:** `GENERATOR_MODEL` nên khác họ với LLM của hệ thống (M-D) để giảm lợi thế văn phong; ghi rõ họ model của bộ sinh, giám khảo và hệ thống trong data card.
+- **Cảnh báo:** CV giả lập do LLM viết có văn phong đồng đều và nhãn do LLM chấm, nên chỉ số trên D4 có thể có lợi cho phương pháp dùng LLM; báo cáo D4 tách riêng, không trộn với D1.
 
 ## 4. Ẩn danh
 
@@ -82,7 +87,9 @@ data/
   team/jd/ cv_raw/          # gitignored
   anonymized/<dataset>/     # anon_text theo cv_id
   labels/labels.csv         # theo schemas/label.schema.json (CSV phẳng)
-  labels/skills_gold.jsonl  # 50 CV gán tay kỹ năng (F9.7)
+  labels/skills_gold.jsonl  # nhãn kỹ năng chuẩn 50 CV (F9.7): 25 từ bộ sinh, 25 do giám khảo LLM
+  labels/pii_gold.jsonl     # PII biết trước của 20 CV giả lập (AC1.5.8)
+  team/synth_meta.jsonl     # đặc tả của từng CV giả lập
   splits/
   skills/skills.yaml
   demo/                     # 10 CV + 2 JD giả lập cho kịch bản demo

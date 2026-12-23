@@ -48,7 +48,7 @@ Xem `docs/DATA.md`. Tóm tắt:
 - **Bảng tiếng Việt:** D4 (15–25 JD, 200–500 CV, 300–500 cặp có nhãn 0–3), chia theo JD 60/20/20, mỗi CV một tập.
 - **Kiểm tra phụ:** D2.
 - Cặp chưa có nhãn được coi là 0, ghi rõ trong báo cáo.
-- 50 CV gán tay kỹ năng để đo trích xuất.
+- 50 CV có nhãn kỹ năng chuẩn (25 từ đặc tả bộ sinh, 25 CV tiếng Anh do giám khảo LLM gán) để đo trích xuất.
 
 ## 4. Chỉ số
 
@@ -59,8 +59,9 @@ Xem `docs/DATA.md`. Tóm tắt:
 | Xếp hạng | MRR | 1 / vị trí CV phù hợp đầu tiên |
 | Truy xuất | Recall@N | Tỷ lệ CV phù hợp lọt vào top N trước rerank (M-C, M-D, trên kho đầy đủ) |
 | Giải thích | Citation faithfulness | Tỷ lệ trích dẫn LLM đưa ra tìm thấy trong CV (tự động, trước khi lọc) |
-| Giải thích | Claim correctness | Tỷ lệ ý đúng trên 50 giải thích do người kiểm tra |
-| Trích xuất | Skill P/R/F1 | So với 50 CV gán tay, sau chuẩn hóa |
+| Giải thích | Claim correctness | Tỷ lệ ý đúng trên 50 giải thích, do hai giám khảo LLM chấm độc lập, C phân xử; báo kèm kappa A–B |
+| Trích xuất | Skill P/R/F1 | So với 50 CV có nhãn kỹ năng chuẩn, sau chuẩn hóa; tách nguồn nhãn (bộ sinh, giám khảo) |
+| Nhãn | Độ tin cậy giám khảo | Kappa A–B trên D4; kappa từng giám khảo với nhãn công khai D1 (thang gộp 3 mức) |
 | Công bằng | Δscore, Δrank | Chênh lệch khi chỉ đổi tên/giới tính; mục tiêu Δrank trung bình gần 0 |
 | Vận hành | Giây/CV, token/CV, chi phí/CV | Từ log F10.3; trung vị và p90 |
 | Ổn định | Tỷ lệ đổi điểm khi chạy lại | 20 CV × 3 lần |
@@ -68,15 +69,15 @@ Xem `docs/DATA.md`. Tóm tắt:
 
 ## 5. Quy trình thí nghiệm
 
-1. Chốt hướng dẫn gán nhãn, gán thử 30 cặp, đạt kappa có trọng số ≥ 0,6 mới gán tiếp.
+1. Hiệu chỉnh giám khảo LLM trên 100 cặp val của D1 (kappa với nhãn D1 ≥ 0,4), rồi A và B chấm toàn bộ pool D4, kappa A–B ≥ 0,6, C phân xử cặp lệch (`docs/LABELING.md` §6).
 2. Chia tập (F8.6), commit file chia tập.
 3. Tinh chỉnh trên val: N, trọng số RRF, prompt, cách gộp embedding. Ghi mọi cấu hình vào MLflow/CSV. Giới hạn: tối đa khoảng 10 cấu hình cho mỗi phương pháp để không "quá khớp" val.
 4. Kiểm tra độ ổn định LLM (20 CV × 3 lần) trên val.
 5. Ablation trên val: bỏ BM25, bỏ HyDE, bỏ từ điển kỹ năng, bỏ xác minh trích dẫn.
-6. Chốt cấu hình, commit, gắn tag git `eval-final`.
+6. Chốt cấu hình theo quy tắc cố định, không cần người quyết: với mỗi phương pháp chọn cấu hình có nDCG@10 trung bình cao nhất trên val của D1; hòa (chênh < 0,005) thì chọn cấu hình rẻ hơn (giây/CV). Ghi cấu hình đã chọn vào `eval/FINAL_CONFIGS.md`, commit, gắn tag git `eval-final`.
 7. Chạy M-A đến M-D (và M-D' nếu có) trên test **một lần** với `--final`.
 8. Báo cáo trung bình kèm khoảng tin cậy bootstrap 95% theo JD; so cặp M-A/M-B, M-B/M-C, M-C/M-D bằng kiểm định paired; nêu p-value.
-9. Faithfulness tự động trên toàn test; claim correctness trên mẫu 50.
+9. Faithfulness tự động trên toàn test; claim correctness trên mẫu 50 do giám khảo LLM chấm.
 10. Kiểm tra phản thực tế trên 30 CV test: đổi tên/giới tính rồi chạy toàn pipeline có ẩn danh, đo Δscore, Δrank, và đo tỷ lệ rò rỉ tên sau ẩn danh (không có lượt nào đưa CV chưa ẩn danh vào LLM, theo NFR-1).
 11. Phân tích lỗi: 20 cặp sai lớn nhất, phân loại nguyên nhân (trích văn bản, từ đồng nghĩa, truy xuất sót, LLM chấm sai, nhãn sai).
 12. Chạy cấu hình đã chốt trên D2 để xem kết luận có giữ không.
@@ -97,9 +98,16 @@ Kèm theo: bảng ablation, bảng chi phí theo tầng, bảng thiên lệch th
 
 ## 7. Diễn giải và giới hạn cần ghi trong báo cáo
 
+**Đoạn cảnh báo bắt buộc** (chép nguyên văn vào đầu `comparison.md`, báo cáo và README; `eval.report` tự chèn):
+
+> Nhãn của tập tiếng Việt D4, nhãn kỹ năng chuẩn, nhãn PII của CV giả lập và phần chấm giải thích đều do LLM sinh ra (theo quyết định của nhóm ngày 23/12/2026, không có bước gán tay hay chấm tay). Vì hệ thống được đánh giá cũng dùng LLM, kết quả trên các nhãn này có nguy cơ vòng lặp (circularity): giám khảo và hệ thống có thể cùng thiên lệch. Bộ dữ liệu công khai tiếng Anh với nhãn có sẵn (D1, D2) là thước đo chính; số liệu trên D4 chỉ là bổ trợ.
+
+- Mọi nhãn và điểm do LLM tạo có `model`, `prompt_version`, ngày chấm; báo cáo liệt kê họ model của bộ sinh CV, của giám khảo A, B, C và của LLM trong M-D, và xác nhận giám khảo khác họ với M-D.
+- Báo kèm độ tin cậy giám khảo: kappa A–B, kappa với nhãn D1, số cặp phải phân xử.
+
 - D1 có thang nhãn 3 mức khác thang 0–3 của nhóm; không so số tuyệt đối giữa hai bảng.
 - Pooling làm nhãn thiên về CV mà các phương pháp đã tìm thấy; cặp chưa có nhãn coi là 0 có thể làm thấp Recall.
-- CV giả lập do LLM viết có thể làm phương pháp LLM có lợi.
+- CV giả lập do LLM viết và nhãn do LLM chấm có thể làm phương pháp LLM có lợi (vòng lặp); D1, D2 với nhãn có sẵn là thước đo chính.
 - Kiểm tra phản thực tế chỉ đổi tên, không phủ hết các dạng thiên lệch (trường học, vùng miền, khoảng trống nghề nghiệp).
 - Kết quả phụ thuộc model ~4B cụ thể và phiên bản prompt; ghi đủ trong `env.json`.
 
