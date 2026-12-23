@@ -18,6 +18,7 @@ Không gắn ngày. Mỗi giai đoạn kết thúc bằng một đầu ra kiểm
 - `core/config.py`, `core/schemas.py` (Pydantic khớp `schemas/*.json`), `core/llm/client.py` với `FakeLLM`, logger F10.3.
 - CSDL: bảng cho 12 thực thể (SQLModel hoặc SQLAlchemy), migration đầu.
 - Test `tests/test_fixtures_schema.py` validate 8 fixture có schema trong `tests/fixtures/expected/`.
+- `app/Home.py` tối giản chỉ hiện trạng thái `/health`, để dịch vụ `ui` trong Docker Compose chạy được từ đầu.
 - **Cổng 0:** `pytest -q` xanh; `/health` trả trạng thái từng dịch vụ.
 
 ## Giai đoạn 1 — Dữ liệu và ingestion
@@ -47,7 +48,7 @@ Không gắn ngày. Mỗi giai đoạn kết thúc bằng một đầu ra kiểm
 ## Giai đoạn 4 — Giao diện và tích hợp (chạy song song với GĐ 2–3)
 
 - Streamlit 4 trang theo `specs/ui.md`, ban đầu dùng dữ liệu giả lập và API giả; nối API thật khi GĐ 3 xong.
-- F10.1–F10.3 (P1); F6.4, F6.5, F10.4, F10.5 (P2) nếu kịp.
+- F10.1–F10.3 (P1); F6.4 tóm tắt và F6.5 tô sáng (P2 trong thiết kế, nhưng bắt buộc trước Cổng 4 vì kịch bản demo cần); F10.4, F10.5 (P2) nếu kịp.
 - **Cổng 4:** kịch bản demo §6 của `specs/ui.md` chạy hết 7 bước.
 
 ## Giai đoạn 5 — Đánh giá cuối
@@ -65,7 +66,7 @@ Không gắn ngày. Mỗi giai đoạn kết thúc bằng một đầu ra kiểm
 
 ## Việc P2/P3 làm sau khi có bảng so sánh
 
-F1.11, F2.4–F2.6, F3.3, F3.4, F4.5–F4.6 (nếu chưa), F5.10, F5.11, F6.4–F6.6, F7.6, F8.7, F9.6–F9.9, F10.4, F10.5; mở rộng EXT-OCR, EXT-NLI; fine-tune nhẹ cross-encoder hoặc LoRA model ~4B (ngoài phạm vi chính).
+F1.11, F2.4–F2.6, F3.3, F3.4, F4.5–F4.6 (nếu chưa), F5.10, F5.11, F6.6, F7.6, F8.7, F9.6–F9.9, F10.4, F10.5; mở rộng EXT-OCR, EXT-NLI; fine-tune nhẹ cross-encoder hoặc LoRA model ~4B (ngoài phạm vi chính).
 
 ## Danh sách P1 (51 chức năng) để theo dõi
 

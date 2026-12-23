@@ -12,7 +12,7 @@ Mỗi task vừa một phiên làm việc của agent: một mục tiêu rõ, í
 
 Quy ước test: test đơn vị ở `tests/unit/test_<module>_<chủ đề>.py`, tên hàm `test_f<x>_<y>_*` hoặc `test_ac<...>_*`; test cần model thật đánh dấu `@pytest.mark.slow`; test tích hợp ở `tests/integration/`.
 
-Tổng: 69 task (58 trong giai đoạn 0–6, 11 trong backlog P2/P3 và mở rộng).
+Tổng: 70 task (59 trong giai đoạn 0–6, 11 trong backlog P2/P3 và mở rộng).
 
 ---
 
@@ -67,12 +67,12 @@ Tổng: 69 task (58 trong giai đoạn 0–6, 11 trong backlog P2/P3 và mở r�
   - **Kiểm tra:** `pytest tests/integration/test_api_system.py -q`
 
 - [ ] **T06 — Docker Compose**
-  - **Mục tiêu:** dịch vụ `api`, `qdrant`, `ollama` (volume model), `ui`; healthcheck; tài liệu lệnh trong README.
-  - **File:** `docker-compose.yml`, `Dockerfile`, `README.md`
+  - **Mục tiêu:** dịch vụ `api`, `qdrant`, `ollama` (volume model), `ui`; healthcheck; tài liệu lệnh trong README. Tạo `app/Home.py` tối giản chỉ hiện trạng thái `/health` của từng dịch vụ, để container `ui` chạy được ngay từ giai đoạn 0; T60 viết tiếp lên trang này.
+  - **File:** `docker-compose.yml`, `Dockerfile`, `README.md`, `app/Home.py`, `tests/ui/test_home.py`
   - **Thực hiện:** `AGENTS.md` §4, Cổng 0 (`pytest -q` xanh và `/health`)
   - **Phụ thuộc:** T05
-  - **Nghiệm thu:** `docker compose up -d` rồi `curl localhost:8000/api/v1/health` trả JSON có trạng thái từng dịch vụ.
-  - **Kiểm tra:** `docker compose up -d && curl -s localhost:8000/api/v1/health`
+  - **Nghiệm thu:** `docker compose up -d` rồi `curl localhost:8000/api/v1/health` trả JSON có trạng thái từng dịch vụ; `curl localhost:8501` trả 200; smoke `AppTest` của `app/Home.py` qua với API giả (hiện "ok"/"unavailable" cho từng dịch vụ).
+  - **Kiểm tra:** `docker compose up -d && curl -s localhost:8000/api/v1/health && pytest tests/ui/test_home.py -q`
 
 ---
 
@@ -413,10 +413,10 @@ Tổng: 69 task (58 trong giai đoạn 0–6, 11 trong backlog P2/P3 và mở r�
 Các task giao diện có thể bắt đầu song song với giai đoạn 2–3 bằng API giả (`app/client.py` có chế độ `MOCK=1` đọc fixture).
 
 - [ ] **T60 — Client API và trang Sàng lọc (bước 1–4)**
-  - **Mục tiêu:** `app/client.py` (httpx, poll job mỗi 2 giây, chế độ giả); trang Sàng lọc: tải CV và bảng trạng thái, nhập/phân tích JD, `data_editor` yêu cầu, chốt, chọn phương pháp, N, k và chạy; dòng cảnh báo cố định.
+  - **Mục tiêu:** `app/client.py` (httpx, poll job mỗi 2 giây, chế độ giả); mở rộng `app/Home.py` của T06 (giữ phần trạng thái `/health`, thêm điều hướng tới các trang); trang Sàng lọc: tải CV và bảng trạng thái, nhập/phân tích JD, `data_editor` yêu cầu, chốt, chọn phương pháp, N, k và chạy; dòng cảnh báo cố định.
   - **File:** `app/Home.py`, `app/client.py`, `app/pages/1_Sang_loc.py`, `tests/ui/test_page_screening.py`
   - **Thực hiện:** `specs/ui.md` §1–§2 (bước 1–4), AC1.3.3
-  - **Phụ thuộc:** T23, T43, T49 (hoặc chế độ giả)
+  - **Phụ thuộc:** T06, T23, T43, T49 (hoặc chế độ giả)
   - **Nghiệm thu:** AC-UI.3, AC-UI.4; smoke `AppTest` qua; CV `needs_ocr` hiện đúng thông báo.
   - **Kiểm tra:** `pytest tests/ui/test_page_screening.py -q`
 
@@ -452,11 +452,19 @@ Các task giao diện có thể bắt đầu song song với giai đoạn 2–3 
   - **Nghiệm thu:** smoke `AppTest` qua; sửa alias trùng hiện lỗi `alias_conflict` bằng tiếng Việt.
   - **Kiểm tra:** `pytest tests/ui/test_page_admin.py -q`
 
-- [ ] **T65 — Dữ liệu demo và kiểm tra kịch bản demo**
+- [ ] **T65 — Tóm tắt điểm mạnh/yếu và tô sáng trích dẫn trong CV**
+  - **Mục tiêu:** tóm tắt 2–3 câu bằng P-SUMMARY chỉ từ ý đã xác minh; danh sách đoạn tô sáng `{start, end, req_id}` trên `anon_text`; khung chi tiết ứng viên hiển thị tóm tắt và CV ẩn danh có tô sáng, bấm trích dẫn thì cuộn tới chỗ tô. Thiết kế xếp hai chức năng này P2, nhưng bước 5 của kịch bản demo cần chúng nên làm trước Cổng 4.
+  - **File:** `core/explain/summary.py`, `core/explain/highlight.py`, `app/components/candidate.py`, `tests/unit/test_explain_summary_highlight.py`
+  - **Thực hiện:** F6.4, F6.5 (`specs/explanation.md`), `prompts/summary_v1.md`, `specs/ui.md` §2 (chi tiết ứng viên)
+  - **Phụ thuộc:** T61
+  - **Nghiệm thu:** AC6.4.1–AC6.4.3, AC6.5.1; lỗi LLM thì ô tóm tắt ẩn, phần còn lại vẫn hiện.
+  - **Kiểm tra:** `pytest tests/unit/test_explain_summary_highlight.py -q`
+
+- [ ] **T66 — Dữ liệu demo và kiểm tra kịch bản demo**
   - **Mục tiêu:** `data/demo/` gồm 10 CV giả lập (có 1 bản scan) và 2 JD (JD backend có câu "ưu tiên nam"); script chạy tự động 7 bước kịch bản qua API.
   - **File:** `data/demo/`, `scripts/demo_check.py`
   - **Thực hiện:** `specs/ui.md` §6, Cổng 4
-  - **Phụ thuộc:** T61, T62, T63
+  - **Phụ thuộc:** T62, T63, T65
   - **Nghiệm thu:** AC-UI.1; `demo_check.py` in "7/7 bước OK" với LLM local.
   - **Kiểm tra:** `python scripts/demo_check.py --base-url http://localhost:8000`
 
@@ -504,7 +512,7 @@ Các task giao diện có thể bắt đầu song song với giai đoạn 2–3 
   - **Mục tiêu:** test tích hợp đi trọn luồng 5.1 bằng fake model; README hướng dẫn cài từ đầu bằng Docker Compose; sửa lỗi phát hiện.
   - **File:** `tests/integration/test_e2e.py`, `README.md`
   - **Thực hiện:** Cổng 6, NFR-6
-  - **Phụ thuộc:** T65
+  - **Phụ thuộc:** T66
   - **Nghiệm thu:** `test_e2e.py` qua; làm theo README trên máy mới chạy được demo và một run đánh giá.
   - **Kiểm tra:** `pytest tests/integration/test_e2e.py -q`
 
@@ -521,7 +529,7 @@ Chỉ làm sau khi có bảng so sánh (Cổng 5), trừ khi được yêu cầu
 - [ ] **B05 — Gợi ý kỹ năng mới** — F3.4 · `core/skills/suggest.py`, `GET /skills/suggestions` · phụ thuộc T21 · AC3.4.1 · `pytest tests/unit/test_skills_suggest.py -q`
 - [ ] **B06 — HyDE** — F4.5 (phần HyDE, khối `[HYDE_*]` trong `prompts/jd_analysis_v1.md`) · `core/retrieval/queries.py` · phụ thuộc T44 · AC4.5.1, AC4.5.2 · `pytest tests/unit/test_queries_hyde.py -q`
 - [ ] **B07 — Cache kết quả và bộ lọc metadata** — F5.10, F5.11 · `core/retrieval/cache.py`, `core/retrieval/filters.py` · phụ thuộc T49 · AC5.10.1, AC5.10.2, AC5.11.1 · `pytest tests/unit/test_cache_filters.py -q`
-- [ ] **B08 — Tóm tắt, tô sáng, so sánh ứng viên** — F6.4, F6.5, F6.6 · `core/explain/summary.py`, `core/explain/highlight.py`, `GET /screenings/{id}/compare`, cập nhật `app/components/candidate.py` · phụ thuộc T61 · AC6.4.1–AC6.4.3, AC6.5.1, AC6.6.1, AC6.6.2 · `pytest tests/unit/test_explain_extras.py -q`
+- [ ] **B08 — So sánh ứng viên** — F6.6 · `core/explain/compare.py`, `GET /screenings/{id}/compare`, cập nhật `app/components/candidate.py` · phụ thuộc T65 · AC6.6.1, AC6.6.2 · `pytest tests/unit/test_explain_compare.py -q`
 - [ ] **B09 — Phản hồi recruiter và xuất CSV** — F10.4, F10.5 · `admin/feedback.py`, `admin/export.py`, `POST /screenings/{id}/feedback`, `GET /screenings/{id}/export` · phụ thuộc T61 · AC10.4.1, AC10.5.1 · `pytest tests/unit/test_feedback_export.py -q`
 - [ ] **B10 — Lịch sử hội thoại, nhãn nháp LLM, đánh giá trích xuất, ablation** — F7.6, F8.7, F9.7, F9.9 · `core/qa/history.py`, `labeling/llm_draft.py`, `eval/extraction_eval.py`, `eval/ablation.py` · phụ thuộc T52, T38, T22, T53 · AC7.6.1, AC8.7.1, AC9.7.1, AC9.9.1 · `pytest tests/unit/test_backlog_b10.py -q` (tách thành nhiều phiên nếu dài)
 - [ ] **B11 — Mở rộng EXT-OCR và EXT-NLI** — chưa có trong tài liệu thiết kế; cần trưởng nhóm đồng ý trước · `core/ingestion/ocr.py`, `eval/ocr_robustness.py`, `core/explain/nli.py` · phụ thuộc T23, T50 · AC-OCR.1, AC-OCR.2 (`specs/ingestion.md`), tỷ lệ `weak_reason` (`specs/explanation.md`) · `pytest tests/unit/test_ocr.py -q`
@@ -544,3 +552,5 @@ Mọi chức năng P1 (51) đều nằm trong ít nhất một task ở giai đo
 | M8 | F8.1 T35 · F8.2 T36 · F8.3 T35 · F8.4 T37 · F8.5 T37 · F8.6 T38 |
 | M9 | F9.1 T33 · F9.2 T32 · F9.3 T54 · F9.4 T54 · F9.5 T70 · F9.8 T71 |
 | M10 | F10.1 T01, T05 · F10.2 T04 · F10.3 T04 |
+
+Ba chức năng P2 được làm sớm trong giai đoạn 0–6 vì kịch bản demo cần: F4.6 (T42), F6.4 và F6.5 (T65).
