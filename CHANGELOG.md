@@ -51,3 +51,5 @@
 - T43 (F4.4): `prepare_jds` chỉ dùng lại version chốt tự động khớp đúng đầu vào, model, tuyến, prompt, từ điển và bộ lọc; migration `0003_app` thêm cột provenance, không suy ra cho version cũ.
 - T27 (F2.2): Thêm `--reextract-fallback` để trích xuất lại CV đã indexed còn fallback; thay cờ trích xuất cũ và không để lượt lỗi che kết quả hợp lệ.
 - T22/T41 (F2.1, F4.2): Kiểm nguồn từng phần tử trích xuất, thay evidence sai bằng nguyên văn trong CV thay vì bỏ cả CV; prompt `extract_cv@2`, `jd_analysis@2`.
+- T22/T27 (F2.1): Prompt `extract_cv@3` chỉ trả tên kỹ năng, hệ thống tự lấy evidence nguyên văn; chia đôi đoạn CV khi một lượt gọi quá thời gian hoặc trả về rỗng; chịu được `cv_id` chép sai, trường thiếu/lạ và CV bị dính chữ; dùng schema rút gọn của Ollama để model không trả rỗng.
+- T27: `scripts/ingest_public.py --first-split` nạp CV của val rồi test trước, để lượt nạp dài chạy nền không chặn thí nghiệm.

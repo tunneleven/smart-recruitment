@@ -41,6 +41,7 @@ class _RecordingTransport:
 
     def __init__(self) -> None:
         self.prompts: list[str] = []
+        self.cv_ids: set[str] = set()  # Đoạn dài trả rỗng được chia và gọi lại.
 
     def complete(
         self,
@@ -55,6 +56,7 @@ class _RecordingTransport:
         self.prompts.append(system + "\n" + user)
         match = re.search(r"^cv_id: (cv_[0-9a-f]{8})$", user, re.MULTILINE)
         assert match is not None
+        self.cv_ids.add(match[1])
         body = {
             "cv_id": match[1],
             "skills": [],
@@ -206,7 +208,7 @@ def test_it_m1_1_five_known_fixtures_upload_four_index_one_needs_ocr(
         assert [item.status for item in terminal].count("indexed") == 4
         assert [item.status for item in terminal].count("needs_ocr") == 1
         assert all(item.error is None for item in terminal)
-        assert len(transport.prompts) == 4
+        assert len(transport.cv_ids) == 4
         with database.app_sessions() as session:
             assert (
                 session.scalar(
@@ -389,7 +391,7 @@ def test_post_cvs_and_gets_uploaded_cv_and_extraction_metadata(
             assert candidate["sections"]
             detail = client.get(f"/api/v1/cvs/{cv_id}/extracted")
             assert detail.status_code == 200
-            assert detail.json()["meta"]["prompt_version"] == "extract_cv@2"
+            assert detail.json()["meta"]["prompt_version"] == "extract_cv@3"
             assert detail.json()["meta"]["model"] == "fixture-llm"
             assert "prompt_version" not in detail.json()["data"]
             listed = client.get("/api/v1/cvs", params={"status": "indexed"}).json()
@@ -502,7 +504,7 @@ def test_upload_route_caps_each_read_and_returns_per_file_size_error(
         assert body["files"][0]["error"] == "file_too_large"
         assert body["files"][1]["status"] == "uploaded"
         assert read_limits == [1024**2 + 1, 1024**2 + 1]
-        assert len(transport.prompts) == 1
+        assert len(transport.cv_ids) == 1
     finally:
         app.state.jobs.close()
         qdrant.close()

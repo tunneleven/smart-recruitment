@@ -373,7 +373,7 @@ def test_t07_claude_checks_auto_top_up_and_keeps_actual_model_and_usage(
     assert len(calls) == 1
     assert result.data.score == 2
     assert result.model == "claude-sonnet-fixture"
-    assert result.prompt_version == "extract_cv@2"
+    assert result.prompt_version == "extract_cv@3"
     assert result.usage == TokenUsage(tokens_in=1121, tokens_out=5)
 
 

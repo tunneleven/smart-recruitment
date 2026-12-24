@@ -120,7 +120,7 @@ def test_ac2_1_1_and_ac2_1_3_fixture_schema_and_anon_prompt(
     gold, anon_text, private = _fixture("01_vi")
     result, fake = _extract_fake(anon_text, gold.model_dump_json())
     assert result.valid and result.method == "llm" and not result.flags
-    assert (result.model, result.prompt_version) == ("fake-llm", "extract_cv@2")
+    assert (result.model, result.prompt_version) == ("fake-llm", "extract_cv@3")
     assert result.prompt_hash == load_prompt(_PROMPT).prompt_hash
     assert result.data.cv_id == gold.cv_id
     assert [item.skill_id for item in result.data.skills] == [
@@ -145,7 +145,7 @@ def test_ac2_2_1_and_ac2_2_3_schema_retry_includes_safe_hint() -> None:
     assert result.valid and result.data.skills[0].skill_id == "python"
     assert len(fake.calls) == 2
     assert "Lần trước lỗi:" in fake.calls[1].user
-    assert "trường cv_id" in fake.calls[1].user
+    assert "trường skills" in fake.calls[1].user
     assert "synthetic invalid value" not in fake.calls[1].user
 
 
@@ -174,10 +174,9 @@ def test_ac2_2_2_and_ac2_6a_exhaustion_gives_grounded_fallback() -> None:
 @pytest.mark.parametrize(
     ("wrong", "field"),
     [
-        (_response("Python", "Skills: Python.", cv_id="cv_ffffffff"), "cv_id"),
         (_response("Java", "Skills: Python."), "skills"),
     ],
-    ids=["id", "raw"],
+    ids=["raw"],
 )
 def test_f2_2_grounding_failure_retries_with_correct_field(
     wrong: str, field: str
@@ -347,6 +346,127 @@ def test_f2_1_logs_only_the_number_of_dropped_items(
     )
     out = capsys.readouterr().out
     assert '"dropped_items": 1' in out and "SecretTool" not in out
+
+
+def test_f2_1_skill_names_only_get_evidence_from_the_cv() -> None:
+    text = "Developer at Example\nTools: Python, C++, Docker\n"
+    data = _one_call(text, skills=["Python", "C++", "C", {"raw": "Docker"}, "Go"])
+    assert [(item.raw, item.evidence) for item in data.skills] == [
+        (name, "Tools: Python, C++, Docker") for name in ("Python", "C++", "Docker")
+    ]
+
+
+def test_f2_1_empty_answer_for_a_long_part_is_split_not_accepted() -> None:
+    text = "Uses Python daily.\n" * 80  # 1.520 byte
+    empty = _response("Python", "", skills=[])
+    good = _response("Python", "Uses Python daily.")
+    result, fake = _extract_fake(text, [empty, good, empty], max_part_bytes=2400)
+    sent = _prompt_texts(fake)
+    # Nửa ngắn trả rỗng thì được chấp nhận, không chia tiếp.
+    assert len(sent) == 3 and "".join(sent[1:]) == text
+    assert result.valid and [item.raw for item in result.data.skills] == ["Python"]
+
+
+def test_f2_1_system_sets_cv_id_and_tolerates_formatting_slips() -> None:
+    text = "Skills: Python."
+    slip = '{"cv_id":"cv_ffffffff","skills":["Python"],"experiences":null,": ":[]}'
+    result, fake = _extract_fake(text, slip)
+    assert result.valid and len(fake.calls) == 1
+    assert result.data.cv_id == _CV and result.data.projects == []
+    assert [item.raw for item in result.data.skills] == ["Python"]
+
+
+def test_f2_1_long_names_match_glued_words_but_short_names_do_not() -> None:
+    text = "Timemanagementcustomer serviceJavaScript and budgeting"
+    names = ["customer service", "management", "Java", "forecasting", "budgeting"]
+    data = _one_call(text, skills=names)
+    assert [item.raw for item in data.skills] == [
+        "customer service",
+        "management",
+        "budgeting",
+    ]
+    assert all(item.evidence in text for item in data.skills)
+
+
+def test_f2_1_reassembled_quote_becomes_the_cv_line_naming_the_item() -> None:
+    text = "Skills: Python\nExample University\nBSc\nData Analyst\n2019 to 2021\n"
+    made_up = "zzzz qqqq wwww xxxx vvvv"
+    data = _one_call(
+        text,
+        skills=["Python"],
+        experiences=[
+            {"title": "Data Analyst", "evidence": made_up},
+            {"title": "Astronaut", "evidence": made_up},
+        ],
+        education=[
+            {
+                "degree": "bachelor",
+                "institution": "Example University",
+                "evidence": made_up,
+            }
+        ],
+    )
+    assert [(e.title, e.evidence) for e in data.experiences] == [
+        ("Data Analyst", "Data Analyst")
+    ]
+    assert [e.evidence for e in data.education] == ["Example University"]
+
+
+def test_f2_1_part_without_skills_does_not_discard_other_parts() -> None:
+    text = "Skills:\nPython developer\nEducation:\nExample University\n"
+    good = _response("Python", "Python developer")
+    invented = _response("Kotlin", "Kotlin")
+    result, fake = _extract_fake(text, [good, invented], max_part_bytes=30)
+    assert result.valid and len(fake.calls) == 4  # Đoạn sau vẫn được thử đủ 3 lượt.
+    assert [item.raw for item in result.data.skills] == ["Python"]
+    alone, fake = _extract_fake("Skills: Python.", invented)
+    assert len(fake.calls) == 3 and not alone.valid
+    assert alone.flags == ["extraction_failed", "extraction_fallback"]
+
+
+def test_f2_1_ollama_format_requires_at_least_one_skill() -> None:
+    _, fake = _extract_fake("Skills: Python.", _response("Python", "Skills: Python."))
+    output = fake.calls[0].json_schema["x-ollama-format"]
+    assert output["properties"]["skills"]["minItems"] == 1
+    assert "$ref" not in json.dumps(output)
+
+
+class _SlowOnLongText(FakeLLM):
+    """Giả lập quá thời gian khi đoạn CV dài hơn giới hạn."""
+
+    limit = 0
+
+    def complete(self, **kwargs: Any) -> Any:
+        response = super().complete(**kwargs)
+        if len(_prompt_texts(self)[-1].encode()) > self.limit:
+            raise TimeoutError
+        return response
+
+
+@pytest.mark.parametrize(
+    ("limit", "valid"), [(800, True), (0, False)], ids=["recovers", "gives up"]
+)
+def test_f2_1_timed_out_part_is_split_in_order(limit: int, valid: bool) -> None:
+    text = "Uses Python daily.\n" * 80  # 1.520 byte
+    fake = _SlowOnLongText({_PROMPT: _response("Python", "Uses Python daily.")})
+    fake.limit = limit
+    result = extract_cv(
+        _CV,
+        text,
+        split_sections(text),
+        taxonomy=_seed(),
+        settings=_settings(llm_mode="local"),
+        source="synthetic",
+        transport=fake,
+    )
+    sent = _prompt_texts(fake)
+    assert result.valid is valid and sent[0] == text
+    if valid:
+        assert len(sent) == 3 and "".join(sent[1:]) == text
+        assert [item.raw for item in result.data.skills] == ["Python"]
+    else:
+        assert len(sent) == 2  # Dừng ở đoạn nhỏ đầu tiên vẫn lỗi.
+        assert result.flags == ["extraction_failed", "extraction_fallback"]
 
 
 @pytest.mark.parametrize(

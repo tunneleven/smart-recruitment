@@ -2,10 +2,11 @@
 
 import re
 from collections.abc import Iterator, Sequence
-from typing import Literal, TypeVar
+from typing import Any, Literal, TypeVar
 
 from pydantic import (
     BaseModel,
+    ConfigDict,
     Field,
     ValidationError,
     ValidationInfo,
@@ -18,7 +19,13 @@ from core.explain.verify import verify_quote
 from core.extraction.fallback_min import fallback_min, skill_mention_pattern
 from core.extraction.normalize_skills import SkillEmbeddingError, normalize_skills
 from core.ingestion.sections import Section, split_sections
-from core.llm.client import CompletionTransport, LLMError, Source, complete_json
+from core.llm.client import (
+    OLLAMA_FORMAT_KEY,
+    CompletionTransport,
+    LLMError,
+    Source,
+    complete_json,
+)
 from core.logging import log_extraction_items
 from core.models.embedding import Embedder
 from core.schemas import (
@@ -36,6 +43,9 @@ from core.skills.taxonomy import SkillTaxonomy
 _PROMPT = "extract_cv"
 _MAX_RETRIES = 2
 _DEFAULT_PART_BYTES = 2400  # Chừa ngữ cảnh cho prompt, lỗi retry và JSON đầu ra.
+_MIN_SPLIT_BYTES = 600  # Không chia nhỏ hơn khi một lượt gọi quá thời gian.
+_MIN_GLUED_NAME = 8
+_GAVE_UP = "_gave_up"
 _EVIDENCE_MIN = 8
 _EVIDENCE_MAX = 200
 _CV_ID = re.compile(r"cv_[0-9a-f]{8}")
@@ -104,9 +114,24 @@ def _parts(anon_text: str, sections: Sequence[Section], limit: int) -> Iterator[
         yield pending
 
 
+def _find_mention(raw: str, text: str) -> re.Match[str] | None:
+    """Ưu tiên khớp trọn từ; tên dài được khớp cả khi CV bị dính chữ.
+
+    Một số CV công khai mất dấu cách ("managementcustomer"). Tên ngắn không được
+    khớp kiểu này để "Java" không khớp "JavaScript".
+    """
+    if not raw.strip():
+        return None
+    mention = skill_mention_pattern(raw).search(text)
+    if mention is None and len(raw.strip()) >= _MIN_GLUED_NAME:
+        phrase = r"\s+".join(re.escape(word) for word in raw.split())
+        mention = re.search(phrase, text, re.IGNORECASE)
+    return mention
+
+
 def _line_evidence(raw: str, part: str) -> str | None:
     """Đoạn nguyên văn quanh lần nhắc đầu tiên của kỹ năng, dài 8–200 ký tự."""
-    mention = skill_mention_pattern(raw).search(part) if raw.strip() else None
+    mention = _find_mention(raw, part)
     if mention is None or len(mention.group()) > _EVIDENCE_MAX:
         return None
     start = part.rfind("\n", 0, mention.start()) + 1
@@ -127,6 +152,32 @@ def _short_quote(quote: str) -> str:
         return quote
     first = quote.strip().split("\n", 1)[0]
     return (first if len(first) >= _EVIDENCE_MIN else quote.strip())[:_EVIDENCE_MAX]
+
+
+def _skill_with_evidence(value: object, part: str) -> object:
+    """Model chỉ cần trả tên kỹ năng; hệ thống lấy dòng CV nhắc tên đó."""
+    if isinstance(value, str):
+        value = {"raw": value}
+    if (
+        isinstance(value, dict)
+        and isinstance(value.get("raw"), str)
+        and not value.get("evidence")
+    ):
+        return {**value, "evidence": _line_evidence(value["raw"], part)}
+    return value
+
+
+def _named_line(item: _ExtractedItem, part: str) -> str | None:
+    """Dòng CV nhắc tên chính của mục khi model ghép lại câu trích thay vì chép."""
+    if isinstance(item, _CVExperience):
+        names = [item.title]
+    elif isinstance(item, _CVEducation):
+        names = [item.institution or "", item.major or ""]
+    elif isinstance(item, (_CVCertification, _CVLanguage, _CVProject)):
+        names = [item.name]
+    else:
+        return None
+    return next((line for name in names if (line := _line_evidence(name, part))), None)
 
 
 def _parse_item(model: type[_Item], value: object) -> _Item | None:
@@ -159,18 +210,23 @@ def _ground_item(item: _Item, part: str, threshold: int) -> _Item | None:
         and evidence in part
     )
     if isinstance(item, _CVSkill):
-        if verbatim and skill_mention_pattern(item.raw).search(evidence):
-            return item if item.raw.strip() else None
+        if verbatim and _find_mention(item.raw, evidence):
+            return item
         found = _line_evidence(item.raw, part)
         if found is None:
             return None
         item.evidence = found
     elif not verbatim:
         quote = verify_quote(evidence, part, threshold)
-        if not quote.verified or quote.start is None or quote.end is None:
-            return None
-        found = _short_quote(part[quote.start : quote.end])
-        if not _EVIDENCE_MIN <= len(found) <= _EVIDENCE_MAX or not found.strip():
+        if quote.verified and quote.start is not None and quote.end is not None:
+            found = _short_quote(part[quote.start : quote.end])
+        else:
+            found = _named_line(item, part)
+        if (
+            found is None
+            or not _EVIDENCE_MIN <= len(found) <= _EVIDENCE_MAX
+            or not found.strip()
+        ):
             return None
         item.evidence = found
     if isinstance(item, _CVExperience):
@@ -209,32 +265,61 @@ def _add_used_skills(data: ExtractedCV, part: str) -> None:
                 data.skills.append(_CVSkill(raw=raw, evidence=evidence))
 
 
+def _list_format(required: Sequence[str], optional: Sequence[str]) -> dict[str, Any]:
+    text: dict[str, Any] = {"type": "string"}
+    fields: dict[str, Any] = {name: text for name in (*required, *optional)}
+    if "skills_used" in fields:
+        fields["skills_used"] = {"type": "array", "items": text}
+    item = {"type": "object", "properties": fields, "required": list(required)}
+    return {"type": "array", "items": item}
+
+
+# Ở JSON mode tự do, qwen3:4b hay trả mọi danh sách rỗng cho đoạn CV dày chữ. Buộc có
+# ít nhất một kỹ năng thì model đọc thật; kỹ năng bịa vẫn bị bước kiểm nguồn loại.
+_OLLAMA_FORMAT: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "cv_id": {"type": "string"},
+        "headline": {"type": "string"},
+        "skills": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+        "experiences": _list_format(
+            ("title", "evidence"), ("company_type", "start", "end", "skills_used")
+        ),
+        "education": _list_format(
+            ("degree", "evidence"), ("major", "institution", "end")
+        ),
+        "certifications": _list_format(("name", "evidence"), ("year",)),
+        "languages": _list_format(("name", "evidence"), ("level",)),
+        "projects": _list_format(("name", "evidence"), ("skills_used",)),
+    },
+    "required": ["cv_id", *_ITEM_MODELS],
+}
+
+
 def _grounded_schema(
     cv_id: str,
     part: str,
     threshold: int,
     dropped: dict[str, int] | None = None,
+    max_ungrounded: int = _MAX_RETRIES,
 ) -> type[ExtractedCV]:
+    ungrounded = 0
+
     # Validator theo từng lượt để complete_json xử lý chung parse, retry và lỗi an toàn.
     class GroundedCV(ExtractedCV):
-        @field_validator("cv_id")
-        @classmethod
-        def _check_id(cls, value: str) -> str:
-            if value != cv_id:
-                raise ValueError("cv_id không khớp")
-            return value
+        model_config = ConfigDict(json_schema_extra={OLLAMA_FORMAT_KEY: _OLLAMA_FORMAT})
 
         @model_validator(mode="before")
         @classmethod
-        def _ignore_years(cls, value: object) -> object:
-            # Hệ thống tự tính số năm (F2.4), không dùng giá trị của model.
+        def _known_fields(cls, value: object) -> object:
+            # Mỗi lượt gọi chỉ có một CV nên hệ thống tự điền cv_id. Số năm do hệ
+            # thống tính (F2.4). Thiếu "skills" vẫn là lỗi; danh sách khác thì rỗng.
             if not isinstance(value, dict):
                 return value
-            return {
-                key: item
-                for key, item in value.items()
-                if key not in ("total_years", "years_by_skill")
-            }
+            lists = {name: value.get(name) or [] for name in _ITEM_MODELS}
+            if "skills" not in value:
+                del lists["skills"]
+            return {"cv_id": cv_id, "headline": value.get("headline"), **lists}
 
         @field_validator("headline")
         @classmethod
@@ -247,6 +332,8 @@ def _grounded_schema(
             if not isinstance(value, list) or info.field_name is None:
                 return value
             model = _ITEM_MODELS[info.field_name]
+            if info.field_name == "skills":
+                value = [_skill_with_evidence(item, part) for item in value]
             parsed = (_parse_item(model, item) for item in value)
             kept = [
                 grounded
@@ -257,7 +344,13 @@ def _grounded_schema(
             if dropped is not None:
                 dropped[info.field_name] = len(value) - len(kept)
             if value and not kept and info.field_name == "skills":
-                raise ValueError("không kỹ năng nào có nguyên văn trong đoạn CV")
+                # Đã thử lại hết lượt: coi đoạn này không nêu kỹ năng nào.
+                nonlocal ungrounded
+                ungrounded += 1
+                if ungrounded <= max_ungrounded:
+                    raise ValueError("không kỹ năng nào có nguyên văn trong đoạn CV")
+                if dropped is not None:
+                    dropped[_GAVE_UP] = 1
             return kept
 
     return GroundedCV
@@ -313,23 +406,46 @@ def extract_cv(
         raise ValueError("source CV không hợp lệ")
     parts: list[ExtractedCV] = []
     total_dropped = 0
+    gave_up = False
+    retries = min(_MAX_RETRIES, settings.llm_max_retries)
     provenance: tuple[str, str, str] | None = None
     try:
-        for part in _parts(anon_text, sections, max_part_bytes):
+        pending = list(_parts(anon_text, sections, max_part_bytes))
+        while pending:
+            part = pending.pop(0)
             dropped: dict[str, int] = {}
-            result = complete_json(
-                _PROMPT,
-                {"cv_id": cv_id, "cv_text": part},
-                _grounded_schema(
-                    cv_id, part, settings.citation_fuzz_threshold, dropped
-                ),
-                settings=settings,
-                source=source,
-                transport=transport,
-                max_retries=min(_MAX_RETRIES, settings.llm_max_retries),
-                cv_id=cv_id,
-                run_id=run_id,
-            )
+            size = len(part.encode("utf-8"))
+            try:
+                result = complete_json(
+                    _PROMPT,
+                    {"cv_id": cv_id, "cv_text": part},
+                    _grounded_schema(
+                        cv_id,
+                        part,
+                        settings.citation_fuzz_threshold,
+                        dropped,
+                        retries,
+                    ),
+                    settings=settings,
+                    source=source,
+                    transport=transport,
+                    max_retries=retries,
+                    cv_id=cv_id,
+                    run_id=run_id,
+                )
+            except LLMError as error:
+                if str(error) != "transport_error" or size < 2 * _MIN_SPLIT_BYTES:
+                    raise
+                # Thường là quá thời gian vì đầu ra dài: chia đôi, giữ thứ tự.
+                pending[:0] = _bounded_slices(part, size // 2 + 1)
+                continue
+            gave_up |= bool(dropped.pop(_GAVE_UP, 0))
+            if size >= 2 * _MIN_SPLIT_BYTES and not any(
+                getattr(result.data, name) for name in _ITEM_MODELS
+            ):
+                # Đoạn dài mà mọi danh sách rỗng là model bỏ sót, không phải CV trống.
+                pending[:0] = _bounded_slices(part, size // 2 + 1)
+                continue
             current = (result.model, result.prompt_version, result.prompt_hash)
             if provenance is not None and provenance != current:
                 raise LLMError("extraction_provenance_changed")
@@ -337,6 +453,8 @@ def extract_cv(
             _add_used_skills(result.data, part)
             total_dropped += sum(dropped.values())
             parts.append(result.data)
+        if gave_up and not any(item.skills for item in parts):
+            raise LLMError("no_grounded_skill")
     except LLMError:
         return ExtractionResult(
             data=fallback_min(cv_id, anon_text, taxonomy=taxonomy),

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import re
 import sys
 from collections import Counter
@@ -320,6 +321,22 @@ def _read_records(
     return records
 
 
+_SPLIT_ORDER = {"val": 0, "test": 1}
+
+
+def _split_ranks(path: Path) -> dict[str, int]:
+    """T27 — Thứ tự nạp: CV của val, rồi test; CV khác nạp sau cùng."""
+    try:
+        splits = json.loads(path.read_text(encoding="utf-8"))["cv"]
+        return {
+            cv_id: _SPLIT_ORDER[name]
+            for cv_id, name in splits.items()
+            if name in _SPLIT_ORDER
+        }
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        raise PublicDatasetError("invalid_split_file") from None
+
+
 def ingest_public_dataset(
     dataset: str,
     data_root: Path,
@@ -329,6 +346,7 @@ def ingest_public_dataset(
     verify: bool = False,
     batch_size: int | None = None,
     privacy_check: bool = False,
+    first_split: Path | None = None,
 ) -> PublicIngestReport:
     """T27 — Đọc publication đã ẩn danh; verify chỉ đọc DB/BM25/Qdrant."""
     if batch_size is not None and (verify or batch_size <= 0):
@@ -340,6 +358,11 @@ def ingest_public_dataset(
     if not verify and pipeline is None:
         raise ValueError("ingestion cần pipeline")
     records = _read_records(data_root, dataset, privacy_check=privacy_check)
+    if first_split is not None:
+        ranks = _split_ranks(first_split)
+        records = sorted(
+            records, key=lambda row: ranks.get(row.cv_id, len(_SPLIT_ORDER))
+        )
     report = PublicIngestReport(dataset=dataset, total=len(records))
     attempted = 0
     kinds: Counter[tuple[str, str] | Literal["fallback"] | None] = Counter()
@@ -550,6 +573,11 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--vector-dimension", type=int, required=True)
     parser.add_argument("--collection", default="cv_chunks")
     parser.add_argument("--batch-size", type=int)
+    parser.add_argument(
+        "--first-split",
+        type=Path,
+        help="file split: nạp CV của val rồi test trước, CV khác sau",
+    )
     parser.add_argument("--tokenizer-json", type=Path)
     parser.add_argument("--taxonomy-path", type=Path, default=DEFAULT_SKILLS_PATH)
     parser.add_argument("--ollama-url")
@@ -563,6 +591,9 @@ def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     if args.reextract_fallback and args.verify:
         print("reextract_fallback_conflicts_with_verify", file=sys.stderr)
+        return 2
+    if args.first_split is not None and (args.verify or args.reextract_fallback):
+        print("first_split_only_for_ingestion", file=sys.stderr)
         return 2
     if args.vector_dimension < 1:
         print("invalid_vector_dimension", file=sys.stderr)
@@ -663,6 +694,7 @@ def main(argv: list[str] | None = None) -> int:
                     pipeline=pipeline,
                     batch_size=args.batch_size,
                     privacy_check=True,
+                    first_split=args.first_split,
                 )
     except Exception as exc:  # noqa: BLE001 — không in exception/path/row.
         code = (

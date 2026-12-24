@@ -223,7 +223,7 @@ Tổng: 84 mục: 65 task agent trong giai đoạn 0–6, 6 mục dữ liệu v�
 - [ ] **T22 — Trích xuất CV bằng LLM** `[model thật: AC2.1.2]`
   - **Mục tiêu:** `extract_cv` gọi P-EXTRACT qua `complete_json`, chia theo mục khi CV dài, validate và retry tối đa 2 lần, chuẩn hóa kỹ năng sau khi trích; hết lượt thì `valid=false`, cờ `extraction_failed` và chuyển sang fallback tối giản F2.6a (quét từ điển trên `anon_text`). Fallback đầy đủ F2.6 ở B03.
   - **File:** `core/extraction/extract.py`, `core/extraction/fallback_min.py`, `tests/unit/test_extraction_llm.py`
-  - **Thực hiện:** F2.1, F2.2, F2.6a (`specs/extraction.md`), `prompts/extract_cv_v2.md`
+  - **Thực hiện:** F2.1, F2.2, F2.6a (`specs/extraction.md`), `prompts/extract_cv_v3.md`
   - **Phụ thuộc:** T04, T18, T21
   - **Nghiệm thu:** AC2.1.1, AC2.1.3, AC2.2.1–AC2.2.3, AC2.6a.1, AC2.6a.2; AC2.1.2 với model thật (`slow`, ghi kết quả, không chặn CI).
   - **Kiểm tra:** `pytest tests/unit/test_extraction_llm.py -q`
@@ -699,5 +699,5 @@ Agent ghi vào đây AC `slow` chưa chạy được (xem quy tắc ở đầu f
 
 | Task | AC | Lý do chưa chạy | Đã chạy (ngày, máy) |
 |---|---|---|---|
-| T22 | AC2.1.2 | Trên CPU chạm timeout 90 giây; đã đạt trên GPU với `extract_cv@2`: recall 92,3%, 91,7%, 100%. | 24/12/2026, Radeon 780M, qwen3:4b (đạt) |
+| T22 | AC2.1.2 | Trên CPU chạm timeout 90 giây; đã đạt trên GPU với `extract_cv@3`: recall 100% trên cả 3 fixture. | 24/12/2026, Radeon 780M, qwen3:4b (đạt) |
 | T41 | AC4.2.3 | Trên CPU chạm timeout 90 giây; đã đạt trên GPU với `jd_analysis@2`. | 24/12/2026, Radeon 780M, qwen3:4b (đạt) |

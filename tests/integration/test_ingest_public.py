@@ -558,6 +558,35 @@ def test_t27_bounded_batch_resumes_without_recalling_completed_rows(
         qdrant.close()
 
 
+def test_t27_first_split_loads_val_then_test_then_the_rest(
+    database: SessionFactories, tmp_path: Path, tokenizer: Tokenizer
+) -> None:
+    transport = _RecordingTransport()
+    pipeline, qdrant, _ = _build_pipeline(database, tmp_path, tokenizer, transport)
+    data_root = tmp_path / "data"
+    rows = _rows()[:3]
+    _write_bundle(data_root, rows)
+    ids = [str(row["cv_id"]) for row in rows]
+    split = tmp_path / "split.json"
+    split.write_text(
+        json.dumps({"cv": {ids[0]: "train", ids[1]: "test", ids[2]: "val"}})
+    )
+    done: list[set[str]] = []
+    try:
+        for _ in ids:
+            ingest_public_dataset(
+                "d1", data_root, pipeline=pipeline, batch_size=1, first_split=split
+            )
+            with database.app_sessions() as session:
+                done.append(set(session.scalars(select(CandidateCV.cv_id))))
+        assert done == [{ids[2]}, {ids[2], ids[1]}, set(ids)]
+        split.write_text("[]")
+        with pytest.raises(PublicDatasetError, match="invalid_split_file"):
+            ingest_public_dataset("d1", data_root, pipeline=pipeline, first_split=split)
+    finally:
+        qdrant.close()
+
+
 def test_t27_privacy_preflight_blocks_entire_bundle_before_first_call(
     database: SessionFactories, tmp_path: Path, tokenizer: Tokenizer
 ) -> None:

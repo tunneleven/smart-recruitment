@@ -26,6 +26,9 @@ _SAFE_FIELD = re.compile(r"[a-zA-Z_][a-zA-Z0-9_]*")
 _OLLAMA_TIMEOUT = httpx.Timeout(90.0, connect=5.0)
 
 
+OLLAMA_FORMAT_KEY = "x-ollama-format"
+
+
 class LLMError(RuntimeError):
     """F2.2 — Lỗi an toàn; chỉ có mã lỗi, không có dữ liệu từ model."""
 
@@ -181,8 +184,9 @@ class OllamaTransport:
                         {"role": "system", "content": system},
                         {"role": "user", "content": user},
                     ],
-                    # Ollama 0.13.5 không biên dịch được grammar từ schema Pydantic đầy đủ.
-                    "format": "json",
+                    # Ollama 0.13.5 không biên dịch được grammar từ schema Pydantic đầy
+                    # đủ; module nghiệp vụ có thể kèm một schema rút gọn.
+                    "format": json_schema.get(OLLAMA_FORMAT_KEY, "json"),
                     "stream": False,
                     "options": {"temperature": 0},
                     # Tắt pha suy nghĩ của Qwen3 khi cần sinh JSON có cấu trúc.
