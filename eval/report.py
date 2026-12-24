@@ -11,7 +11,7 @@ from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from statistics import fmean
-from typing import Annotated
+from typing import Annotated, Any
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -369,7 +369,17 @@ def _ratio(pairs: Sequence[tuple[int, int]]) -> float:
     return sum(found for found, _ in pairs) / offered if offered else 0.0
 
 
-def _row(run: _RunReport, resamples: int) -> dict[str, str]:
+def _delta_rank(bias: Mapping[str, Any], run: _RunReport, resamples: int) -> str:
+    """F9.5 — Δrank trung bình từ `bias.json` cùng dataset, split, phương pháp."""
+    key = f"{run.config.dataset}/{run.config.split}/{run.config.method}"
+    for group in bias.get(key, {}).get("groups", []):
+        if group["group"] == "all" and (values := group["delta_rank_per_cv"]):
+            ci = bootstrap_ci(values, fmean, seed=run.config.seed, resamples=resamples)
+            return _metric_cell(fmean(values), ci)
+    return "—"
+
+
+def _row(run: _RunReport, resamples: int, bias: Mapping[str, Any]) -> dict[str, str]:
     seed = run.config.seed
     no_llm = run.config.method in {"tfidf", "dense", "hybrid_ce"}
     costs = cost_samples(run.path, run.config.method).samples
@@ -398,7 +408,7 @@ def _row(run: _RunReport, resamples: int) -> dict[str, str]:
         "Phương pháp": _METHOD_NAMES[run.config.method],
         **{column: metric_cell(column) for column in _PER_JD},
         "Faithfulness": _metric_cell(faithfulness.value, faithfulness_ci),
-        "Δrank": "—",
+        "Δrank": _delta_rank(bias, run, resamples),
         "Giây/CV": cost_cell("seconds"),
         "Token/CV": cost_cell("tokens"),
         "Chi phí/CV": cost_cell("cost_usd"),
@@ -541,11 +551,18 @@ def generate_report(
                 (run.config.dataset, run.config.method)
             )
         )
-    rows = [_row(run, resamples) for run in runs]
+    output = Path(output_dir)
+    bias_path = output / "bias.json"
+    bias: dict[str, Any] = {}
+    if bias_path.is_file():
+        value = _load_json(bias_path)
+        if not isinstance(value, dict) or not isinstance(value.get("entries"), dict):
+            raise ValueError("bias.json không hợp lệ")
+        bias = value["entries"]
+    rows = [_row(run, resamples, bias) for run in runs]
     if strict_baseline:
         for row in rows:
             row["Split"] = _BASELINE_SPLIT
-    output = Path(output_dir)
     output.mkdir(parents=True, exist_ok=True)
 
     markdown = [_CIRCULARITY_WARNING, ""]

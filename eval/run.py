@@ -440,28 +440,46 @@ def _package_version(package: str) -> str | None:
         return None
 
 
-def _reserve_test_intent(runs_root: Path, config: RunConfig, run_id: str) -> str:
+def test_already_run(
+    runs_root: Path, config: RunConfig, *, manifest_name: str = "TEST_RUNS.md"
+) -> bool:
+    """F9.1 — Đã có lượt test (mọi trạng thái) cho cùng dataset/method."""
+    manifest = runs_root / manifest_name
+    if not manifest.is_file():
+        return False
+    for line in manifest.read_text(encoding="utf-8").splitlines():
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if (
+            len(cells) >= 3
+            and cells[1] == config.dataset
+            and cells[2] == config.method
+            and cells[0] not in {"Date (UTC)", "---"}
+        ):
+            return True
+    return False
+
+
+def _reserve_test_intent(
+    runs_root: Path,
+    config: RunConfig,
+    run_id: str,
+    *,
+    manifest_name: str = "TEST_RUNS.md",
+) -> str:
     """F9.1 — Khóa và ghi ý định test trước khi mở nguồn dữ liệu."""
     runs_root.mkdir(parents=True, exist_ok=True)
-    manifest = runs_root / "TEST_RUNS.md"
+    manifest = runs_root / manifest_name
     lock_path = runs_root / ".TEST_RUNS.lock"
     intent_id = uuid.uuid4().hex
     with lock_path.open("a", encoding="utf-8") as lock:
         fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+        if test_already_run(runs_root, config, manifest_name=manifest_name):
+            raise ValueError(
+                f"Đã có final intent cho cùng dataset/method trong {manifest_name}"
+            )
         with manifest.open("a+", encoding="utf-8") as output:
             output.seek(0)
             rows = output.read().splitlines()
-            for line in rows:
-                cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
-                if (
-                    len(cells) >= 3
-                    and cells[1] == config.dataset
-                    and cells[2] == config.method
-                    and cells[0] not in {"Date (UTC)", "---"}
-                ):
-                    raise ValueError(
-                        "Đã có final intent cho cùng dataset/method trong TEST_RUNS.md"
-                    )
             if not rows:
                 output.write(
                     "| Date (UTC) | Dataset | Method | Config | Commit | Run ID | Intent |\n"
@@ -480,8 +498,14 @@ def _reserve_test_intent(runs_root: Path, config: RunConfig, run_id: str) -> str
     return intent_id
 
 
-def _finish_test_intent(runs_root: Path, intent_id: str, *, succeeded: bool) -> None:
-    manifest = runs_root / "TEST_RUNS.md"
+def _finish_test_intent(
+    runs_root: Path,
+    intent_id: str,
+    *,
+    succeeded: bool,
+    manifest_name: str = "TEST_RUNS.md",
+) -> None:
+    manifest = runs_root / manifest_name
     lock_path = runs_root / ".TEST_RUNS.lock"
     state = "completed" if succeeded else "failed"
     with lock_path.open("a", encoding="utf-8") as lock:

@@ -29,6 +29,8 @@ EVAL_SIGNIFICANCE_LEVEL = 0.05
 EVAL_ERROR_TOP = 20
 EVAL_ERROR_HIGH_TOP = 10
 EVAL_ERROR_LOW_TOP = 5
+# F9.5 — số CV của tập được chọn để kiểm tra phản thực tế.
+EVAL_BIAS_CVS = 30
 
 
 class Settings(BaseSettings):

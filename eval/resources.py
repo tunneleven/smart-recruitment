@@ -7,10 +7,10 @@ from pathlib import Path
 from qdrant_client import QdrantClient
 
 from core.config import Settings
-from core.db.session import create_session_factories
+from core.db.session import SessionFactories, create_session_factories
 from core.ingestion.bm25_index import BM25Index
 from core.ingestion.vector_index import VectorIndex
-from core.models.embedding import OllamaEmbedder
+from core.models.embedding import Embedder, OllamaEmbedder
 from core.models.reranker import (
     CrossEncoder,
     LlamaServerCrossEncoder,
@@ -29,6 +29,21 @@ def _reranker(settings: Settings) -> CrossEncoder | None:
     if local_reranker_installed():
         return TransformersCrossEncoder(settings.rerank_model)
     return None
+
+
+@contextmanager
+def model_resources(
+    settings: Settings,
+) -> Iterator[tuple[SessionFactories, Embedder, CrossEncoder | None]]:
+    """F9.5 — CSDL (đọc JD) và model local, không mở chỉ mục CV thật."""
+    db = create_session_factories(settings.db_url, settings.pii_db_url)
+    try:
+        embedder = OllamaEmbedder(
+            model=settings.embed_model, base_url=settings.ollama_url
+        )
+        yield db, embedder, _reranker(settings)
+    finally:
+        db.dispose()
 
 
 @contextmanager
