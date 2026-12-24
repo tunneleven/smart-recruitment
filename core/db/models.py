@@ -266,6 +266,8 @@ class MatchResult(Base):
     )
     flags: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")
     summary: Mapped[str | None] = mapped_column(Text)
+    # F10.2: model và prompt_version đã sinh tóm tắt.
+    summary_meta: Mapped[dict[str, str] | None] = mapped_column(JSON(none_as_null=True))
     # T49: ảnh chụp MatchResult theo schema công khai.
     details: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
 

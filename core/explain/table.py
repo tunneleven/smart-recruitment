@@ -4,6 +4,7 @@ from collections.abc import Sequence
 
 from pydantic import BaseModel
 
+from core.explain.highlight import Highlight, highlights
 from core.jd.versioning import JDRequirementInput
 from core.schemas import MatchResult
 
@@ -19,14 +20,6 @@ class ExcludedRequirement(BaseModel):
     excluded_reason: str
 
 
-class Highlight(BaseModel):
-    """F6.5 — Đoạn tô sáng trên anon_text."""
-
-    start: int
-    end: int
-    req_id: str
-
-
 class CandidateDetail(BaseModel):
     """F6.1 — MatchResult đã lọc bằng chứng cùng phần trình bày."""
 
@@ -37,7 +30,9 @@ class CandidateDetail(BaseModel):
 
 
 def build_table(
-    result: MatchResult, requirements: Sequence[JDRequirementInput]
+    result: MatchResult,
+    requirements: Sequence[JDRequirementInput],
+    anon_text: str | None = None,
 ) -> CandidateDetail:
     """F6.1 — Một dòng cho mỗi yêu cầu được chấm; không trả evidence chưa xác minh."""
     excluded = [
@@ -58,15 +53,9 @@ def build_table(
         for row in result.requirements
         if row.req_id not in hidden and not unscored
     ]
-    highlights = [
-        Highlight(start=item.start, end=item.end, req_id=row.req_id)
-        for row in rows
-        for item in row.evidence
-        if item.start is not None and item.end is not None
-    ]
     return CandidateDetail(
         result=result.model_copy(update={"requirements": rows}),
         excluded_requirements=excluded,
-        highlights=highlights,
+        highlights=highlights(rows, anon_text),
         note=NO_REQUIREMENT_SCORES if unscored else None,
     )

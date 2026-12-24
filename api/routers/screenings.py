@@ -16,7 +16,9 @@ from api.routers.system import (
     get_jobs,
     get_settings,
 )
+from core.db.models import CandidateCV
 from core.db.session import SessionFactories
+from core.explain.summary import summarize_candidate
 from core.explain.table import build_table
 from core.ingestion.pipeline import IngestionPipeline
 from core.jd.versioning import JDRequirementInput, get_version
@@ -155,6 +157,12 @@ def get_screening(
     return body
 
 
+def _anon_text(db: SessionFactories, cv_id: str) -> str:
+    with db.app_sessions() as session:
+        cv = session.get(CandidateCV, cv_id)
+        return (cv.anon_text or "") if cv else ""
+
+
 @router.get("/{run_id}/candidates/{cv_id}")
 def get_candidate(
     run_id: str, cv_id: str, db: Annotated[SessionFactories, Depends(get_db)]
@@ -171,8 +179,29 @@ def get_candidate(
             JDRequirementInput.model_validate(item.model_dump())
             for item in snapshot.requirements
         ],
+        _anon_text(db, cv_id),
     )
     return {
+        "summary": None,
         **detail.result.model_dump(mode="json"),
         **detail.model_dump(mode="json", exclude={"result"}),
     }
+
+
+@router.post("/{run_id}/candidates/{cv_id}/summary")
+def create_summary(
+    run_id: str,
+    cv_id: str,
+    deps: Annotated[ScreeningDeps, Depends(get_screening_deps)],
+) -> dict[str, Any]:
+    """F6.4 — Tạo (hoặc đọc lại) tóm tắt; LLM lỗi thì `summary=null`, vẫn 200."""
+    result = summarize_candidate(
+        run_id,
+        cv_id,
+        sessions=deps.sessions,
+        settings=deps.settings,
+        transport=deps.llm_transport,
+    )
+    if result is None:
+        raise APIError(404, "candidate_not_found", "Không tìm thấy ứng viên.")
+    return result.model_dump(mode="json")

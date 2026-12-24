@@ -68,6 +68,9 @@ class Settings(BaseSettings):
     # F5.7 — CV đủ ngắn thì gửi cả CV; nếu không, chặn phần CV để vừa ngữ cảnh model.
     llm_full_cv_max_tokens: int = 1500
     llm_rerank_max_cv_tokens: int = 2000
+    # F6.4 — ngôn ngữ và độ dài tối đa của tóm tắt.
+    summary_language: str = "tiếng Việt"
+    summary_max_chars: int = 600
     # NFR-7 — N lớn nhất của một lượt sàng lọc.
     screening_max_n: int = 50
 
