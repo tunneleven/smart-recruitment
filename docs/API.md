@@ -145,6 +145,13 @@ Lỗi: `jd_not_locked` (409), `no_indexed_cvs` (409), `api_mode_not_allowed` (40
 | GET | `/skills/suggestions` | F3.4 |
 | POST | `/skills/normalize` `{"names": ["ReactJS"]}` | F2.3 (tiện cho test) |
 
+`GET /skills/suggestions?limit=50&offset=0` → `200`, sắp theo `count`:
+
+```json
+{"items": [{"raw": "Svelte", "count": 7, "example_cv_ids": ["cv_3f2a9c1b"], "suggested_parent": null}],
+ "total": 1}
+```
+
 ## 8. Gán nhãn — UC09, UC10
 
 | Method | Path | Chức năng |
