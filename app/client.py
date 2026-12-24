@@ -1,24 +1,557 @@
-"""F8.2 — Client HTTP tối giản cho trang xem và script gán nhãn."""
+"""T60 — Client HTTP duy nhất của giao diện tới FastAPI (hoặc backend mẫu).
+
+Giao diện không import `core/`; mọi dữ liệu đi qua các hàm trong file này theo
+`docs/API.md`. Client không ghi log và không lưu đệm nội dung phản hồi.
+"""
 
 import csv
+import math
 import os
-from collections.abc import Mapping
+import re
+import time
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 
-
-class APIClientError(RuntimeError):
-    """F8.2 — Lỗi API có thông báo an toàn để giao diện hiển thị."""
-
+POLL_SECONDS = 2.0
+JOB_TIMEOUT_SECONDS = 30 * 60.0
+_DEFAULT_TIMEOUT = 10.0
+_SLOW_TIMEOUT = 300.0
+_MAX_POLL_ERRORS = 3
+_sleep = time.sleep
 
 QueryValue = str | int | float | bool | None
 
+ERROR_MESSAGES: dict[str, str] = {
+    # Kết nối và lỗi chung
+    "api_unreachable": "Không kết nối được API tuyển dụng. Hãy kiểm tra dịch vụ API "
+    "rồi thử lại.",
+    "api_timeout": "API phản hồi quá lâu. Hãy thử lại sau ít phút.",
+    "invalid_response": "API trả dữ liệu không hợp lệ.",
+    "internal_error": "Hệ thống gặp lỗi nội bộ. Hãy thử lại sau.",
+    "validation_error": "Dữ liệu gửi lên không hợp lệ. Hãy kiểm tra các ô đã nhập.",
+    "bad_request": "Yêu cầu không hợp lệ.",
+    "not_found": "API chưa hỗ trợ chức năng này hoặc không còn dữ liệu.",
+    "method_not_allowed": "API chưa hỗ trợ thao tác này.",
+    "http_error": "API không xử lý được yêu cầu.",
+    "database_unavailable": "Cơ sở dữ liệu chưa sẵn sàng.",
+    # Job
+    "jobs_unavailable": "Hàng đợi xử lý chưa sẵn sàng. Hãy thử lại sau.",
+    "job_not_found": "Không tìm thấy tiến trình xử lý (có thể API vừa khởi động lại).",
+    "job_failed": "Tiến trình xử lý thất bại. Hãy thử chạy lại.",
+    "job_timeout": "Tiến trình chạy quá thời gian theo dõi.",
+    # CV
+    "cv_not_found": "Không tìm thấy CV. Có thể CV đã bị xóa.",
+    "ingestion_unavailable": "Dịch vụ tiếp nhận CV chưa sẵn sàng.",
+    "upload_failed": "Không tải lên được. Hãy thử lại.",
+    "unsupported_format": "Định dạng không hỗ trợ. Chỉ nhận PDF hoặc DOCX.",
+    "file_too_large": "Tệp vượt quá dung lượng cho phép.",
+    "empty_file": "Tệp rỗng.",
+    "empty_text": "Không trích được văn bản từ tệp.",
+    "too_many_files": "Quá nhiều tệp trong một lần tải lên.",
+    "parse_error": "Không đọc được nội dung tệp. Hãy kiểm tra tệp có bị hỏng không.",
+    "upload_storage_error": "Không lưu được tệp đã tải lên.",
+    "storage_error": "Không lưu được dữ liệu CV.",
+    "ingestion_failed": "Xử lý CV thất bại.",
+    "extraction_failed": "Không trích xuất được thông tin từ CV.",
+    "contact_unavailable": "Không lấy được thông tin liên hệ.",
+    "confirmation_required": "Cần xác nhận trước khi xem thông tin liên hệ.",
+    # JD
+    "jd_not_found": "Không tìm thấy JD.",
+    "jd_too_short": "JD quá ngắn (cần ít nhất 100 ký tự).",
+    "jd_too_long": "JD quá dài (tối đa 20.000 ký tự).",
+    "jd_id_conflict": "JD bị trùng mã với nội dung khác.",
+    "jd_file_type_unsupported": "Định dạng tệp JD không hỗ trợ (PDF, DOCX, TXT).",
+    "jd_file_invalid": "Không đọc được tệp JD.",
+    "jd_file_too_large": "Tệp JD vượt quá dung lượng cho phép.",
+    "jd_version_locked": "Phiên bản JD đã chốt, không sửa được.",
+    "no_requirements": "JD chưa có yêu cầu nào. Hãy phân tích JD hoặc thêm yêu cầu.",
+    "no_scoring_requirements": "JD không còn yêu cầu nào dùng để chấm điểm.",
+    "no_verified_requirements": "Không tách được yêu cầu nào có trích dẫn khớp JD.",
+    "duplicate_req_id": "Mã yêu cầu bị trùng.",
+    "sensitive_restore_reason_required": "Khôi phục yêu cầu nhạy cảm cần có lý do.",
+    "sensitive_restore_reason_unexpected": "Lý do khôi phục không đúng yêu cầu.",
+    "jd_analysis_unavailable": "Dịch vụ phân tích JD không sẵn sàng. Hãy kiểm tra "
+    "mô hình ngôn ngữ cục bộ.",
+    "jd_requirements_changed": "Yêu cầu JD vừa thay đổi, hãy phân tích lại.",
+    "jd_storage_error": "Không đọc hoặc lưu được JD.",
+    # Sàng lọc
+    "jd_not_locked": "JD chưa chốt yêu cầu. Hãy chốt ở bước 3.",
+    "no_indexed_cvs": "Chưa có CV nào lập chỉ mục xong. Hãy tải CV ở bước 1.",
+    "api_mode_not_allowed": "Chế độ gọi API ngoài không được phép cho CV này.",
+    "llm_unavailable": "Mô hình ngôn ngữ chưa sẵn sàng. Hãy chọn phương pháp không "
+    "dùng LLM (M-A, M-B, M-C).",
+    "llm_budget_exceeded": "Đã hết ngân sách gọi mô hình.",
+    "run_not_found": "Không tìm thấy lượt sàng lọc. Hãy chạy lại.",
+    "too_many_candidates": "Chỉ so sánh được 2 hoặc 3 ứng viên.",
+    # Hỏi đáp
+    "qa_unavailable": "Dịch vụ hỏi đáp chưa sẵn sàng.",
+    # Từ điển kỹ năng
+    "alias_conflict": "Tên hoặc bí danh đã được dùng cho kỹ năng khác.",
+    "duplicate_skill_id": "Mã kỹ năng đã tồn tại.",
+    "unknown_parent": "Kỹ năng cha không tồn tại.",
+    "unknown_related": "Có kỹ năng liên quan không tồn tại.",
+    "cycle_detected": "Quan hệ cha – con tạo thành vòng lặp.",
+    "skill_in_use": "Kỹ năng đang được tham chiếu nên chưa xóa được.",
+    "skill_not_found": "Không tìm thấy kỹ năng.",
+    "skill_id_immutable": "Không thể đổi mã kỹ năng.",
+    "taxonomy_unavailable": "Không đọc hoặc ghi được từ điển kỹ năng.",
+    "prompts_unavailable": "Không đọc được danh sách prompt.",
+    # Gán nhãn và đánh giá
+    "labeling_storage_error": "Không đọc được dữ liệu nhãn.",
+    "d03_state_invalid": "Nhật ký chấm nhãn không hợp lệ.",
+    "d03_state_incomplete": "Vòng chấm chưa đủ nhãn của hai giám khảo.",
+    "test_confirmation_required": "Chạy tập test cần xác nhận “Chạy cuối cùng”.",
+    "eval_unavailable": "Dịch vụ đánh giá chưa sẵn sàng.",
+    "report_not_found": "Không tìm thấy kết quả đánh giá.",
+}
+
+
+def friendly_message(code: str) -> str:
+    """T60 — Đổi mã lỗi thành thông báo tiếng Việt; không dùng nội dung phản hồi."""
+    known = ERROR_MESSAGES.get(code)
+    if known is not None:
+        return known
+    if re.fullmatch(r"[a-z0-9_]{1,60}", code):
+        return f"Hệ thống không xử lý được yêu cầu (mã lỗi: {code})."
+    return "Hệ thống không xử lý được yêu cầu."
+
+
+class APIClientError(RuntimeError):
+    """T60 — Lỗi API chỉ mang mã ổn định và thông báo an toàn để hiển thị."""
+
+    def __init__(self, code: str, status: int | None = None) -> None:
+        self.code = code
+        self.status = status
+        super().__init__(friendly_message(code))
+
+
+def is_mock() -> bool:
+    """T60 — Chế độ dữ liệu mẫu khi MOCK=1."""
+    return os.getenv("MOCK") == "1"
+
 
 def _base_url() -> str:
-    """F8.2 — Đọc URL API, không dùng proxy môi trường ngầm."""
+    """T60 — Đọc URL API, không dùng proxy môi trường ngầm."""
     return os.getenv("API_BASE_URL", "http://127.0.0.1:8000/api/v1").rstrip("/")
+
+
+def _segment(value: str) -> str:
+    """T60 — Mã hóa một đoạn đường dẫn để ID không đổi được endpoint."""
+    return quote(str(value), safe="").replace(".", "%2E")
+
+
+def _error_code(response: httpx.Response) -> str:
+    try:
+        body = response.json()
+        code = body["error"]["code"]
+    except (ValueError, KeyError, TypeError):
+        code = None
+    if isinstance(code, str) and code:
+        return code
+    return {404: "not_found", 405: "method_not_allowed"}.get(
+        response.status_code, "http_error"
+    )
+
+
+def _send(
+    method: str,
+    path: str,
+    *,
+    params: Mapping[str, QueryValue] | None = None,
+    json: object = None,
+    data: Mapping[str, str] | None = None,
+    files: Sequence[tuple[str, tuple[str, bytes]]] | None = None,
+    headers: Mapping[str, str] | None = None,
+    timeout: float = _DEFAULT_TIMEOUT,
+) -> httpx.Response:
+    """T60 — Một cửa gọi API; mọi lỗi trở thành APIClientError."""
+    query = {key: value for key, value in (params or {}).items() if value is not None}
+    if is_mock():
+        from app.mock.backend import handle
+
+        response = handle(
+            method,
+            path,
+            params=query,
+            json=json,
+            data=data,
+            files=files,
+            headers=headers,
+        )
+    else:
+        options: dict[str, Any] = {"timeout": timeout, "trust_env": False}
+        if query:
+            options["params"] = query
+        if json is not None:
+            options["json"] = json
+        if data is not None:
+            options["data"] = dict(data)
+        if files is not None:
+            options["files"] = list(files)
+        if headers is not None:
+            options["headers"] = dict(headers)
+        try:
+            response = httpx.request(method, f"{_base_url()}{path}", **options)
+        except httpx.TimeoutException:
+            raise APIClientError("api_timeout") from None
+        except (httpx.HTTPError, httpx.InvalidURL):
+            raise APIClientError("api_unreachable") from None
+    if not response.is_success:
+        raise APIClientError(_error_code(response), response.status_code)
+    return response
+
+
+def _payload(response: httpx.Response) -> Any:
+    try:
+        return response.json()
+    except ValueError:
+        raise APIClientError("invalid_response") from None
+
+
+def _object(response: httpx.Response) -> dict[str, Any]:
+    body = _payload(response)
+    if not isinstance(body, dict):
+        raise APIClientError("invalid_response")
+    return body
+
+
+def _objects(value: object) -> list[dict[str, Any]]:
+    if not isinstance(value, list) or not all(isinstance(row, dict) for row in value):
+        raise APIClientError("invalid_response")
+    return value
+
+
+def get_json(
+    path: str,
+    *,
+    params: Mapping[str, QueryValue] | None = None,
+    timeout: float = _DEFAULT_TIMEOUT,
+) -> dict[str, Any]:
+    """T60 — GET một object JSON."""
+    return _object(_send("GET", path, params=params, timeout=timeout))
+
+
+def post_json(
+    path: str, payload: object, *, timeout: float = _DEFAULT_TIMEOUT
+) -> dict[str, Any]:
+    """T60 — POST một payload JSON và nhận object."""
+    return _object(_send("POST", path, json=payload, timeout=timeout))
+
+
+def list_all(
+    path: str, *, params: Mapping[str, QueryValue] | None = None, page: int = 200
+) -> list[dict[str, Any]]:
+    """T60 — Đọc hết một danh sách phân trang `{items, total}`."""
+    items: list[dict[str, Any]] = []
+    while True:
+        body = get_json(
+            path, params={**(params or {}), "limit": page, "offset": len(items)}
+        )
+        batch = _objects(body.get("items"))
+        items.extend(batch)
+        total = body.get("total")
+        if not batch or not isinstance(total, int) or len(items) >= total:
+            return items
+
+
+# Hệ thống và job ---------------------------------------------------------------
+
+
+def get_health() -> dict[str, Any]:
+    """F10.1 — Trạng thái dịch vụ."""
+    return get_json("/health")
+
+
+def get_config() -> dict[str, Any]:
+    """F10.1 — Cấu hình công khai đang dùng."""
+    return get_json("/config")
+
+
+def get_prompts() -> dict[str, Any]:
+    """F10.2 — Prompt và phiên bản đang hoạt động."""
+    return get_json("/prompts")
+
+
+def get_job(job_id: str) -> dict[str, Any]:
+    """T60 — Trạng thái một job."""
+    return get_json(f"/jobs/{_segment(job_id)}")
+
+
+def poll_job(
+    job_id: str,
+    on_update: Callable[[dict[str, Any]], None] | None = None,
+    *,
+    timeout: float = JOB_TIMEOUT_SECONDS,
+) -> dict[str, Any]:
+    """T60 — Hỏi job mỗi 2 giây tới khi xong, thất bại hoặc quá thời gian.
+
+    Trả job có `status` là `done` hoặc `failed`; quá thời gian ném `job_timeout`.
+    Mất kết nối thoáng qua được thử lại vài lần trước khi báo lỗi.
+    """
+    deadline = time.monotonic() + timeout
+    errors = 0
+    for attempt in range(max(1, math.ceil(timeout / POLL_SECONDS))):
+        if attempt:
+            _sleep(POLL_SECONDS)
+        try:
+            job = get_job(job_id)
+        except APIClientError as error:
+            errors += 1
+            transient = error.code in {"api_unreachable", "api_timeout"}
+            if not transient or errors >= _MAX_POLL_ERRORS:
+                raise
+        else:
+            errors = 0
+            status = job.get("status")
+            if status not in {"queued", "running", "done", "failed"}:
+                raise APIClientError("invalid_response")
+            if on_update is not None:
+                on_update(job)
+            if status in {"done", "failed"}:
+                return job
+        if time.monotonic() >= deadline:
+            break
+    raise APIClientError("job_timeout")
+
+
+# CV ----------------------------------------------------------------------------
+
+
+def upload_cvs(files: Sequence[tuple[str, bytes]]) -> dict[str, Any]:
+    """F1.1 — Tải nhiều CV, nhận job và trạng thái từng tệp."""
+    # Router nhận tên trường `files`; docs/API.md ghi `files[]`.
+    parts = [("files", (name, body)) for name, body in files]
+    return _object(_send("POST", "/cvs", files=parts, timeout=_SLOW_TIMEOUT))
+
+
+def list_cvs() -> list[dict[str, Any]]:
+    """F1.1 — Toàn bộ CV trong kho."""
+    return list_all("/cvs")
+
+
+def get_cv(cv_id: str) -> dict[str, Any]:
+    """F1.5 — Metadata và anon_text của một CV."""
+    return get_json(f"/cvs/{_segment(cv_id)}")
+
+
+def delete_cv(cv_id: str) -> None:
+    """F1.11 — Xóa một CV và dữ liệu liên quan."""
+    _send("DELETE", f"/cvs/{_segment(cv_id)}", timeout=60)
+
+
+def get_contact(cv_id: str) -> dict[str, Any]:
+    """F1.5 — Giải ẩn danh sau khi người dùng xác nhận; không lưu đệm."""
+    return _object(
+        _send("GET", f"/cvs/{_segment(cv_id)}/contact", headers={"X-Confirm": "yes"})
+    )
+
+
+# JD ----------------------------------------------------------------------------
+
+
+def list_jds() -> list[dict[str, Any]]:
+    """F4.1 — Danh sách JD."""
+    return list_all("/jds")
+
+
+def get_jd(jd_id: str) -> dict[str, Any]:
+    """F4.1 — Chi tiết JD và các version."""
+    return get_json(f"/jds/{_segment(jd_id)}")
+
+
+def create_jd_text(title: str | None, text: str) -> dict[str, Any]:
+    """F4.1 — Tạo JD từ văn bản dán vào."""
+    return post_json("/jds", {"title": title, "text": text})
+
+
+def create_jd_file(title: str | None, name: str, content: bytes) -> dict[str, Any]:
+    """F4.1 — Tạo JD từ tệp."""
+    return _object(
+        _send(
+            "POST",
+            "/jds",
+            data={"title": title} if title else None,
+            files=[("file", (name, content))],
+            timeout=60,
+        )
+    )
+
+
+def analyze_jd(jd_id: str) -> dict[str, Any]:
+    """F4.2 — Tách yêu cầu; trả `{data, meta}`."""
+    return _object(
+        _send("POST", f"/jds/{_segment(jd_id)}/analyze", timeout=_SLOW_TIMEOUT)
+    )
+
+
+def get_jd_version(jd_id: str, version: int) -> dict[str, Any]:
+    """F4.4 — Yêu cầu của một version (0 là bản nháp)."""
+    return get_json(f"/jds/{_segment(jd_id)}/versions/{int(version)}")
+
+
+def put_requirements(jd_id: str, requirements: list[dict[str, Any]]) -> dict[str, Any]:
+    """F4.4 — Ghi đè danh sách yêu cầu nháp."""
+    return _object(
+        _send(
+            "PUT",
+            f"/jds/{_segment(jd_id)}/requirements",
+            json={"requirements": requirements},
+        )
+    )
+
+
+def lock_jd(jd_id: str) -> dict[str, Any]:
+    """F4.4 — Chốt yêu cầu thành version mới."""
+    return _object(_send("POST", f"/jds/{_segment(jd_id)}/lock"))
+
+
+# Sàng lọc ----------------------------------------------------------------------
+
+
+def create_screening(payload: dict[str, Any]) -> dict[str, Any]:
+    """F5.1 — Tạo job sàng lọc."""
+    return post_json("/screenings", payload, timeout=60)
+
+
+def get_screening(run_id: str, *, limit: int | None = None) -> dict[str, Any]:
+    """F5.8 — ScreeningRun và kết quả, hoặc bảng `runs` khi method=all."""
+    return get_json(
+        f"/screenings/{_segment(run_id)}", params={"limit": limit}, timeout=60
+    )
+
+
+def get_candidate(run_id: str, cv_id: str) -> dict[str, Any]:
+    """F6.1 — MatchResult đầy đủ của một ứng viên."""
+    return get_json(f"/screenings/{_segment(run_id)}/candidates/{_segment(cv_id)}")
+
+
+def send_feedback(run_id: str, cv_id: str, agree: bool, note: str) -> None:
+    """F10.4 — Ghi nhận đồng ý/không đồng ý."""
+    _send(
+        "POST",
+        f"/screenings/{_segment(run_id)}/feedback",
+        json={"cv_id": cv_id, "agree": agree, "note": note},
+    )
+
+
+def export_screening(run_id: str) -> bytes:
+    """F10.5 — Tệp CSV kết quả."""
+    return _send("GET", f"/screenings/{_segment(run_id)}/export", timeout=60).content
+
+
+# Hỏi đáp -----------------------------------------------------------------------
+
+
+def ask(question: str, session_id: str) -> dict[str, Any]:
+    """F7.3 — Gửi câu hỏi và nhận QAAnswer."""
+    return post_json(
+        "/qa",
+        {"question": question, "session_id": session_id},
+        timeout=_SLOW_TIMEOUT,
+    )
+
+
+# Từ điển kỹ năng ---------------------------------------------------------------
+
+
+def list_skills(
+    *, q: str | None = None, category: str | None = None
+) -> list[dict[str, Any]]:
+    """F3.1 — Danh sách kỹ năng."""
+    return list_all("/skills", params={"q": q, "category": category}, page=500)
+
+
+def add_skill(skill: dict[str, Any]) -> dict[str, Any]:
+    """F3.1 — Thêm kỹ năng."""
+    return post_json("/skills", skill)
+
+
+def update_skill(skill_id: str, skill: dict[str, Any]) -> dict[str, Any]:
+    """F3.2 — Thay nội dung kỹ năng."""
+    return _object(_send("PUT", f"/skills/{_segment(skill_id)}", json=skill))
+
+
+def delete_skill(skill_id: str, *, force: bool = False) -> None:
+    """F3.1 — Xóa kỹ năng."""
+    _send("DELETE", f"/skills/{_segment(skill_id)}", params={"force": force})
+
+
+def skill_suggestions() -> list[dict[str, Any]]:
+    """F3.4 — Gợi ý kỹ năng mới; chấp nhận mảng hoặc `{items}`."""
+    body = _payload(_send("GET", "/skills/suggestions"))
+    return _objects(body.get("items") if isinstance(body, dict) else body)
+
+
+# Gán nhãn ----------------------------------------------------------------------
+
+
+def get_label_pairs(
+    *,
+    limit: int = 50,
+    offset: int = 0,
+    disagreement: bool | None = None,
+    jd_id: str | None = None,
+) -> dict[str, Any]:
+    """F8.2 — Đọc trang nhãn với bộ lọc và phân trang từ backend."""
+    params: dict[str, QueryValue] = {"limit": limit, "offset": offset}
+    if disagreement is not None:
+        params["disagreement"] = disagreement
+    if jd_id:
+        params["jd_id"] = jd_id
+    return get_json("/labeling/pairs", params=params)
+
+
+def get_agreement() -> dict[str, Any]:
+    """F8.4 — Số đo đồng thuận từng vòng."""
+    return get_json("/labeling/agreement")
+
+
+def get_disagreements() -> list[dict[str, Any]]:
+    """F8.5 — Cặp A và B lệch nhau."""
+    return _objects(_payload(_send("GET", "/labeling/disagreements")))
+
+
+def save_label(payload: dict[str, object]) -> dict[str, Any]:
+    """F8.2 — Gửi nhãn qua API cho script; không được gọi từ trang UI."""
+    return post_json("/labeling/labels", payload)
+
+
+def create_pool(payload: dict[str, object]) -> dict[str, Any]:
+    """F8.1 — Yêu cầu API tạo pool; trả danh sách ID không kèm pool_sources."""
+    return post_json("/labeling/pools", payload)
+
+
+# Đánh giá ----------------------------------------------------------------------
+
+
+def start_eval(config: dict[str, Any]) -> dict[str, Any]:
+    """F9.1 — Tạo job chạy thí nghiệm theo run_config."""
+    return post_json("/eval/runs", config, timeout=60)
+
+
+def start_bias(config: dict[str, Any]) -> dict[str, Any]:
+    """F9.5 — Tạo job kiểm tra thiên lệch."""
+    return post_json("/eval/bias", {"config": config}, timeout=60)
+
+
+def get_eval_metrics(run_id: str) -> dict[str, Any]:
+    """F9.2 — Chỉ số đã tính của một run."""
+    return get_json(f"/eval/runs/{_segment(run_id)}/metrics")
+
+
+def get_eval_errors(run_id: str, *, top: int = 20) -> list[dict[str, Any]]:
+    """F9.8 — Bảng lỗi; chấp nhận mảng hoặc `{items}`."""
+    body = _payload(
+        _send("GET", f"/eval/runs/{_segment(run_id)}/errors", params={"top": top})
+    )
+    return _objects(body.get("items") if isinstance(body, dict) else body)
+
+
+# Fixture nhãn cho backend mẫu --------------------------------------------------
 
 
 def _fixture_pairs() -> list[dict[str, Any]]:
@@ -30,7 +563,7 @@ def _fixture_pairs() -> list[dict[str, Any]]:
         with fixture.open(encoding="utf-8", newline="") as source:
             rows = list(csv.DictReader(source))
     except OSError:
-        raise APIClientError("Không đọc được fixture nhãn giả.") from None
+        return []
 
     grouped: dict[tuple[str, str], dict[str, Any]] = {}
     for row in rows:
@@ -85,122 +618,9 @@ def _fixture_pairs() -> list[dict[str, Any]]:
     for pair in pairs:
         judge_a = pair["labels"]["judge_a"]
         judge_b = pair["labels"]["judge_b"]
-        has_two_judges = judge_a is not None and judge_b is not None
         pair["disagreement"] = (
-            has_two_judges
-            and judge_a is not None
+            judge_a is not None
             and judge_b is not None
             and judge_a["grade"] != judge_b["grade"]
         )
     return sorted(pairs, key=lambda pair: (pair["jd_id"], pair["cv_id"]))
-
-
-def _mock_get(path: str, params: Mapping[str, QueryValue] | None) -> dict[str, object]:
-    if path != "/labeling/pairs":
-        raise APIClientError("Endpoint này chưa có fixture giả.")
-    options = params or {}
-    pairs = _fixture_pairs()
-    jd_id = options.get("jd_id")
-    if isinstance(jd_id, str) and jd_id:
-        pairs = [pair for pair in pairs if pair["jd_id"] == jd_id]
-    disagreement = options.get("disagreement")
-    if disagreement is not None:
-        selected = disagreement is True or str(disagreement).casefold() == "true"
-        pairs = [pair for pair in pairs if pair["disagreement"] is selected]
-    total = len(pairs)
-    limit = _int_option(options.get("limit"), default=50)
-    offset = _int_option(options.get("offset"), default=0)
-    return {"items": pairs[offset : offset + limit], "total": total}
-
-
-def _int_option(value: QueryValue, *, default: int) -> int:
-    """F8.2 — Chuyển query parameter phân trang, bỏ giá trị giả không hợp lệ."""
-    if isinstance(value, int):
-        return value
-    if isinstance(value, str):
-        try:
-            return int(value)
-        except ValueError:
-            return default
-    return default
-
-
-def get_json(
-    path: str, *, params: Mapping[str, QueryValue] | None = None
-) -> dict[str, object]:
-    """F8.2 — GET JSON qua API hoặc fixture tổng hợp khi MOCK=1."""
-    if os.getenv("MOCK") == "1":
-        return _mock_get(path, params)
-    try:
-        response = httpx.get(
-            f"{_base_url()}{path}", params=params, timeout=10, trust_env=False
-        )
-        body = response.json()
-    except (httpx.HTTPError, ValueError):
-        raise APIClientError("Không kết nối được API tuyển dụng.") from None
-    if response.is_error:
-        error = body.get("error") if isinstance(body, dict) else None
-        message = error.get("message") if isinstance(error, dict) else None
-        raise APIClientError(
-            message if isinstance(message, str) else "API không xử lý được yêu cầu."
-        )
-    if not isinstance(body, dict):
-        raise APIClientError("API trả dữ liệu không hợp lệ.")
-    return body
-
-
-def post_json(path: str, payload: dict[str, object]) -> dict[str, object]:
-    """F8.2 — POST JSON dùng cho script giám khảo; UI không gọi hàm này."""
-    if os.getenv("MOCK") == "1":
-        if path == "/labeling/labels":
-            return dict(payload)
-        if path == "/labeling/pools":
-            return {
-                "pool_version": payload.get("pool_version", 1),
-                "seed": payload.get("seed", 13),
-                "items": [],
-                "total": 0,
-            }
-        raise APIClientError("Endpoint này chưa có fixture giả.")
-    try:
-        response = httpx.post(
-            f"{_base_url()}{path}", json=payload, timeout=10, trust_env=False
-        )
-        body = response.json()
-    except (httpx.HTTPError, ValueError):
-        raise APIClientError("Không kết nối được API tuyển dụng.") from None
-    if response.is_error:
-        error = body.get("error") if isinstance(body, dict) else None
-        message = error.get("message") if isinstance(error, dict) else None
-        raise APIClientError(
-            message if isinstance(message, str) else "API không xử lý được yêu cầu."
-        )
-    if not isinstance(body, dict):
-        raise APIClientError("API trả dữ liệu không hợp lệ.")
-    return body
-
-
-def get_label_pairs(
-    *,
-    limit: int = 50,
-    offset: int = 0,
-    disagreement: bool | None = None,
-    jd_id: str | None = None,
-) -> dict[str, object]:
-    """F8.2 — Đọc trang nhãn với bộ lọc và phân trang từ backend."""
-    params: dict[str, QueryValue] = {"limit": limit, "offset": offset}
-    if disagreement is not None:
-        params["disagreement"] = disagreement
-    if jd_id:
-        params["jd_id"] = jd_id
-    return get_json("/labeling/pairs", params=params)
-
-
-def save_label(payload: dict[str, object]) -> dict[str, object]:
-    """F8.2 — Gửi nhãn qua API cho script; không được gọi từ trang UI."""
-    return post_json("/labeling/labels", payload)
-
-
-def create_pool(payload: dict[str, object]) -> dict[str, object]:
-    """F8.1 — Yêu cầu API tạo pool; trả danh sách ID không kèm pool_sources."""
-    return post_json("/labeling/pools", payload)
