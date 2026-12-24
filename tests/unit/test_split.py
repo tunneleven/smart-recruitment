@@ -9,7 +9,7 @@ from random import Random
 import pytest
 
 import labeling.split as splitter
-from labeling.split import SplitPair, SplitResult, split_pairs
+from labeling.split import SplitPair, SplitResult, share_cvs, split_pairs
 
 
 @pytest.fixture
@@ -231,3 +231,25 @@ def test_f8_6_latest_split_path_compares_versions_as_numbers(tmp_path: Path) -> 
     assert splitter.latest_split_path(tmp_path, "d1").name == "d1_split_v10.json"
     with pytest.raises(ValueError, match="d4"):
         splitter.latest_split_path(tmp_path, "d4")
+
+
+def test_ac8_6_5_d1_shares_cvs_and_keeps_the_jd_split(
+    shared_pairs: list[SplitPair],
+) -> None:
+    before = split_pairs(shared_pairs, dataset="d1", seed=42)
+    result = share_cvs(before)
+
+    assert (result.jd, result.cv, result.dropped_pairs) == (before.jd, {}, 0)
+    assert before.of("jd-0", "cv-shared") in (before.jd["jd-0"], None)
+    for pair in shared_pairs:
+        assert result.of(pair.jd_id, pair.cv_id) == result.jd[pair.jd_id]
+    assert result.of("jd-unknown", "cv-shared") is None
+
+
+def test_f8_6_committed_d1_split_keeps_the_v2_jds() -> None:
+    folder = Path(__file__).parents[2] / "data/splits"
+    v2, v3 = (
+        SplitResult.model_validate_json((folder / f"d1_split_v{n}.json").read_bytes())
+        for n in (2, 3)
+    )
+    assert v3 == share_cvs(v2)

@@ -46,7 +46,7 @@ def _eligible_d1_val_keys(data_root: Path) -> set[tuple[str, str]]:
     return {
         (row["jd_id"], row["cv_id"])
         for row in _ids(pair_path, "jd_id", "cv_id")
-        if split.jd.get(row["jd_id"]) == split.cv.get(row["cv_id"]) == "val"
+        if split.of(row["jd_id"], row["cv_id"]) == "val"
     }
 
 
@@ -70,7 +70,7 @@ def load_d1_val_grades(
     split_path = latest_split_path(data_root, "d1")
     split = SplitResult.model_validate_json(split_path.read_bytes())
     if len(keys) != CALIBRATION_SIZE or any(
-        split.jd.get(jd) != "val" or split.cv.get(cv) != "val" for jd, cv in keys
+        split.of(jd, cv) != "val" for jd, cv in keys
     ):
         raise ValueError("invalid_d1_val_keys")
     grades: dict[tuple[str, str], int] = {}

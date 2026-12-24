@@ -29,12 +29,22 @@ class SplitPair(BaseModel):
 
 
 class SplitResult(BaseModel):
-    """F8.6 — Cấu trúc JSON của file chia tập."""
+    """F8.6 — Cấu trúc JSON của file chia tập; `cv` rỗng nghĩa là CV dùng chung."""
 
     seed: int
     jd: dict[str, SplitName]
     cv: dict[str, SplitName]
     dropped_pairs: int
+
+    def of(self, jd_id: str, cv_id: str) -> SplitName | None:
+        """F8.6 — Tập của một cặp; None nếu cặp bị bỏ hoặc ID lạ."""
+        split = self.jd.get(jd_id)
+        return split if not self.cv or self.cv.get(cv_id) == split else None
+
+
+def share_cvs(result: SplitResult) -> SplitResult:
+    """F8.6 — D1: giữ nguyên cách chia JD, CV dùng chung nên không bỏ cặp nào."""
+    return SplitResult(seed=result.seed, jd=result.jd, cv={}, dropped_pairs=0)
 
 
 def latest_split_path(data_root: Path, dataset: str) -> Path:

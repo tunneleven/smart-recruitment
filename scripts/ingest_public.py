@@ -328,6 +328,9 @@ def _split_ranks(path: Path) -> dict[str, int]:
     """T27 — Thứ tự nạp: CV của val, rồi test; CV khác nạp sau cùng."""
     try:
         splits = json.loads(path.read_text(encoding="utf-8"))["cv"]
+        if not splits:
+            # CV dùng chung giữa các tập (D1 từ v3): không có thứ tự theo tập.
+            raise PublicDatasetError("split_has_shared_cvs")
         return {
             cv_id: _SPLIT_ORDER[name]
             for cv_id, name in splits.items()

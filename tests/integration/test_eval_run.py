@@ -128,6 +128,33 @@ def _write_config(path: Path, *, method: str, split: str = "val") -> Path:
     return path
 
 
+def test_ac8_6_5_shared_cvs_are_ranked_for_every_val_jd(tmp_path: Path) -> None:
+    data_root = _data_root(tmp_path)
+    split_path = data_root / "splits" / "d1_split_v2.json"
+    split_path.write_text(
+        json.dumps(
+            {
+                "seed": 13,
+                "jd": {"jd-1": "val", "jd-2": "test"},
+                "cv": {},
+                "dropped_pairs": 0,
+            }
+        ),
+        encoding="utf-8",
+    )
+    config = _write_config(tmp_path / "configs" / "m_a.yaml", method="tfidf")
+
+    result = run.run_experiment(config, data_root=data_root, runs_root=tmp_path / "r")
+
+    rows = [
+        json.loads(line)
+        for line in (result.path / "results.jsonl").read_text("utf-8").splitlines()
+    ]
+    # JD của test không được đọc; CV từng thuộc train vẫn được xếp hạng.
+    assert {row["jd_id"] for row in rows} == {"jd-1"}
+    assert {row["cv_id"] for row in rows} == {"cv-a", "cv-b", "cv-train"}
+
+
 def test_f9_1_tfidf_is_deterministic_and_scoped_to_labeled_split(
     tmp_path: Path,
 ) -> None:

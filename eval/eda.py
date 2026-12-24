@@ -218,12 +218,12 @@ def _split_counts(
     counts: Counter[tuple[str, int]] = Counter()
     unassigned = 0
     for pair in pairs:
-        cv_split = split.cv.get(pair.cv_id)
         jd_split = split.jd.get(pair.jd_id)
-        if cv_split is None or cv_split != jd_split:
+        # `cv` rỗng: CV dùng chung giữa các tập (D1).
+        if jd_split is None or (split.cv and split.cv.get(pair.cv_id) != jd_split):
             unassigned += 1
         else:
-            counts[(cv_split, pair.grade)] += 1
+            counts[(jd_split, pair.grade)] += 1
     return dict(counts), unassigned
 
 

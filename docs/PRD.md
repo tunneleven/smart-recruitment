@@ -30,7 +30,7 @@ Không đặt mục tiêu con số chất lượng trước; mọi số lấy t�
 | Xếp hạng | Truy xuất lai BM25 + embedding, cross-encoder, LLM chấm theo rubric |
 | Giải thích | Kỹ năng khớp, kỹ năng thiếu, trích dẫn nguyên văn từ CV cho mỗi ý |
 | RAG Q&A | Hỏi bằng ngôn ngữ tự nhiên trên kho CV, trả lời kèm nguồn |
-| Đánh giá | Bộ dữ liệu công khai tiếng Anh có nhãn sẵn là thước đo chính; phần bổ sung làm sau: 225–375 cặp CV–JD tiếng Việt (CV giả lập) do hai giám khảo LLM chấm, có phân xử (không có bước gán tay); chia tập không trùng CV |
+| Đánh giá | Bộ dữ liệu công khai tiếng Anh có nhãn sẵn là thước đo chính; phần bổ sung làm sau: 225–375 cặp CV–JD tiếng Việt (CV giả lập) do hai giám khảo LLM chấm, có phân xử (không có bước gán tay); chia tập không trùng JD (D4 thêm không trùng CV) |
 | Triển khai | Chạy local hoặc một máy có GPU; LLM local (mặc định) hoặc LLM qua API (chỉ dữ liệu đã ẩn danh) |
 
 ### Ngoài phạm vi

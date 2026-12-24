@@ -77,3 +77,4 @@
 - B07 (F5.10, F5.11): cache đầu ra LLM theo từng CV, xóa cùng CV; bộ lọc metadata.
 - F5.7: `LLM_RERANK_PERMUTATIONS` > 1 đổi thứ tự yêu cầu và lấy trung bình điểm.
 - T60–T64: giao diện Sàng lọc, Kết quả, Hỏi đáp, Gán nhãn, Đánh giá, Quản trị; chế độ mẫu `MOCK=1`.
+- F8.6: D1 chỉ tách theo JD, CV dùng chung (`d1_split_v3.json`, giữ cách chia JD của v2); val từ 123 lên 1.497 cặp, test từ 143 lên 1.645 cặp.

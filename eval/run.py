@@ -310,14 +310,15 @@ def _load_sources(config: RunConfig, data_root: Path) -> _Inputs:
         if pair_key in seen_pairs:
             raise ValueError("Cặp CV–JD bị lặp trong dữ liệu nhãn")
         seen_pairs.add(pair_key)
-        jd_split = split_result.jd.get(pair.jd_id)
-        cv_split = split_result.cv.get(pair.cv_id)
-        if jd_split is None or cv_split is None:
+        if pair.jd_id not in split_result.jd or (
+            split_result.cv and pair.cv_id not in split_result.cv
+        ):
             raise ValueError("File split không khớp với các ID trong dữ liệu nhãn")
-        if jd_split != cv_split:
+        pair_split = split_result.of(pair.jd_id, pair.cv_id)
+        if pair_split is None:
             dropped_pairs += 1
             continue
-        if jd_split != config.split:
+        if pair_split != config.split:
             continue
         qrels.setdefault(pair.jd_id, {})[pair.cv_id] = pair.grade
     if dropped_pairs != split_result.dropped_pairs:

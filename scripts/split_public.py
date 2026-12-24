@@ -9,7 +9,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Literal
 
-from labeling.split import SplitPair, SplitResult, split_pairs
+from labeling.split import SplitPair, SplitResult, share_cvs, split_pairs
 
 DATA_ROOT = Path(__file__).resolve().parents[1] / "data"
 _ID_PATTERNS = {"cv_id": r"cv_[0-9a-f]{8}", "jd_id": r"jd_[0-9a-f]{8,64}"}
@@ -48,6 +48,8 @@ def write_split(
     source = data_root / "anonymized" / dataset
     pairs = (SplitPair(**row) for row in _ids(source / "pairs.jsonl", "cv_id", "jd_id"))
     result = split_pairs(pairs, dataset=dataset, seed=seed)
+    if dataset == "d1":
+        result = share_cvs(result)
     if dataset == "d2":
         # Đọc đúng các trường ID, không sử dụng văn bản, nhãn hoặc điểm.
         cvs = {row["cv_id"] for row in _ids(source / "cvs.jsonl", "cv_id")}

@@ -36,14 +36,15 @@ Tạo nhãn mức phù hợp 0–3 cho các cặp CV–JD của tập tiếng Vi
 - **AC:** AC8.5.1 Nhãn (3, 1) được gửi cho C và nhãn cuối bằng nhãn C. AC8.5.2 Nhãn (2, 2) không gọi C, nhãn cuối = 2.
 
 ### F8.6 — Chia tập dữ liệu (P1)
-- **Ràng buộc:** không CV nào và không JD nào xuất hiện ở hai tập. Tỷ lệ mục tiêu train/val/test = 60/20/20 theo JD.
+- **Ràng buộc:** không JD nào xuất hiện ở hai tập; D4 thêm không CV nào ở hai tập. D1 dùng chung CV (`docs/DATA.md` §5). Tỷ lệ mục tiêu train/val/test = 60/20/20 theo JD.
 - **Thuật toán:** gán JD vào tập theo tỷ lệ (seed); duyệt CV, gán CV vào tập chứa nhiều cặp của nó nhất; bỏ các cặp có CV và JD khác tập; báo số cặp bị bỏ. Lặp 100 seed, chọn seed giữ được nhiều cặp nhất mà vẫn có tỷ lệ JD trong ±5% mục tiêu. Với bộ dữ liệu công khai, xem `docs/DATA.md` §5. Riêng D1: trong 100 seed, chọn seed giữ nhiều cặp nhất mà val và test đều còn ít nhất 100 cặp.
-- **Đầu ra:** `data/splits/split_<version>.json` `{seed, jd: {jd_id: split}, cv: {cv_id: split}, dropped_pairs}`.
+- **Đầu ra:** `data/splits/split_<version>.json` `{seed, jd: {jd_id: split}, cv: {cv_id: split}, dropped_pairs}`; `cv` rỗng nghĩa là CV dùng chung.
 - **AC:**
-  - AC8.6.1 Giao của tập CV giữa mọi cặp tập là rỗng; tương tự với JD.
+  - AC8.6.1 Giao của tập JD giữa mọi cặp tập là rỗng; với D4, tương tự với CV.
   - AC8.6.2 Mọi cặp còn lại có CV và JD cùng tập.
   - AC8.6.3 Chạy lại cùng seed cho cùng file.
   - AC8.6.4 D1: nếu có seed (trong 100 seed) giữ ≥ 100 cặp ở cả val và test thì kết quả là seed bỏ ít cặp nhất trong số đó; việc chọn chỉ dùng ID, không dùng nhãn.
+  - AC8.6.5 D1: file chia tập giữ nguyên cách chia JD đó, `cv` rỗng, `dropped_pairs=0`, và mọi cặp thuộc tập của JD.
 
 ### F8.7 — LLM gán nhãn nháp (P3)
 - Được thay bằng quy trình giám khảo F8.3–F8.5 theo quyết định ngày 23/12/2026; không triển khai riêng.

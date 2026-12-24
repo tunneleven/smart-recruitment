@@ -14,7 +14,7 @@ def _jsonl(path: Path, rows: list[dict[str, str | int]]) -> None:
     path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
 
 
-def test_f8_6_public_d1_disjoint_kept_and_repeatable(
+def test_ac8_6_5_public_d1_shares_cvs_and_is_repeatable(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     base = tmp_path / "anonymized/d1"
@@ -31,18 +31,15 @@ def test_f8_6_public_d1_disjoint_kept_and_repeatable(
     assert set(split) == {"seed", "jd", "cv", "dropped_pairs"}
     assert Counter(split["jd"].values()) == {"train": 6, "val": 2, "test": 2}
     assert set(split["jd"]) == {row["jd_id"] for row in pairs}
-    assert split["cv"] == {"cv_00000000": "train"}
-    assert (
-        sum(split["jd"][p["jd_id"]] != split["cv"][p["cv_id"]] for p in pairs)
-        == split["dropped_pairs"]
-        == 4
-    )
-    assert "dropped_pairs=4" in capsys.readouterr().out
+    # AC8.6.5: CV dùng chung nên không cặp nào bị bỏ.
+    assert split["cv"] == {}
+    assert split["dropped_pairs"] == 0
+    assert "dropped_pairs=0" in capsys.readouterr().out
     _jsonl(base / "pairs.jsonl", list(reversed(pairs)))
     assert split_public.main(args) == 0 and path.read_bytes() == baseline
 
 
-def test_f8_6_public_d1_keeps_disjoint_components(tmp_path: Path) -> None:
+def test_f8_6_public_d1_jds_are_disjoint(tmp_path: Path) -> None:
     base = tmp_path / "anonymized/d1"
     pairs: list[dict[str, str | int]] = [
         {"jd_id": f"jd_{i:08x}", "cv_id": f"cv_{i // 2:08x}"} for i in range(10)
@@ -51,14 +48,9 @@ def test_f8_6_public_d1_keeps_disjoint_components(tmp_path: Path) -> None:
     result = split_public.write_split("d1", tmp_path, seed=42)
     assert result.dropped_pairs == 0
     for row in pairs:
-        assert result.jd[str(row["jd_id"])] == result.cv[str(row["cv_id"])]
-    for membership in (result.jd, result.cv):
-        train, val, test = (
-            {key for key, split in membership.items() if split == name}
-            for name in ("train", "val", "test")
-        )
-        assert train and val and test
-        assert not (train & val or train & test or val & test)
+        jd_id, cv_id = str(row["jd_id"]), str(row["cv_id"])
+        assert result.of(jd_id, cv_id) == result.jd[jd_id]
+    assert set(result.jd.values()) == {"train", "val", "test"}
 
 
 def test_f8_6_public_d2_includes_unpaired_ids(tmp_path: Path) -> None:

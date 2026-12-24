@@ -46,7 +46,7 @@ M-A và M-B so CV với **toàn văn JD** (sau F1.4), không cần danh sách y�
 
 Xem `docs/DATA.md`. Tóm tắt:
 
-- **Bảng chính:** D1 (tiếng Anh), test sau khi chia lại không trùng CV/JD.
+- **Bảng chính:** D1 (tiếng Anh), chia lại theo JD: không JD nào ở hai tập, CV dùng chung (`docs/DATA.md` §5). Báo cáo phải nêu rõ điều này.
 - **Bảng tiếng Việt (phần bổ sung VI, làm sau):** D4 (15 JD, 93 CV, 225–375 cặp có nhãn 0–3), chia theo JD 60/20/20, mỗi CV một tập.
 - **Kiểm tra phụ:** D2.
 - Cặp chưa có nhãn được coi là 0, ghi rõ trong báo cáo.
