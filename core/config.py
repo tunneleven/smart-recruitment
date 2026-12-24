@@ -16,6 +16,10 @@ from pydantic import (
 from pydantic_core import InitErrorDetails
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# F5.7, `docs/EVALUATION.md` §4 — đo độ ổn định: số CV và số lần chạy lại.
+EVAL_STABILITY_CVS = 20
+EVAL_STABILITY_REPEATS = 3
+
 
 class Settings(BaseSettings):
     """F10.1 — Tên thuộc tính viết thường, tên biến môi trường viết hoa."""

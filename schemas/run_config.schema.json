@@ -109,6 +109,11 @@
             "max_sim",
             "mean"
           ]
+        },
+        "llm_rerank_permutations": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 6
         }
       }
     },
