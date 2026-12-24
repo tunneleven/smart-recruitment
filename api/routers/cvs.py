@@ -1,17 +1,31 @@
 """T23 — API CV dùng pipeline đã gắn vào trạng thái ứng dụng."""
 
+import logging
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, File, Form, Query, Request, UploadFile
+from fastapi import (
+    APIRouter,
+    File,
+    Form,
+    Header,
+    Query,
+    Request,
+    Response,
+    UploadFile,
+)
 from sqlalchemy import func, select
 
 from api.errors import APIError
 from api.jobs import Progress
+from api.routers.system import get_settings
 from core.db.models import CandidateCV
 from core.db.models import ExtractedCV as ExtractedCVRow
+from core.db.pii_models import PIIMap
 from core.db.session import SessionFactories, latest_extracted_cv
 from core.ingestion.delete import CVNotFoundError, DeleteReport
+from core.ingestion.pii_store import deanonymize
 from core.ingestion.pipeline import IngestionPipeline
 from core.ingestion.sections import split_sections
 from core.schemas import Envelope, ExtractedCV, ResultMeta
@@ -19,6 +33,19 @@ from core.schemas import Envelope, ExtractedCV, ResultMeta
 router = APIRouter(prefix="/cvs", tags=["cvs"])
 _CV_STATUS = Literal["uploaded", "indexed", "needs_ocr", "duplicate", "failed"]
 _UPLOAD_SOURCE = Literal["upload", "synthetic"]
+# Chỉ các loại dùng để liên hệ. SENSITIVE, DOB, ID và PERSON (người tham chiếu)
+# không bao giờ được giải mã qua API (AGENTS §6 điều 5).
+_CONTACT_TYPES = ("NAME", "EMAIL", "PHONE", "ADDRESS", "URL")
+# TODO(spec): demo một người dùng, không đăng nhập; spec không nói `actor` là gì.
+CONTACT_ACTOR = "recruiter"
+
+_AUDIT = logging.getLogger("audit.pii_access")
+# Uvicorn không cấu hình logger gốc nên dòng INFO sẽ mất nếu không gắn handler.
+if not _AUDIT.handlers:
+    _handler = logging.StreamHandler()
+    _handler.setFormatter(logging.Formatter("%(message)s"))
+    _AUDIT.addHandler(_handler)
+    _AUDIT.setLevel(logging.INFO)
 
 
 def _pipeline(request: Request) -> IngestionPipeline:
@@ -213,6 +240,69 @@ def get_extracted_meta(request: Request, cv_id: str) -> dict[str, object]:
                 404, "extraction_not_found", "CV chưa có kết quả trích xuất."
             )
     return dict(row._mapping)
+
+
+def _token_key(token: str) -> tuple[int, int]:
+    """Thứ tự theo loại rồi số của token, ví dụ `[EMAIL]` trước `[EMAIL:2]`."""
+    parts = token[1:-1].split(":")
+    number = int(parts[-1]) if len(parts) > 1 and parts[-1].isdigit() else 1
+    return _CONTACT_TYPES.index(parts[0]), number
+
+
+@router.get("/{cv_id}/contact")
+def get_contact(
+    request: Request,
+    response: Response,
+    cv_id: str,
+    x_confirm: Annotated[str | None, Header()] = None,
+) -> dict[str, object]:
+    """F1.5 — Giải ẩn danh thông tin liên hệ của một CV sau khi xác nhận."""
+    if x_confirm != "yes":
+        raise APIError(
+            400, "confirmation_required", "Cần xác nhận trước khi xem thông tin."
+        )
+    db = _db(request)
+    with db.app_sessions() as session:
+        if session.get(CandidateCV, cv_id) is None:
+            raise APIError(404, "cv_not_found", "Không tìm thấy CV.")
+    # Ghi log trước khi đọc, để lượt lỗi cũng có dấu vết; không bao giờ ghi giá trị.
+    _AUDIT.info(
+        "pii_access actor=%s cv_id=%s ts=%s",
+        CONTACT_ACTOR,
+        cv_id,
+        datetime.now(UTC).isoformat(),
+    )
+    contact: dict[str, list[str]] = {}
+    try:
+        with db.pii_sessions() as pii:
+            tokens = pii.scalars(select(PIIMap.token).where(PIIMap.cv_id == cv_id))
+            wanted = sorted(
+                (t for t in tokens if t[1:-1].split(":")[0] in _CONTACT_TYPES),
+                key=_token_key,
+            )
+        if wanted:
+            # `deanonymize` chỉ giải mã token có trong văn bản đưa vào.
+            values = deanonymize(
+                cv_id,
+                "\x00".join(wanted),
+                actor=CONTACT_ACTOR,
+                db=db,
+                settings=get_settings(request),
+            ).split("\x00")
+            for token, value in zip(wanted, values, strict=True):
+                kind = token[1:-1].split(":")[0].lower()
+                if value not in contact.setdefault(kind, []):
+                    contact[kind].append(value)
+    except Exception:  # noqa: BLE001 — sai khóa hoặc lỗi kho PII; không lộ chi tiết.
+        raise APIError(
+            503, "contact_unavailable", "Không giải mã được thông tin liên hệ."
+        ) from None
+    if not contact:
+        raise APIError(
+            404, "contact_not_found", "CV không có thông tin liên hệ được lưu."
+        )
+    response.headers["Cache-Control"] = "no-store"
+    return {"cv_id": cv_id, "contact": contact}
 
 
 @router.get("/{cv_id}")

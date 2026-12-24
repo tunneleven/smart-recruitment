@@ -57,7 +57,11 @@ ERROR_MESSAGES: dict[str, str] = {
     "storage_error": "Không lưu được dữ liệu CV.",
     "ingestion_failed": "Xử lý CV thất bại.",
     "extraction_failed": "Không trích xuất được thông tin từ CV.",
-    "contact_unavailable": "Không lấy được thông tin liên hệ.",
+    "contact_unavailable": "Không giải mã được thông tin liên hệ. Hãy kiểm tra "
+    "khóa PII của máy chủ.",
+    "contact_not_found": "Không có thông tin liên hệ được lưu cho CV này.",
+    "delete_failed": "Chưa xóa xong dữ liệu CV. Hãy bấm xóa lại.",
+    "extraction_not_found": "CV chưa có kết quả trích xuất.",
     "confirmation_required": "Cần xác nhận trước khi xem thông tin liên hệ.",
     # JD
     "jd_not_found": "Không tìm thấy JD.",
@@ -86,7 +90,17 @@ ERROR_MESSAGES: dict[str, str] = {
     "dùng LLM (M-A, M-B, M-C).",
     "llm_budget_exceeded": "Đã hết ngân sách gọi mô hình.",
     "run_not_found": "Không tìm thấy lượt sàng lọc. Hãy chạy lại.",
+    "screening_not_found": "Không tìm thấy lượt sàng lọc. Hãy chạy lại.",
+    "candidate_not_found": "Ứng viên không còn trong lượt sàng lọc này.",
     "too_many_candidates": "Chỉ so sánh được 2 hoặc 3 ứng viên.",
+    "invalid_parameters": "Tham số không hợp lệ. Hãy kiểm tra N, k, bộ lọc và "
+    "các ứng viên đã chọn.",
+    "embedding_unavailable": "Mô hình embedding chưa sẵn sàng. Hãy chọn M-A hoặc "
+    "khởi động Ollama.",
+    "reranker_unavailable": "Mô hình cross-encoder chưa sẵn sàng.",
+    "index_unavailable": "Chỉ mục CV chưa sẵn sàng. Hãy kiểm tra Qdrant.",
+    "note_too_long": "Ghi chú quá dài.",
+    "feedback_not_saved": "Không lưu được phản hồi. Hãy thử lại.",
     # Hỏi đáp
     "qa_unavailable": "Dịch vụ hỏi đáp chưa sẵn sàng.",
     # Từ điển kỹ năng
@@ -434,7 +448,26 @@ def send_feedback(run_id: str, cv_id: str, agree: bool, note: str) -> None:
     _send(
         "POST",
         f"/screenings/{_segment(run_id)}/feedback",
-        json={"cv_id": cv_id, "agree": agree, "note": note},
+        json={"cv_id": cv_id, "agree": agree, "note": note.strip() or None},
+    )
+
+
+def create_summary(run_id: str, cv_id: str) -> dict[str, Any]:
+    """F6.4 — Tạo hoặc đọc lại tóm tắt; model local có thể chạy lâu."""
+    return _object(
+        _send(
+            "POST",
+            f"/screenings/{_segment(run_id)}/candidates/{_segment(cv_id)}/summary",
+            timeout=_SLOW_TIMEOUT,
+        )
+    )
+
+
+def compare_candidates(run_id: str, cv_ids: Sequence[str]) -> dict[str, Any]:
+    """F6.6 — Bảng so sánh 2–3 ứng viên của một lượt."""
+    return get_json(
+        f"/screenings/{_segment(run_id)}/compare",
+        params={"cv_ids": ",".join(cv_ids)},
     )
 
 
@@ -481,9 +514,8 @@ def delete_skill(skill_id: str, *, force: bool = False) -> None:
 
 
 def skill_suggestions() -> list[dict[str, Any]]:
-    """F3.4 — Gợi ý kỹ năng mới; chấp nhận mảng hoặc `{items}`."""
-    body = _payload(_send("GET", "/skills/suggestions"))
-    return _objects(body.get("items") if isinstance(body, dict) else body)
+    """F3.4 — Mọi gợi ý kỹ năng mới, đọc theo trang `{items, total}`."""
+    return list_all("/skills/suggestions")
 
 
 # Gán nhãn ----------------------------------------------------------------------

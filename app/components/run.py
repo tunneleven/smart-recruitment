@@ -1,5 +1,6 @@
 """T60 — Bước 4: chọn phương pháp, N, k và tạo lượt sàng lọc."""
 
+from collections.abc import Mapping
 from typing import Any
 
 import streamlit as st
@@ -11,6 +12,7 @@ from app.components.jobs import pending_job, start_job
 
 JOB_KEY = "screening_job"
 _METHODS = ("tfidf", "dense", "hybrid_ce", "hybrid_ce_llm", "all")
+_LANGUAGES = {"vi": "Tiếng Việt", "en": "Tiếng Anh", "mixed": "Song ngữ"}
 
 
 def llm_available() -> bool:
@@ -21,7 +23,46 @@ def llm_available() -> bool:
         return True
 
 
-def render_step(indexed: int) -> None:
+def _filter_inputs(skill_names: Mapping[str, str]) -> tuple[dict[str, Any], str]:
+    """F5.11 — Bộ lọc tùy chọn; trả payload và mô tả bằng chữ để hiển thị."""
+    st.markdown("**Bộ lọc tùy chọn** (để trống là xếp hạng mọi CV đã lập chỉ mục)")
+    left, middle, right = st.columns(3)
+    years = left.number_input(
+        "Số năm kinh nghiệm tối thiểu",
+        0.0,
+        60.0,
+        value=None,
+        step=0.5,
+        key="filter_years",
+        help="CV không xác định được số năm vẫn được giữ lại và gắn cờ.",
+    )
+    lang = middle.selectbox(
+        "Ngôn ngữ CV",
+        list(_LANGUAGES),
+        index=None,
+        format_func=_LANGUAGES.get,
+        placeholder="Mọi ngôn ngữ",
+        key="filter_lang",
+    )
+    skills = right.multiselect(
+        "Có ít nhất một trong các kỹ năng",
+        sorted(skill_names, key=skill_names.__getitem__),
+        format_func=lambda key: skill_names.get(key, key),
+        placeholder="Mọi kỹ năng",
+        key="filter_skills",
+    )
+    described = []
+    if years is not None:
+        described.append(f"từ {years:g} năm kinh nghiệm")
+    if lang:
+        described.append(f"ngôn ngữ {_LANGUAGES[lang]}")
+    if skills:
+        described.append("kỹ năng " + ", ".join(skill_names[key] for key in skills))
+    payload = {"min_total_years": years, "lang": lang, "skill_ids_any": list(skills)}
+    return payload, "; ".join(described)
+
+
+def render_step(indexed: int, skill_names: Mapping[str, str]) -> None:
     """F5.9 — Nội dung bước 4."""
     methods = list(_METHODS)
     if not llm_available():
@@ -43,6 +84,7 @@ def render_step(indexed: int) -> None:
     n = left.number_input("N — số CV đưa vào xếp hạng lại", 10, 50, step=5, key="top_n")
     st.session_state["top_k"] = min(st.session_state.get("top_k", 10), int(n))
     k = right.number_input("k — số ứng viên hiển thị", 5, int(n), key="top_k")
+    filters, described = _filter_inputs(skill_names)
     locked = st.session_state.get("locked")
     reasons = []
     if not indexed:
@@ -66,27 +108,20 @@ def render_step(indexed: int) -> None:
         }
         try:
             response = client.create_screening(
-                {
-                    **context,
-                    "N": int(n),
-                    # TODO(spec): UI §2 không nêu bộ lọc F5.11; gửi rỗng.
-                    "filters": {
-                        "min_total_years": None,
-                        "lang": None,
-                        "skill_ids_any": [],
-                    },
-                }
+                {**context, "N": int(n), "filters": filters}
             )
-            start_job(JOB_KEY, response, **context)
+            start_job(JOB_KEY, response, **context, filters=described)
         except APIClientError as error:
-            show_error(error)
+            hint = None
+            if described and error.code == "no_indexed_cvs":
+                hint = "Cũng có thể do không CV nào khớp bộ lọc; hãy nới bộ lọc."
+            show_error(error, hint)
         else:
             st.rerun()
 
 
 def screening_done(job: dict[str, Any], context: dict[str, Any]) -> None:
     """F5.8 — Ghi nhận lượt xong."""
-    # TODO(spec): API.md không nói `result_ref` của job sàng lọc; hiểu là run_id.
     run_id = job.get("result_ref")
     if not isinstance(run_id, str) or not run_id:
         st.session_state[f"{JOB_KEY}_error"] = (
@@ -94,7 +129,8 @@ def screening_done(job: dict[str, Any], context: dict[str, Any]) -> None:
         )
         return
     st.session_state["screening"] = {
-        key: context[key] for key in ("jd_id", "jd_version", "method", "k")
+        key: context.get(key)
+        for key in ("jd_id", "jd_version", "method", "k", "filters")
     } | {"run_id": run_id}
     for key in ("detail_choice", "compare_ids", "exports"):
         st.session_state.pop(key, None)

@@ -67,7 +67,7 @@ with st.expander("Bước 3 · Yêu cầu của JD", expanded=current in (1, 2))
     jd.render_requirement_step(skill_names)
 with st.expander("Bước 4 · Chạy sàng lọc", expanded=current == 3):
     with guard():
-        run.render_step(indexed)
+        run.render_step(indexed, skill_names)
     screening_slot = st.container()
 with st.expander("Bước 5 · Kết quả", expanded=done[3]), guard("Hãy chạy lại ở bước 4."):
     results.render_results(skill_names)

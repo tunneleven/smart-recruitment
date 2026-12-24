@@ -64,3 +64,8 @@ def assert_clean(page: AppTest) -> None:
     text = page_text(page)
     assert "Traceback" not in text
     assert "NỘI DUNG THÔ" not in text
+
+
+def html_bodies(page: AppTest) -> str:
+    """Nội dung các khối `st.html` (CV ẩn danh có tô sáng)."""
+    return "\n".join(element.proto.body for element in page.get("html"))

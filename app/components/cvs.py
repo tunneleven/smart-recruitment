@@ -122,7 +122,9 @@ def _delete(cvs: list[dict[str, Any]]) -> None:
             show_error(error)
         else:
             st.session_state.pop("upload_result", None)
-            st.session_state.pop("qa_texts", None)  # bỏ bản đệm của CV đã xóa
+            # Bỏ mọi bản đệm có thể còn dữ liệu của CV đã xóa.
+            for key in ("qa_texts", "summaries", "exports"):
+                st.session_state.pop(key, None)
             st.session_state["cv_notice"] = f"Đã xóa {chosen}."
             st.rerun()
 

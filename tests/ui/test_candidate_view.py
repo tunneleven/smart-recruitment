@@ -4,7 +4,15 @@ from collections.abc import Callable
 
 import pytest
 from streamlit.testing.v1 import AppTest
-from ui_helpers import PII, FakeAPI, assert_clean, button, page_text, values
+from ui_helpers import (
+    PII,
+    FakeAPI,
+    assert_clean,
+    button,
+    html_bodies,
+    page_text,
+    values,
+)
 
 from app.components.results import comparison_frame
 from app.mock import data
@@ -32,7 +40,7 @@ def _open(page: AppTest, cv_id: str) -> AppTest:
 
 def test_ac_ui_2_no_personal_data_by_default(mock_mode: None, open_page: Open) -> None:
     page = _open(_screen(open_page(PAGE)), data.CV01)
-    assert "[NAME]" in values(page.text)
+    assert "[NAME]" in html_bodies(page)
     assert PII.search(page_text(page)) is None
 
 
@@ -50,7 +58,8 @@ def test_f5_8_missing_must_have_is_flagged_and_still_listed(
 def test_f6_2_unverified_quote_never_shown(mock_mode: None, open_page: Open) -> None:
     page = _open(_screen(open_page(PAGE)), data.CV04)
     assert FAKE_QUOTE not in page_text(page)
-    assert "Đã ẩn 1 trích dẫn không xác minh được." in values(page.caption)
+    # API chỉ trả bằng chứng đã xác minh; dòng bị ảnh hưởng còn lại cờ.
+    assert "Đã ẩn trích dẫn không xác minh được." in values(page.caption)
     assert "“SQL on PostgreSQL”" in values(page.text)
     assert "vẫn nằm trong danh sách" in values(page.warning)
 
@@ -69,12 +78,21 @@ def test_f6_6_compare_two_candidates_hides_unverified(
 
 
 def test_f6_6_comparison_cells() -> None:
-    results = [
-        data.match_result("r", cv, "hybrid_ce_llm", 1, "jd_1", 1)
-        for cv in (data.CV01, data.CV04)
+    cells = [
+        {"cv_id": data.CV01, "score": 3, "status": "met", "quote": "Bằng chứng"},
+        {"cv_id": data.CV04, "score": None, "status": None, "quote": None},
     ]
-    frame = comparison_frame(results, {})
-    assert "3/3 · Đạt" in frame.to_csv()
+    keys = {"final_score": 0.5, "flags": [], "missing_skills": [], "summary": None}
+    body = {
+        "candidates": [
+            {"cv_id": cv, "rank": rank, **keys}
+            for rank, cv in enumerate((data.CV01, data.CV04), start=1)
+        ],
+        "rows": [{"req_id": "r1", "requirement": "Python", "cells": cells}],
+    }
+    frame = comparison_frame(body, {})
+    assert "3/3 · Đạt · “Bằng chứng”" in frame.to_csv()
+    assert "Chưa chấm" in frame.to_csv()
 
 
 def test_f6_1_requirement_table_and_excluded_section(

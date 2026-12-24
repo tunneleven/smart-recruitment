@@ -1,0 +1,23 @@
+Lập trình viên Backend Python (Middle)
+
+Mô tả công việc
+- Phát triển và bảo trì dịch vụ backend cho một nền tảng thanh toán hư cấu.
+- Thiết kế API, tối ưu cơ sở dữ liệu, phối hợp với đội frontend.
+
+Yêu cầu
+- Tối thiểu 3 năm kinh nghiệm lập trình Python.
+- Thành thạo Django hoặc FastAPI.
+- Có kinh nghiệm làm việc với PostgreSQL.
+- Biết sử dụng Docker để đóng gói và triển khai ứng dụng.
+- Có kinh nghiệm thiết kế RESTful API.
+- Tốt nghiệp đại học chuyên ngành Công nghệ thông tin hoặc liên quan.
+
+Ưu tiên
+- Có kinh nghiệm với Kubernetes.
+- Đọc hiểu tài liệu tiếng Anh tốt.
+- Ưu tiên nam.
+
+Quyền lợi
+- Lương thỏa thuận, làm việc tại Hà Nội.
+
+Ghi chú: JD giả lập dùng cho demo.

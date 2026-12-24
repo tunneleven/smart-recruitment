@@ -12,7 +12,6 @@ from app.components.candidate import (
     render_candidate,
     render_feedback,
     skill_badges,
-    verified_quotes,
 )
 from app.components.common import (
     FLAGS,
@@ -129,48 +128,68 @@ def _side_by_side(runs: list[tuple[str, str, list[dict[str, Any]]]]) -> None:
 
 
 def comparison_frame(
-    results: list[dict[str, Any]], skill_names: Mapping[str, str]
+    body: Mapping[str, Any], skill_names: Mapping[str, str]
 ) -> pd.DataFrame:
-    """F6.6 — Hàng là yêu cầu, cột là ứng viên; chỉ trích dẫn đã xác minh."""
-    rows: dict[str, dict[str, str]] = {}
-    for result in results:
-        cv_id = result["cv_id"]
-        rows.setdefault("Điểm cuối", {})[cv_id] = fmt_score(result.get("final_score"))
-        for item in result.get("requirements") or []:
-            score = item.get("score")
-            status = REQUIREMENT_STATUS.get(str(item.get("status")), ("Chưa chấm",))[0]
-            cell = "Chưa chấm" if score is None else f"{score}/3 · {status}"
-            quotes = verified_quotes(item)
-            if quotes:
-                short = quotes[0] if len(quotes[0]) <= 70 else quotes[0][:69] + "…"
-                cell = f"{cell} · “{short}”"
-            rows.setdefault(item["requirement"], {})[cv_id] = cell
-        rows.setdefault("Kỹ năng thiếu", {})[cv_id] = (
-            ", ".join(
-                skill_names.get(skill, skill)
-                for skill in result.get("missing_skills") or []
-            )
-            or "—"
+    """F6.6 — Dựng bảng từ phản hồi `/compare`: hàng là tiêu chí, cột là ứng viên.
+
+    `quote` của API đã được xác minh và cắt ngắn ở máy chủ.
+    """
+    candidates = body["candidates"]
+    ids = [str(row["cv_id"]) for row in candidates]
+
+    def line(name: str, values: list[str]) -> dict[str, str]:
+        return {"Tiêu chí": name, **dict(zip(ids, values, strict=True))}
+
+    rows = [
+        line("Hạng", [str(row["rank"]) for row in candidates]),
+        line("Điểm cuối", [fmt_score(row.get("final_score")) for row in candidates]),
+    ]
+    for item in body.get("rows") or []:
+        cells = {str(cell["cv_id"]): cell for cell in item["cells"]}
+        values = []
+        for cv_id in ids:
+            cell = cells.get(cv_id, {})
+            score = cell.get("score")
+            status = REQUIREMENT_STATUS.get(str(cell.get("status")), ("Chưa chấm",))[0]
+            value = "Chưa chấm" if score is None else f"{score}/3 · {status}"
+            if cell.get("quote"):
+                value = f"{value} · “{cell['quote']}”"
+            values.append(value)
+        rows.append(line(str(item["requirement"]), values))
+    rows.append(
+        line(
+            "Kỹ năng thiếu",
+            [
+                ", ".join(
+                    skill_names.get(skill, skill)
+                    for skill in row.get("missing_skills") or []
+                )
+                or "—"
+                for row in candidates
+            ],
         )
-        rows.setdefault("Cờ", {})[cv_id] = (
-            ", ".join(flag_label(flag) for flag in result.get("flags") or []) or "—"
-        )
-    return pd.DataFrame(
-        [
-            {
-                "Tiêu chí": name,
-                **{r["cv_id"]: cells.get(r["cv_id"], "—") for r in results},
-            }
-            for name, cells in rows.items()
-        ]
     )
+    rows.append(
+        line(
+            "Cờ",
+            [
+                ", ".join(flag_label(flag) for flag in row.get("flags") or []) or "—"
+                for row in candidates
+            ],
+        )
+    )
+    if any(row.get("summary") for row in candidates):
+        rows.append(
+            line("Tóm tắt", [str(row.get("summary") or "—") for row in candidates])
+        )
+    return pd.DataFrame(rows)
 
 
 def _compare(
     runs: list[tuple[str, str, list[dict[str, Any]]]], skill_names: Mapping[str, str]
 ) -> None:
     st.subheader("So sánh ứng viên")
-    results = runs[0][2]
+    chosen = len(runs) - 1
     if len(runs) > 1:
         chosen = st.selectbox(
             "So sánh theo phương pháp",
@@ -179,13 +198,13 @@ def _compare(
             format_func=lambda i: method_label(runs[i][0]),
             key="compare_method",
         )
-        results = runs[chosen][2]
-    by_id = {str(row["cv_id"]): row for row in results}
-    if any(key not in by_id for key in st.session_state.get("compare_ids", [])):
+    _, run_id, results = runs[chosen]
+    ids = [str(row["cv_id"]) for row in results]
+    if any(key not in ids for key in st.session_state.get("compare_ids", [])):
         st.session_state.pop("compare_ids")
     selected = st.multiselect(
         "Chọn 2 hoặc 3 ứng viên",
-        list(by_id),
+        ids,
         max_selections=3,
         key="compare_ids",
         placeholder="Chọn mã CV",
@@ -193,21 +212,24 @@ def _compare(
     if len(selected) < 2:
         st.caption("Chọn ít nhất 2 ứng viên để xem bảng so sánh.")
         return
-    # TODO(spec): API.md không mô tả phản hồi /compare; dựng từ kết quả đã tải.
-    st.dataframe(
-        comparison_frame([by_id[key] for key in selected], skill_names),
-        hide_index=True,
-        width="stretch",
-    )
-
-
-def _excluded_texts(jd_id: str, version: int) -> list[str]:
     try:
-        rows = client.get_jd_version(jd_id, version).get("requirements") or []
+        body = client.compare_candidates(run_id, selected)
     except APIClientError as error:
         show_error(error)
-        return []
-    return [str(row["text"]) for row in rows if row.get("excluded_reason")]
+        return
+    if body.get("note"):
+        st.info(md(body["note"]))
+    frame = comparison_frame(body, skill_names)
+    # Cột hẹp và dòng cao để cả 3 ứng viên cùng hiện, trích dẫn xuống dòng.
+    st.dataframe(
+        frame,
+        hide_index=True,
+        width="stretch",
+        row_height=72,
+        column_config={
+            name: st.column_config.TextColumn(width="medium") for name in frame.columns
+        },
+    )
 
 
 def render_results(skill_names: Mapping[str, str]) -> None:
@@ -235,6 +257,11 @@ def render_results(skill_names: Mapping[str, str]) -> None:
         f"JD {md(screening['jd_id'])}, version {screening['jd_version']}, "
         f"top {k} mỗi phương pháp."
     )
+    if screening.get("filters"):
+        st.caption(
+            f"Đã lọc theo {md(screening['filters'])}. CV không khớp bộ lọc không "
+            "được xếp hạng trong lượt này."
+        )
     if not any(results for _, _, results in runs):
         st.info("Lượt chạy không có ứng viên nào. Kiểm tra kho CV ở bước 1.")
         return
@@ -274,9 +301,4 @@ def render_results(skill_names: Mapping[str, str]) -> None:
     )
     if choice:
         run_id, cv_id = choice.split("|", 1)
-        render_candidate(
-            run_id,
-            cv_id,
-            excluded=_excluded_texts(screening["jd_id"], screening["jd_version"]),
-            skill_names=skill_names,
-        )
+        render_candidate(run_id, cv_id, skill_names=skill_names)
