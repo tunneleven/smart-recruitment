@@ -5,10 +5,12 @@ from pathlib import Path
 
 import pytest
 
-from core.explain.skills_match import match_skills
+from core.explain.skills_match import match_skills, related_skills
 from core.explain.table import NO_REQUIREMENT_SCORES, build_table
 from core.jd.versioning import JDRequirementInput
-from core.schemas import MatchResult
+from core.schemas import MatchResult, RelatedMatch
+from core.skills.graph import SkillGraph
+from core.skills.taxonomy import Skill
 
 _EXPECTED = Path(__file__).parents[1] / "fixtures/expected"
 
@@ -90,3 +92,22 @@ def test_f6_3_alternatives_and_excluded_requirements() -> None:
     ]
     assert match_skills({"fastapi"}, requirements) == (["fastapi"], [])
     assert match_skills(set(), requirements) == ([], ["django"])
+
+
+def test_ac6_3_2_related_skill_is_shown_but_stays_missing() -> None:
+    graph = SkillGraph(
+        [
+            Skill(skill_id="python", name="Python", category="language"),
+            Skill(
+                skill_id="django",
+                name="Django",
+                category="framework",
+                parent_id="python",
+            ),
+        ]
+    )
+    matched, missing = match_skills({"django"}, [_requirement("python")])
+    assert (matched, missing) == ([], ["python"])
+    assert related_skills({"django", "excel"}, missing, graph) == [
+        RelatedMatch(required="python", found="django", relation="child")
+    ]

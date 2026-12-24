@@ -235,7 +235,9 @@ class _MatchRequirement(_SchemaModel):
     flags: Omittable[list[RequirementFlag]] = None
 
 
-class _RelatedMatch(_OpenModel):
+class RelatedMatch(_OpenModel):
+    """F6.3 — Kỹ năng gần với một yêu cầu còn thiếu."""
+
     required: Omittable[str] = None
     found: Omittable[str] = None
     relation: Omittable[str] = None
@@ -254,7 +256,7 @@ class MatchResult(_SchemaModel):
     stage_scores: _StageScores
     requirements: list[_MatchRequirement]
     matched_skills: Omittable[list[str]] = None
-    related_matches: Omittable[list[_RelatedMatch]] = None
+    related_matches: Omittable[list[RelatedMatch]] = None
     missing_skills: Omittable[list[str]] = None
     flags: list[MatchFlag]
     missing_must_have_ids: Omittable[list[str]] = None

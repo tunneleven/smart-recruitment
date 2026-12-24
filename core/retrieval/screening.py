@@ -25,7 +25,7 @@ from core.db.models import (
 from core.db.models import MatchResult as MatchRow
 from core.db.models import ScreeningRun as RunRow
 from core.db.session import latest_extracted_cv
-from core.explain.skills_match import match_skills
+from core.explain.skills_match import match_skills, related_skills
 from core.explain.verify import ChunkSpan, apply_verification
 from core.ingestion.bm25_index import BM25Index
 from core.ingestion.vector_index import VectorIndex
@@ -47,6 +47,7 @@ from core.retrieval.scoring import apply_score, rank_results
 from core.retrieval.search import Filters, bm25_search, dense_search
 from core.retrieval.tfidf import rank_tfidf
 from core.schemas import MatchResult, Method
+from core.skills.graph import SkillGraph
 from core.skills.taxonomy import SkillTaxonomy
 
 ScreeningMethod = Literal[
@@ -516,7 +517,9 @@ def _hybrid(
     return outcome
 
 
-def _annotate(prepared: Prepared, result: MatchResult) -> MatchResult:
+def _annotate(
+    prepared: Prepared, result: MatchResult, graph: SkillGraph
+) -> MatchResult:
     """F6.3, F5.11 — Kỹ năng khớp/thiếu và cờ theo dữ liệu CV."""
     cv = next(cv for cv in prepared.cvs if cv.cv_id == result.cv_id)
     matched, missing = match_skills(cv.skill_ids, prepared.requirements)
@@ -529,7 +532,7 @@ def _annotate(prepared: Prepared, result: MatchResult) -> MatchResult:
         update={
             "matched_skills": matched,
             "missing_skills": missing,
-            "related_matches": [],
+            "related_matches": related_skills(cv.skill_ids, missing, graph),
             "flags": list(dict.fromkeys(flags)),
         }
     )
@@ -675,7 +678,10 @@ def _run_one(
             outcome = _hybrid(prepared, deps, run_id, method, progress)
         if method in ("tfidf", "dense"):
             outcome.timings["retrieval"] = perf_counter() - started
-        outcome.results = [_annotate(prepared, row) for row in outcome.results]
+        graph = (
+            SkillGraph.from_taxonomy(deps.taxonomy) if deps.taxonomy else SkillGraph([])
+        )
+        outcome.results = [_annotate(prepared, row, graph) for row in outcome.results]
         _save(prepared, deps, run_id, outcome, perf_counter() - started)
     except Exception:
         _discard(deps, run_id)

@@ -56,3 +56,14 @@
 - D03 (F8.1): `labeling/d03_inputs.py` đóng băng 100 cặp hiệu chỉnh D1 và pool D4 (M-A, M-B, 5 CV ngẫu nhiên) theo ID, version JD và hash; giám khảo thật chưa chạy.
 - D01/D03: Giảm quy mô D4 còn 15 JD và 93 CV (tối đa 375 cặp) để vừa quota subscription; bộ sinh và bảng ngân sách dùng cùng con số.
 - Lộ trình: tách phần chính (đủ UC01–UC15, giao diện, đánh giá D1/D2) và phần bổ sung VI (D4: D01, D02, T26, D03, V01, Cổng VI); B01–B05, B07–B10 chuyển vào lộ trình chính; báo cáo baseline nhận D1 riêng. Không ngưỡng nào bị hạ.
+- F5.2/F5.3: truy xuất BM25 và vector theo truy vấn từng yêu cầu, lọc bằng payload Qdrant.
+- F5.4/F5.5: gộp RRF có trọng số và gộp chunk thành CV theo độ phủ yêu cầu.
+- F5.6: rerank cross-encoder (M-C), nạp `torch`/`transformers` khi dùng.
+- F5.7: LLM chấm rubric từng yêu cầu, đọc đầu ra khoan dung, một CV lỗi không làm hỏng lượt.
+- F5.8/F5.9: điểm cuối, `POST /screenings` và các endpoint đọc kết quả; migration `0004_app_screening`.
+- F6.1/F6.3: bảng đối chiếu chỉ với bằng chứng đã xác minh, kỹ năng khớp/thiếu và kỹ năng gần nghĩa.
+- F1.11: xóa CV và toàn bộ dữ liệu liên quan (`DELETE /cvs/{cv_id}`), gọi lại được khi lỗi giữa chừng.
+- F2.4, F2.5: hệ thống tự tính số năm kinh nghiệm và gắn cờ `unverified` cho trích dẫn không có trong CV.
+- F2.6: fallback bằng rule ưu tiên mục Kỹ năng và ước lượng `total_years` (`fallback_min@2`).
+- F3.3, F3.4: đồ thị quan hệ kỹ năng và gợi ý kỹ năng mới (`GET /skills/suggestions`).
+- F7.5: chặn câu hỏi nhạy cảm trước khi gọi LLM.

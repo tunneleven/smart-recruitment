@@ -12,6 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 from jsonschema import Draft202012Validator
 from qdrant_client import QdrantClient
+from sqlalchemy import select
 
 from api.main import create_app
 from api.routers.screenings import get_screening_deps
@@ -24,9 +25,13 @@ from core.db.models import (
     JDRequirement,
     JobDescription,
 )
+from core.db.models import MatchResult as MatchRow
+from core.db.models import RequirementScore as ScoreRow
+from core.db.pii_models import PIIBase
 from core.db.session import create_session_factories
 from core.ingestion.bm25_index import BM25Index
 from core.ingestion.chunk import Chunk
+from core.ingestion.delete import delete_cv
 from core.ingestion.vector_index import VectorIndex
 from core.retrieval.screening import (
     ScreeningDeps,
@@ -420,3 +425,38 @@ def test_f5_9_real_dependencies_without_ingestion_still_run_tfidf(env) -> None:
         api = SimpleNamespace(client=client)
         job = _wait(api, _post(api, method="tfidf").json()["job_id"])
     assert job["status"] == "done"
+
+
+def test_ac1_11_1_deleting_a_cv_removes_its_screening_results(env) -> None:
+    PIIBase.metadata.create_all(env.db.pii_engine)
+    run = _run(env)
+    assert CV1 in {row.cv_id for row in run.results}
+
+    report = delete_cv(
+        CV1,
+        db=env.db,
+        raw_dir=env.tmp,
+        bm25_index=env.deps.bm25,
+        vector_index=env.deps.vector,
+    )
+
+    assert report.results == 1
+    with env.db.app_sessions() as session:
+        for column in (MatchRow.cv_id, ScoreRow.cv_id):
+            left = set(session.scalars(select(column)))
+            assert CV1 not in left and left
+    again = _run(env)
+    assert {row.cv_id for row in again.results} == {CV2, CV3}
+
+
+def test_ac6_3_2_run_returns_related_skills_from_the_dictionary(env) -> None:
+    env.deps.taxonomy = SkillTaxonomy.load(
+        DEFAULT_SKILLS_PATH, sessions=env.db.app_sessions
+    )
+    with env.db.app_sessions.begin() as session:
+        row = session.scalars(select(ExtractedCV).where(ExtractedCV.cv_id == CV1)).one()
+        row.data = {"total_years": 7.0, "skills": [{"skill_id": "django"}]}
+    result = _run(env, "tfidf", cv_ids=[CV1]).results[0]
+    assert "python" in (result.missing_skills or [])
+    related = [item.model_dump() for item in result.related_matches or []]
+    assert {"required": "python", "found": "django", "relation": "child"} in related
