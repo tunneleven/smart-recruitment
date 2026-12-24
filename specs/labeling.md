@@ -4,7 +4,7 @@
 - **Use case:** UC09, UC10
 - **Phụ trách:** agent (theo quyết định của nhóm, không có bước gán tay); quy trình ở `docs/LABELING.md` §6
 - **Thư mục code:** `labeling/`
-- **Tài liệu liên quan:** `docs/LABELING.md` (hướng dẫn chấm đưa vào prompt giám khảo, luật Cổng 2, ngân sách), `docs/DATA.md`, `schemas/label.schema.json`
+- **Tài liệu liên quan:** `docs/LABELING.md` (hướng dẫn chấm đưa vào prompt giám khảo, luật Cổng VI, ngân sách), `docs/DATA.md`, `schemas/label.schema.json`
 
 ## 1. Mục đích
 
@@ -28,7 +28,7 @@ Tạo nhãn mức phù hợp 0–3 cho các cặp CV–JD của tập tiếng Vi
 
 ### F8.4 — Đo độ đồng thuận (P1)
 - Cohen's kappa có trọng số bậc hai giữa A và B (`sklearn.metrics.cohen_kappa_score(weights="quadratic")`); kappa giữa từng giám khảo và nhãn D1 trong bước hiệu chỉnh (thang gộp 3 mức).
-- **Ngưỡng:** A–B ≥ 0,6; giám khảo–D1 ≥ 0,4. Dưới ngưỡng sau số vòng cho phép thì dừng và báo, không ghi nhãn cuối (luật Cổng 2 ở `docs/LABELING.md` §6).
+- **Ngưỡng:** A–B ≥ 0,6; giám khảo–D1 ≥ 0,4. Dưới ngưỡng sau số vòng cho phép thì dừng và báo, không ghi nhãn cuối (luật Cổng VI ở `docs/LABELING.md` §6).
 - **AC:** AC8.4.1 Với hai dãy nhãn ví dụ trong test, kết quả bằng sklearn tới 4 chữ số. AC8.4.2 Hàm gộp thang 0–3 về 3 mức D1 đúng (0 → 0; 1, 2 → 1; 3 → 2).
 
 ### F8.5 — Phân xử bất đồng (P1)

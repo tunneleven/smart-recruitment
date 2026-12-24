@@ -30,6 +30,10 @@ from core.llm.prompts import load_prompt
 from core.llm.subscription import QuotaUnavailable, SubscriptionAdapter
 from core.skills.taxonomy import Skill, SkillTaxonomy
 from scripts.synth.specs import (
+    D4_CV_COUNT,
+    D4_JD_COUNT,
+    D4_MAX_CV_COUNT,
+    D4_MAX_JD_COUNT,
     DEFAULT_SYNTH_SEED,
     MAX_GENERATION_ATTEMPTS,
     EducationSpec,
@@ -298,12 +302,15 @@ def build_plan(
     *,
     taxonomy: SkillTaxonomy,
     seed: int = DEFAULT_SYNTH_SEED,
-    jd_count: int = 20,
-    spec_count: int = 200,
+    jd_count: int = D4_JD_COUNT,
+    spec_count: int = D4_CV_COUNT,
     reference_month: str | None = None,
 ) -> SyntheticPlan:
-    """D01 — Chọn JD và tạo 200–500 spec seeded với mức phù hợp đa dạng."""
-    if not 15 <= jd_count <= 25 or not 200 <= spec_count <= 500:
+    """D01 — Chọn JD và tạo spec seeded (mặc định 93 CV, 15 JD) với mức phù hợp đa dạng."""
+    if (
+        not D4_JD_COUNT <= jd_count <= D4_MAX_JD_COUNT
+        or not D4_CV_COUNT <= spec_count <= D4_MAX_CV_COUNT
+    ):
         raise ValueError("plan_size_out_of_range")
     _month_index(reference_month or datetime.now(UTC).strftime("%Y-%m"))
     if len(jds) < jd_count:
@@ -971,14 +978,14 @@ def verify_generation_meta(
 ) -> GenerationVerification:
     """D01 — Kiểm đủ corpus, model và receipt T23 thuần đọc, không gọi model."""
     records = _read_records(path)
-    if not 200 <= len(records) <= 500:
+    if not D4_CV_COUNT <= len(records) <= D4_MAX_CV_COUNT:
         raise ValueError("synth_spec_count_out_of_range")
     if len({record.spec.spec_id for record in records}) != len(records):
         raise ValueError("duplicate_meta_spec_id")
     if len({record.spec.cv_id for record in records}) != len(records):
         raise ValueError("duplicate_meta_cv_id")
     jd_count = len({record.spec.jd_id for record in records})
-    if not 15 <= jd_count <= 25:
+    if not D4_JD_COUNT <= jd_count <= D4_MAX_JD_COUNT:
         raise ValueError("synth_jd_count_out_of_range")
 
     accepted_records: list[GenerationRecord] = []
@@ -1000,7 +1007,7 @@ def verify_generation_meta(
             failed += 1
         else:
             raise ValueError("generation_outcome_incomplete")
-    if not 200 <= len(accepted_records) <= 500:
+    if not D4_CV_COUNT <= len(accepted_records) <= D4_MAX_CV_COUNT:
         raise ValueError("accepted_cv_count_out_of_range")
     ingestion_ids = frozenset(
         record.ingestion_cv_id

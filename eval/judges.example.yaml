@@ -7,12 +7,12 @@ roles:
   c: {model: fake-c, family: fake, transport: fake, price: {input_usd: 1, output_usd: 2}}
   generator: {model: fake-generator, family: fake, transport: fake, price: {input_usd: 1, output_usd: 2}}
 batches:
-  D01: {role: generator, calls: 2000, est_tokens_in: 1200, est_tokens_out: 2000}
+  D01: {role: generator, calls: 372, est_tokens_in: 1200, est_tokens_out: 2000}
   D03_calibration_a: {role: a, calls: 300, est_tokens_in: 5000, est_tokens_out: 500}
   D03_calibration_b: {role: b, calls: 300, est_tokens_in: 5000, est_tokens_out: 500}
-  D03_pool_a: {role: a, calls: 1875, est_tokens_in: 5000, est_tokens_out: 500}
-  D03_pool_b: {role: b, calls: 1875, est_tokens_in: 5000, est_tokens_out: 500}
-  D03_arbitration: {role: c, calls: 625, est_tokens_in: 5500, est_tokens_out: 500}
+  D03_pool_a: {role: a, calls: 1125, est_tokens_in: 5000, est_tokens_out: 500}
+  D03_pool_b: {role: b, calls: 1125, est_tokens_in: 5000, est_tokens_out: 500}
+  D03_arbitration: {role: c, calls: 375, est_tokens_in: 5500, est_tokens_out: 500}
   D05_a: {role: a, calls: 70, est_tokens_in: 3500, est_tokens_out: 500}
   D05_b: {role: b, calls: 70, est_tokens_in: 3500, est_tokens_out: 500}
   D05_c: {role: c, calls: 70, est_tokens_in: 4000, est_tokens_out: 500}

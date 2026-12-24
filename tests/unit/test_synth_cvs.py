@@ -207,6 +207,17 @@ def test_d01_full_fit_with_ten_required_skills_keeps_all_ten() -> None:
     assert all(set(spec.skills) == set(required) for spec in full_fit)
 
 
+def test_d01_default_plan_has_93_cvs_over_15_jds_and_every_fit_level() -> None:
+    taxonomy = _taxonomy()
+    plan = build_plan(_jds(), taxonomy=taxonomy, reference_month="2026-12")
+    assert len(plan.specs) == 93
+    assert len({spec.jd_id for spec in plan.specs}) == 15
+    assert {spec.intended_fit for spec in plan.specs} == {0, 1, 2, 3}
+    for size in ({"spec_count": 92}, {"jd_count": 14}):
+        with pytest.raises(ValueError, match="plan_size_out_of_range"):
+            build_plan(_jds(), taxonomy=taxonomy, reference_month="2026-12", **size)
+
+
 def test_d01_rejects_wrong_jd_category_or_unknown_technical_skill() -> None:
     taxonomy = _taxonomy()
     rows = _jds()

@@ -14,6 +14,11 @@ GenerationStatus = Literal["pending", "accepted", "skipped", "failed"]
 Level = Literal["fresher", "junior", "middle", "senior"]
 DEFAULT_SYNTH_SEED = 20261224
 MAX_GENERATION_ATTEMPTS = 4
+# Quy mô D4 chốt ngày 24/12/2026 (trước đó 200–500 CV, 15–25 JD).
+D4_CV_COUNT = 93
+D4_JD_COUNT = 15
+D4_MAX_CV_COUNT = 500
+D4_MAX_JD_COUNT = 25
 
 
 class PIIValues(BaseModel):

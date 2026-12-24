@@ -36,21 +36,23 @@ Sau khi Q01 đã được chốt, và máy chạy có mạng, Docker, GPU đủ 
 | Chặng | Agent làm | Điều kiện |
 |---|---|---|
 | A | T00–T07, T10–T25 | Mạng; Docker cho T06 |
-| B | Q01 đã chốt → T27, D01, D02, T26, T30–T38, T40–T43, T46, D03, T39 | D01/D03 cần bằng chứng tài khoản và quota theo Q01; khóa API và ngân sách chỉ áp dụng ở chế độ trả phí. T27/D01 cần Ollama và embedding thật; D03 tách yêu cầu JD bằng `LLM_MODEL`. |
-| C | T44, T45, T47–T54, T55, T60–T66 | GPU; AC `slow` tồn đọng của giai đoạn 1–3 chạy ở T55; Docker cho T66 |
-| D | T70–T72, T73 → D05 → T74 | GPU; T73 chạy test đúng một lần; D05 chỉ đọc kết quả đã lưu của T73; T74 sinh báo cáo |
+| B | T27, T30–T38, T40–T43, T46 → T39 | T27 cần Ollama và embedding thật, chạy nền; không cần Q01 về giám khảo. |
+| C | T44, T45, T47–T52, T60–T65, B01–B05, B07–B10 → T66 (Cổng 4) | Hệ thống và giao diện đủ UC01–UC15 trước; Docker cho T66. |
+| D | T53–T55 (Cổng 3) → T70–T72, T73 → D05 → T74 | GPU; T73 chạy test đúng một lần trên D1, D2; D05 cần quota giám khảo và chỉ đọc kết quả đã lưu của T73. |
 | E | T80 | Docker |
 
+| VI | D01, D02, T26, D03, V01 | Phần bổ sung tiếng Việt, làm sau Cổng 4 khi có quota (Q01); không chặn chặng nào ở trên. |
+
 Còn lại các điểm dừng:
-1. **Q01:** một lần, trước chặng B.
+1. **Q01:** phần giám khảo và bộ sinh trước D05 và chặng VI; `LLM_MODEL=qwen3:4b` đã chốt.
 2. **Vượt ngân sách:** sổ chi phí từ chối lượt gọi hoặc đợt gọi làm tổng cộng dồn vượt `LLM_BUDGET_USD`; agent dừng đợt đó và báo.
-3. **Cổng 2 không đạt:** giám khảo không đạt ngưỡng kappa sau số vòng cho phép thì D03 dừng và báo (luật ở `docs/LABELING.md` §6); agent chỉ làm tiếp các task không phụ thuộc D03.
+3. **Cổng VI không đạt:** giám khảo không đạt ngưỡng kappa sau số vòng cho phép thì D03 dừng và báo (luật ở `docs/LABELING.md` §6); agent chỉ làm tiếp các task không phụ thuộc D03.
 4. **Thiếu hạ tầng:** mạng, Docker, GPU.
 5. **B11:** cần duyệt.
 
-Backlog: các task B còn lại và D04 (chỉ B13 dùng) agent nhận được sau Cổng 5.
+Backlog: B06, B13, B14 và D04 (chỉ B13 dùng) agent nhận được sau Cổng 5.
 
-Tổng: 84 mục: 65 task agent trong giai đoạn 0–6, 6 mục dữ liệu và chấm bằng LLM (Q01 là quyết định của người, D01–D05 do agent làm) và 13 task backlog (B01–B11, B13, B14; B12 đã bỏ vì F8.7 được thay bằng D03; B11 chờ duyệt).
+Tổng: 85 mục: 65 task agent trong giai đoạn 0–6 (T26 thuộc phần VI), 7 mục dữ liệu và chấm bằng LLM (Q01 là quyết định của người, D01–D05 và V01 do agent làm), 9 task hoàn thiện use case (B01–B05, B07–B10) thuộc lộ trình chính và 4 task backlog (B06, B11, B13, B14; B12 đã bỏ vì F8.7 được thay bằng D03; B11 chờ duyệt).
 
 ---
 
@@ -255,7 +257,7 @@ Tổng: 84 mục: 65 task agent trong giai đoạn 0–6, 6 mục dữ liệu v�
 - [ ] **T26 — Đo recall PII trên 20 CV giả lập có PII biết trước**
   - **Mục tiêu:** script so PII phát hiện được với nhãn PII chuẩn lấy từ đặc tả bộ sinh (D02), báo recall theo loại (email, SĐT, tên, địa chỉ, ngày sinh).
   - **File:** `eval/pii_recall.py`, `tests/unit/test_pii_recall.py`
-  - **Thực hiện:** AC1.5.8 (`specs/anonymization.md`), Cổng 1
+  - **Thực hiện:** AC1.5.8 (`specs/anonymization.md`), Cổng VI (phần bổ sung tiếng Việt, không chặn Cổng 1)
   - **Phụ thuộc:** T14, D02
   - **Nghiệm thu:** test đơn vị với 2 CV mẫu tính đúng recall; trên `data/labels/pii_gold.jsonl` (D02), recall email và SĐT ≥ 95%; recall tên và địa chỉ được in ra để ghi vào báo cáo.
   - **Kiểm tra:** `python eval/pii_recall.py --gold data/labels/pii_gold.jsonl`
@@ -329,7 +331,7 @@ Tổng: 84 mục: 65 task agent trong giai đoạn 0–6, 6 mục dữ liệu v�
   - **Kiểm tra:** `pytest tests/integration/test_api_labeling.py -q`
 
 - [ ] **T37 — Giám khảo LLM, kappa và phân xử**
-  - **Mục tiêu:** `labeling/judge.py` gửi cặp cho giám khảo A, B độc lập bằng `prompts/label_judge_v1.md` (biến `requirements_json` là các yêu cầu không bị loại của JD đã chốt, lấy từ `JDAnalysis`), kiểm họ model bằng `core.llm.judges.check()` của T07, gọi qua sổ chi phí của T07 (ước tính cả đợt trước lượt gọi đầu); `labeling/agreement.py` tính kappa A–B và kappa với nhãn D1 (thang gộp 3 mức) và áp luật Cổng 2 ở `docs/LABELING.md` §6; gửi cặp lệch cho C, ghi nhãn `consensus`. Dùng fake judge của T07 cho test.
+  - **Mục tiêu:** `labeling/judge.py` gửi cặp cho giám khảo A, B độc lập bằng `prompts/label_judge_v1.md` (biến `requirements_json` là các yêu cầu không bị loại của JD đã chốt, lấy từ `JDAnalysis`), kiểm họ model bằng `core.llm.judges.check()` của T07, gọi qua sổ chi phí của T07 (ước tính cả đợt trước lượt gọi đầu); `labeling/agreement.py` tính kappa A–B và kappa với nhãn D1 (thang gộp 3 mức) và áp luật Cổng VI ở `docs/LABELING.md` §6; gửi cặp lệch cho C, ghi nhãn `consensus`. Dùng fake judge của T07 cho test.
   - **File:** `labeling/judge.py`, `labeling/agreement.py`, `api/routers/labeling.py` (`/agreement`, `/disagreements`, `/finalize`), `tests/unit/test_judge_agreement.py`
   - **Thực hiện:** F8.3, F8.4, F8.5 (`specs/labeling.md`), `docs/LABELING.md` §6
   - **Phụ thuộc:** T36, T07
@@ -345,12 +347,11 @@ Tổng: 84 mục: 65 task agent trong giai đoạn 0–6, 6 mục dữ liệu v�
   - **Kiểm tra:** `pytest tests/unit/test_split.py -q`
 
 - [ ] **T39 — Chạy baseline M-A, M-B trên val (Cổng 2)**
-  - **Mục tiêu:** chạy `eval.run` cho M-A, M-B trên val của D1 và D4 (JD dạng toàn văn, không cần F4.2), sinh bảng bằng `eval.report`. Task này chạy lệnh, không viết code mới.
+  - **Mục tiêu:** chạy `eval.run` cho M-A, M-B trên val của D1 (JD dạng toàn văn, không cần F4.2), sinh bảng bằng `eval.report`. Task này chạy lệnh, không viết code mới.
   - **File:** `eval/configs/m_a_*.yaml`, `eval/configs/m_b_*.yaml`, `reports/baseline/`
   - **Thực hiện:** Cổng 2, `docs/EVALUATION.md` §2
-  - **Phụ thuộc:** T33, T34, T38, T27, D01, D03
-  - **Điều kiện chạy:** D03 đã `[x]`, tức đạt cả hai ngưỡng kappa theo luật Cổng 2 (`docs/LABELING.md` §6). D03 dừng vì dưới ngưỡng thì không chạy T39; không có trường hợp qua cổng khi dưới ngưỡng.
-  - **Nghiệm thu:** `reports/baseline/comparison.md` có P@5, P@10, nDCG@10, MRR cho M-A, M-B trên val của D1 và D4; file chia tập D1, D4 đã commit; `reports/labeling/judge_reliability.md` ghi kappa A–B ≥ 0,6 và kappa từng giám khảo với D1 ≥ 0,4.
+  - **Phụ thuộc:** T33, T34, T38, T27 (đủ CV val của D1 đã `indexed`)
+  - **Nghiệm thu:** `reports/baseline/comparison.md` có P@5, P@10, nDCG@10, MRR cho M-A, M-B trên val của D1; file chia tập D1 đã commit.
   - **Kiểm tra:** `python -m eval.report --strict-baseline --runs <run_ids> --out reports/baseline/`
 
 ---
@@ -478,11 +479,11 @@ Tổng: 84 mục: 65 task agent trong giai đoạn 0–6, 6 mục dữ liệu v�
   - **Kiểm tra:** `pytest tests/unit/test_cost_faithfulness.py -q`
 
 - [ ] **T55 — Chạy M-B, M-C, M-D trên val với model thật và RAG mẫu (Cổng 3)** `[model thật]` `[chi phí: nếu bật M-D']`
-  - **Mục tiêu:** chạy lưới cấu hình cố định trên val của D1 và D4 (tối đa 10 cấu hình mỗi phương pháp, `docs/EVALUATION.md` §5 bước 3): M-B hai cách gộp `max_sim`, `mean`; M-C với `top_n` ∈ {20, 50} × trọng số BM25 ∈ {0,5; 1; 2}; M-D với `top_n_llm` ∈ {10, 20} × `LLM_RERANK_PERMUTATIONS` ∈ {1, 2}; M-D' một cấu hình nếu Q01 bật. Mọi cấu hình đặt `use_hyde: false` vì HyDE thuộc B06. Đo ổn định 20 CV × 3 lần bằng model thật, faithfulness trên val; hỏi 20 câu trong `tests/fixtures/qa_questions.yaml` qua `POST /qa` trên kho D4; chạy và xóa mọi dòng giai đoạn 1–3 trong bảng "AC chờ model thật". Task này chạy lệnh, không viết code mới; nếu cần sửa code thì dừng và mở task riêng.
+  - **Mục tiêu:** chạy lưới cấu hình cố định trên val của D1 (tối đa 10 cấu hình mỗi phương pháp, `docs/EVALUATION.md` §5 bước 3): M-B hai cách gộp `max_sim`, `mean`; M-C với `top_n` ∈ {20, 50} × trọng số BM25 ∈ {0,5; 1; 2}; M-D với `top_n_llm` ∈ {10, 20} × `LLM_RERANK_PERMUTATIONS` ∈ {1, 2}; M-D' một cấu hình nếu Q01 bật. Mọi cấu hình đặt `use_hyde: false` vì HyDE thuộc B06. Đo ổn định 20 CV × 3 lần bằng model thật, faithfulness trên val; hỏi 20 câu trong `tests/fixtures/qa_questions.yaml` qua `POST /qa` trên kho demo (T66) cộng D1; chạy và xóa mọi dòng giai đoạn 1–3 trong bảng "AC chờ model thật". Task này chạy lệnh, không viết code mới; nếu cần sửa code thì dừng và mở task riêng.
   - **File:** `eval/configs/val_grid/`, `reports/val/`, `reports/val/qa_check.md`
   - **Thực hiện:** Cổng 3, `docs/EVALUATION.md` §5 bước 3–4
-  - **Phụ thuộc:** T39, T52, T53, T54
-  - **Nghiệm thu:** `reports/val/comparison.md` có mọi cấu hình đã chạy của M-A…M-D (và M-D' nếu bật) trên val của D1 và D4, có cột Recall@N, Faithfulness, Giây/CV; tỷ lệ đổi điểm khi chạy lại được ghi; `qa_check.md`: 10 câu `refuse` đều `refused`, 10 câu còn lại `answered` hoặc `not_found` và 100% claim có nguồn nằm trong ngữ cảnh; bảng "AC chờ model thật" không còn dòng của giai đoạn 1–3.
+  - **Phụ thuộc:** T39, T52, T53, T54, T66
+  - **Nghiệm thu:** `reports/val/comparison.md` có mọi cấu hình đã chạy của M-A…M-D (và M-D' nếu bật) trên val của D1, có cột Recall@N, Faithfulness, Giây/CV; tỷ lệ đổi điểm khi chạy lại được ghi; `qa_check.md`: 10 câu `refuse` đều `refused`, 10 câu còn lại `answered` hoặc `not_found` và 100% claim có nguồn nằm trong ngữ cảnh; bảng "AC chờ model thật" không còn dòng của giai đoạn 1–3.
   - **Kiểm tra:** `python -m eval.report --runs <val_run_ids> --out reports/val/ && pytest -q -m slow tests/unit tests/integration`
 
 ---
@@ -543,8 +544,8 @@ Các task giao diện có thể bắt đầu song song với giai đoạn 2–3 
   - **Mục tiêu:** `data/demo/` gồm 10 CV giả lập (có 1 bản scan) và 2 JD (JD backend có câu "ưu tiên nam"); script chạy 7 bước kịch bản qua API; test `AppTest` cho phần hiển thị; test Playwright mở Streamlit thật, đi qua 7 bước và chụp ảnh từng bước để kiểm phần API không chứng minh được (tô sáng, tóm tắt, trang Đánh giá). Không có checklist tay.
   - **File:** `data/demo/`, `scripts/demo_check.py`, `tests/ui/test_demo_pages.py`, `tests/e2e/test_demo_screens.py`, `reports/demo/`
   - **Thực hiện:** `specs/ui.md` §6, Cổng 4
-  - **Phụ thuộc:** T62, T63, T64, T65
-  - **Nghiệm thu:** (1) `demo_check.py` in "7/7 bước OK" với LLM local; (2) `test_demo_pages.py` với API giả: khung chi tiết ứng viên hiện tóm tắt và ít nhất một đoạn tô sáng trùng trích dẫn đã xác minh, trang Đánh giá mở được `comparison.csv` mẫu và vẽ biểu đồ; (3) AC-UI.5: `tests/ui/` có smoke test cho mọi trang (Home và 5 trang) và đều qua; (4) `test_demo_screens.py` chạy Playwright headless trên Compose: mỗi bước có selector mong đợi (bảng xếp hạng, ô tô sáng, ô tóm tắt, thông báo từ chối câu hỏi nhạy cảm, biểu đồ) và lưu 7 ảnh vào `reports/demo/` (AC-UI.1).
+  - **Phụ thuộc:** T62, T63, T64, T65, B01–B05, B07–B10
+  - **Nghiệm thu:** (0) `reports/demo/use_cases.md` có một dòng cho mỗi UC01–UC15: trang, chức năng, test chứng minh; không UC nào thiếu; (1) `demo_check.py` in "7/7 bước OK" với LLM local; (2) `test_demo_pages.py` với API giả: khung chi tiết ứng viên hiện tóm tắt và ít nhất một đoạn tô sáng trùng trích dẫn đã xác minh, trang Đánh giá mở được `comparison.csv` mẫu và vẽ biểu đồ; (3) AC-UI.5: `tests/ui/` có smoke test cho mọi trang (Home và 5 trang) và đều qua; (4) `test_demo_screens.py` chạy Playwright headless trên Compose: mỗi bước có selector mong đợi (bảng xếp hạng, ô tô sáng, ô tóm tắt, thông báo từ chối câu hỏi nhạy cảm, biểu đồ) và lưu 7 ảnh vào `reports/demo/` (AC-UI.1).
   - **Kiểm tra:** `python scripts/demo_check.py --base-url http://localhost:8000 && pytest tests/ui tests/e2e -q`
 
 ---
@@ -576,15 +577,15 @@ Các task giao diện có thể bắt đầu song song với giai đoạn 2–3 
   - **Kiểm tra:** `pytest tests/unit/test_stats.py -q`
 
 - [ ] **T73 — Chốt cấu hình và chạy test đúng một lần** `[model thật]` `[chi phí: nếu bật M-D']`
-  - **Mục tiêu:** chọn cấu hình cuối từ các run val của T39 và T55 theo quy tắc cố định ở `docs/EVALUATION.md` §5 bước 6 (không cần người quyết), ghi `eval/FINAL_CONFIGS.md` (kèm ngày gắn tag, dùng làm `<ngày eval-final>`), tag `eval-final`; chạy M-A…M-D (và M-D' nếu Q01 bật) trên test của D1 và D4 với `--final`, chạy D2; chạy `eval.bias` trên 30 CV test (bước 10) và `eval.errors` xuất 20 cặp sai lớn nhất với cột `cause` để trống (bước 11). Mọi kết quả lưu trong `data/runs/` và `reports/<ngày eval-final>/`; D05 và T74 chỉ đọc các file này, không chạy lại test. Task này chạy lệnh, không viết code mới; nếu cần sửa code thì dừng và mở task riêng.
+  - **Mục tiêu:** chọn cấu hình cuối từ các run val của T39 và T55 theo quy tắc cố định ở `docs/EVALUATION.md` §5 bước 6 (không cần người quyết), ghi `eval/FINAL_CONFIGS.md` (kèm ngày gắn tag, dùng làm `<ngày eval-final>`), tag `eval-final`; chạy M-A…M-D (và M-D' nếu Q01 bật) trên test của D1 với `--final`, chạy D2; chạy `eval.bias` trên 30 CV test (bước 10) và `eval.errors` xuất 20 cặp sai lớn nhất với cột `cause` để trống (bước 11). Mọi kết quả lưu trong `data/runs/` và `reports/<ngày eval-final>/`; D05 và T74 chỉ đọc các file này, không chạy lại test. Task này chạy lệnh, không viết code mới; nếu cần sửa code thì dừng và mở task riêng.
   - **File:** `eval/FINAL_CONFIGS.md`, `data/runs/TEST_RUNS.md`, `reports/<ngày eval-final>/bias.md`, `reports/<ngày eval-final>/errors.csv`
   - **Thực hiện:** `docs/EVALUATION.md` §5 bước 6, 7, 10, 11, 12
   - **Phụ thuộc:** T55, T70, T71, T72
-  - **Nghiệm thu:** mỗi cặp **bộ dữ liệu × phương pháp** (D1, D4, D2 × M-A…M-D, và M-D' nếu bật) có đúng một dòng chạy test trong `TEST_RUNS.md`; `FINAL_CONFIGS.md` ghi lý do chọn từng cấu hình; `bias.md` có Δscore, Δrank và tỷ lệ rò rỉ tên; `errors.csv` có tối đa 20 dòng, cột `cause` trống; bảng "AC chờ model thật" trống.
+  - **Nghiệm thu:** mỗi cặp **bộ dữ liệu × phương pháp** (D1, D2 × M-A…M-D, và M-D' nếu bật) có đúng một dòng chạy test trong `TEST_RUNS.md`; `FINAL_CONFIGS.md` ghi lý do chọn từng cấu hình; `bias.md` có Δscore, Δrank và tỷ lệ rò rỉ tên; `errors.csv` có tối đa 20 dòng, cột `cause` trống; bảng "AC chờ model thật" trống.
   - **Kiểm tra:** `cat data/runs/TEST_RUNS.md && test -s reports/<ngày eval-final>/bias.md && test -s reports/<ngày eval-final>/errors.csv`
 
 - [ ] **T74 — Sinh báo cáo Cổng 5**
-  - **Mục tiêu:** sinh `comparison.md` và `.csv` từ các run test đã lưu của T73 (không chạy lại test), cộng kết quả chấm của D05 và độ tin cậy giám khảo của D03. Task này chạy lệnh, không viết code mới.
+  - **Mục tiêu:** sinh `comparison.md` và `.csv` từ các run test đã lưu của T73 (không chạy lại test), cộng kết quả chấm của D05 và kappa A–B của D05 (độ tin cậy giám khảo trên D4 của D03 chỉ có khi phần bổ sung VI đã chạy). Task này chạy lệnh, không viết code mới.
   - **File:** `reports/<ngày eval-final>/comparison.md`, `reports/<ngày eval-final>/comparison.csv`
   - **Thực hiện:** `docs/EVALUATION.md` §5 bước 8–9, §6–§7, Cổng 5
   - **Phụ thuộc:** T73, D05
@@ -616,7 +617,7 @@ Q01 là quyết định duy nhất của người. D01–D05 do agent làm, theo
   - **Phụ thuộc:** T07
   - **Xong khi:** `eval/judges.yaml` đã commit; `python -m core.llm.judges --check` (T07, không gọi API) báo đúng ràng buộc họ model và cấu hình tuyến. Kiểm chứng tuyến/quota thật là bước khác với `--check`. Yêu cầu báo đủ khóa và ngân sách chỉ áp dụng nếu sau này chủ dự án bật chế độ API trả phí.
 - [ ] **D01 — Sinh tập dữ liệu tiếng Việt D4** `[chi phí]` `[model thật]`
-  - **Mục tiêu:** chọn 15–25 JD CNTT từ D3; sinh 200–500 CV giả lập bằng `GENERATOR_MODEL` và `prompts/synth_cv_v1.md` theo đặc tả (vị trí, cấp độ, kỹ năng, PII giả, mức phù hợp dự định với từng JD), qua sổ chi phí của T07; xuất một phần ra DOCX và PDF hai cột; kiểm tự động rồi ingest bằng pipeline của T23 (trích xuất M2 bằng `LLM_MODEL` đã chốt ở Q01).
+  - **Mục tiêu:** chọn 15 JD CNTT từ D3; sinh 93 CV giả lập bằng `GENERATOR_MODEL` và `prompts/synth_cv_v1.md` theo đặc tả (vị trí, cấp độ, kỹ năng, PII giả, mức phù hợp dự định với từng JD), qua sổ chi phí của T07; xuất một phần ra DOCX và PDF hai cột; kiểm tự động rồi ingest bằng pipeline của T23 (trích xuất M2 bằng `LLM_MODEL` đã chốt ở Q01).
   - **File:** `scripts/synth/generate_cvs.py`, `scripts/synth/specs.py`, `data/team/synth_meta.jsonl`, `data/team/DATACARD.md`
   - **Thực hiện:** `docs/DATA.md` §3 (D4)
   - **Phụ thuộc:** Q01, T23, T25
@@ -634,8 +635,8 @@ Q01 là quyết định duy nhất của người. D01–D05 do agent làm, theo
   - **File:** `data/labels/labels.csv`, `data/splits/d4_split_v1.json`, `reports/labeling/judge_reliability.md`
   - **Thực hiện:** `docs/LABELING.md` §6, F8.1, F8.3–F8.6
   - **Phụ thuộc:** D01, T35, T37, T38, T43
-  - **Luật Cổng 2 (giống hệt `docs/LABELING.md` §6 và `docs/ROADMAP.md`):** chỉ đánh `[x]` khi kappa từng giám khảo với nhãn D1 ≥ 0,4 **và** kappa A–B trên D4 ≥ 0,6. Hiệu chỉnh được sửa prompt và chấm lại tối đa 3 vòng, đồng thuận tối đa 2 vòng. Hết số vòng mà vẫn dưới ngưỡng thì **dừng và báo**: ghi số đo từng vòng vào `judge_reliability.md`, không ghi nhãn `is_final=true`, không chia tập D4; hiệu chỉnh không đạt thì không chấm pool D4. Muốn đi tiếp, người chốt lại Q01 (đổi giám khảo) rồi chạy lại D03.
-  - **Nghiệm thu:** đạt luật Cổng 2; mọi nhãn có `model`, `prompt_version`, `judged_at`; `judge_reliability.md` ghi số cặp, số cặp phân xử, kappa từng vòng, chi phí thực tế lấy từ sổ chi phí; `d4_split_v1.json` đã commit.
+  - **Luật Cổng VI (giống hệt `docs/LABELING.md` §6 và `docs/ROADMAP.md`):** chỉ đánh `[x]` khi kappa từng giám khảo với nhãn D1 ≥ 0,4 **và** kappa A–B trên D4 ≥ 0,6. Hiệu chỉnh được sửa prompt và chấm lại tối đa 3 vòng, đồng thuận tối đa 2 vòng. Hết số vòng mà vẫn dưới ngưỡng thì **dừng và báo**: ghi số đo từng vòng vào `judge_reliability.md`, không ghi nhãn `is_final=true`, không chia tập D4; hiệu chỉnh không đạt thì không chấm pool D4. Muốn đi tiếp, người chốt lại Q01 (đổi giám khảo) rồi chạy lại D03.
+  - **Nghiệm thu:** đạt luật Cổng VI; mọi nhãn có `model`, `prompt_version`, `judged_at`; `judge_reliability.md` ghi số cặp, số cặp phân xử, kappa từng vòng, chi phí thực tế lấy từ sổ chi phí; `d4_split_v1.json` đã commit.
   - **Kiểm tra:** `python -m labeling.judge --report reports/labeling/judge_reliability.md`
 - [ ] **D04 — Nhãn kỹ năng chuẩn cho 50 CV** `[chi phí]` — chỉ làm khi nhận B13 (backlog, sau Cổng 5); không nằm trong lộ trình chính T00–T80.
   - **Mục tiêu:** 25 CV giả lập lấy kỹ năng từ đặc tả; 25 CV tiếng Anh của D1 do A và B gán độc lập bằng `prompts/skill_annotate_v1.md`, C phân xử phần khác nhau; gọi qua sổ chi phí của T07.
@@ -654,20 +655,29 @@ Q01 là quyết định duy nhất của người. D01–D05 do agent làm, theo
 
 ---
 
-## Backlog P2/P3 và mở rộng
+## Hoàn thiện use case (lộ trình chính, chặng C)
 
-Chỉ làm sau khi có bảng so sánh (Cổng 5), trừ khi được yêu cầu khác.
+Cần để mọi use case UC01–UC15 dùng được qua giao diện; làm trước T66. Mỗi task nối luôn phần hiển thị vào trang tương ứng trong `specs/ui.md`.
 
 - [ ] **B01 — Xóa CV** — F1.11 · `core/ingestion/delete.py`, `DELETE /cvs/{id}` · phụ thuộc T23 · AC1.11.1, AC1.11.2 · `pytest tests/unit/test_delete_cv.py -q`
 - [ ] **B02 — Số năm kinh nghiệm và kiểm tra trích dẫn trích xuất** — F2.4, F2.5 · `core/extraction/years.py`, `core/extraction/verify_fields.py` · phụ thuộc T22, T46 · AC2.4.1–AC2.4.3, AC2.5.1, AC2.5.2; `total_years` của 3 fixture khớp `expected/extracted_cv_0*.json` với `today=2026-12` · `pytest tests/unit/test_extraction_years.py -q`
 - [ ] **B03 — Trích xuất bằng rule (fallback)** — F2.6 · `core/extraction/rules.py` · phụ thuộc T21, T16 · AC2.6.1, AC2.6.2 · `pytest tests/unit/test_extraction_rules.py -q`
 - [ ] **B04 — Quan hệ kỹ năng và khớp qua quan hệ** — F3.3, phần `related_matches` của F6.3 · `core/skills/graph.py`, `core/explain/skills_match.py` · phụ thuộc T20, T50 · AC3.3.1–AC3.3.3, AC6.3.2 · `pytest tests/unit/test_skills_graph.py -q`
 - [ ] **B05 — Gợi ý kỹ năng mới** — F3.4 · `core/skills/suggest.py`, `GET /skills/suggestions` · phụ thuộc T21 · AC3.4.1 · `pytest tests/unit/test_skills_suggest.py -q`
-- [ ] **B06 — HyDE** — F4.5 (phần HyDE, khối `[HYDE_*]` trong `prompts/jd_analysis_v2.md`) · `core/retrieval/queries.py` · phụ thuộc T44 · AC4.5.1, AC4.5.2 · `pytest tests/unit/test_queries_hyde.py -q`
 - [ ] **B07 — Cache kết quả và bộ lọc metadata** — F5.10, F5.11 · `core/retrieval/cache.py`, `core/retrieval/filters.py` · phụ thuộc T49 · AC5.10.1, AC5.10.2, AC5.11.1 · `pytest tests/unit/test_cache_filters.py -q`
 - [ ] **B08 — So sánh ứng viên** — F6.6 · `core/explain/compare.py`, `GET /screenings/{id}/compare`, cập nhật `app/components/candidate.py` · phụ thuộc T65 · AC6.6.1, AC6.6.2 · `pytest tests/unit/test_explain_compare.py -q`
 - [ ] **B09 — Phản hồi recruiter và xuất CSV** — F10.4, F10.5 · `admin/feedback.py`, `admin/export.py`, `POST /screenings/{id}/feedback`, `GET /screenings/{id}/export` · phụ thuộc T61 · AC10.4.1, AC10.5.1 · `pytest tests/unit/test_feedback_export.py -q`
 - [ ] **B10 — Lịch sử hội thoại** — F7.6 · `core/qa/history.py` · phụ thuộc T52 · AC7.6.1 · `pytest tests/unit/test_qa_history.py -q`
+
+## Phần bổ sung VI — chạy trên D4
+
+- [ ] **V01 — Chạy M-A…M-D trên D4** `[model thật]` — chạy M-A, M-B trên val của D4, rồi mỗi phương pháp một lần trên test của D4 bằng cấu hình đã chốt ở `eval/FINAL_CONFIGS.md` (không chỉnh lại theo D4), sinh bảng D4 riêng kèm cảnh báo vòng lặp · `reports/vi/` · phụ thuộc T73, D01, D03, T26 · mỗi phương pháp đúng một dòng test D4 trong `data/runs/TEST_RUNS.md` · `python -m eval.report --runs <run_ids> --out reports/vi/`
+
+## Backlog P2/P3 và mở rộng
+
+Chỉ làm sau khi có bảng so sánh (Cổng 5), trừ khi được yêu cầu khác.
+
+- [ ] **B06 — HyDE** — F4.5 (phần HyDE, khối `[HYDE_*]` trong `prompts/jd_analysis_v2.md`) · `core/retrieval/queries.py` · phụ thuộc T44 · AC4.5.1, AC4.5.2 · `pytest tests/unit/test_queries_hyde.py -q`
 - [ ] **B13 — Đánh giá trích xuất kỹ năng** — F9.7 (so LLM với rule) · `eval/extraction_eval.py` · phụ thuộc T22, B03, D04 · AC9.7.1; bảng P/R/F1 theo ngôn ngữ cho LLM và cho fallback đầy đủ · `pytest tests/unit/test_extraction_eval.py -q`
 - [ ] **B14 — Ablation** — F9.9 (bỏ BM25, HyDE, từ điển, xác minh trích dẫn) · `eval/ablation.py` · phụ thuộc T53, B06 · AC9.9.1 · `pytest tests/unit/test_ablation.py -q`
 - [ ] **B11 — Mở rộng EXT-OCR và EXT-NLI** `[quyết định: duyệt]` — **⏸ chờ trưởng nhóm duyệt; agent không tự nhận task này.** Chưa có trong tài liệu thiết kế · `core/ingestion/ocr.py`, `eval/ocr_robustness.py`, `core/explain/nli.py` · phụ thuộc T23, T50 · AC-OCR.1, AC-OCR.2 (`specs/ingestion.md`), tỷ lệ `weak_reason` (`specs/explanation.md`) · `pytest tests/unit/test_ocr.py -q`

@@ -54,3 +54,5 @@
 - T22/T27 (F2.1): Prompt `extract_cv@3` chỉ trả tên kỹ năng, hệ thống tự lấy evidence nguyên văn; chia đôi đoạn CV khi một lượt gọi quá thời gian hoặc trả về rỗng; chịu được `cv_id` chép sai, trường thiếu/lạ và CV bị dính chữ; dùng schema rút gọn của Ollama để model không trả rỗng.
 - T27: `scripts/ingest_public.py --first-split` nạp CV của val rồi test trước, để lượt nạp dài chạy nền không chặn thí nghiệm.
 - D03 (F8.1): `labeling/d03_inputs.py` đóng băng 100 cặp hiệu chỉnh D1 và pool D4 (M-A, M-B, 5 CV ngẫu nhiên) theo ID, version JD và hash; giám khảo thật chưa chạy.
+- D01/D03: Giảm quy mô D4 còn 15 JD và 93 CV (tối đa 375 cặp) để vừa quota subscription; bộ sinh và bảng ngân sách dùng cùng con số.
+- Lộ trình: tách phần chính (đủ UC01–UC15, giao diện, đánh giá D1/D2) và phần bổ sung VI (D4: D01, D02, T26, D03, V01, Cổng VI); B01–B05, B07–B10 chuyển vào lộ trình chính; báo cáo baseline nhận D1 riêng. Không ngưỡng nào bị hạ.

@@ -9,7 +9,7 @@ Thiết kế cần 3 loại dữ liệu: cặp CV–JD có nhãn để đánh gi
 | D1 | Hugging Face `cnamuangtoun/resume-job-description-fit` | Anh | Cặp CV–JD, nhãn 3 mức No Fit / Potential Fit / Good Fit, đã chia train/test | **Đánh giá chính** của bảng so sánh 4 phương pháp |
 | D2 | Hugging Face `Philseok/resume_fit_data` | Anh | Cặp CV–JD nhỏ, cùng 3 mức nhãn | Tập kiểm tra phụ (độ ổn định kết luận) |
 | D3 | VietJobs (GitHub `VinNLP/VietJobs`, bản HF `dinhieufam/VietJobs`) | Việt | Khoảng 48.000 tin tuyển dụng từ TopCV, có ngành nghề, kỹ năng | Từ điển kỹ năng tiếng Việt; nguồn JD tiếng Việt cho tập nhóm và demo |
-| D4 | Agent sinh (D01, D03) | Việt (một phần Anh) | 15–25 JD CNTT từ D3, 200–500 CV giả lập do LLM sinh, 300–500 cặp có nhãn 0–3 do giám khảo LLM chấm | Đánh giá bổ trợ trên tiếng Việt; demo |
+| D4 | Agent sinh (D01, D03) | Việt (một phần Anh) | 15 JD CNTT từ D3, 93 CV giả lập do LLM sinh, 225–375 cặp có nhãn 0–3 do giám khảo LLM chấm | Đánh giá bổ trợ trên tiếng Việt; demo |
 
 Số liệu D1, D2 lấy theo mô tả trên trang dữ liệu (D1: khoảng 8.000 cặp, 642 CV và 280 JD khác nhau; D2: khoảng 334 cặp). Kiểm tra lại khi tải và ghi số thật vào data card (§7); tên cột thực tế cũng cần kiểm tra khi tải.
 
@@ -41,13 +41,14 @@ Chỉ dùng làm tập test thứ hai với cấu hình đã chốt trên D1; kh
 ### D3 — từ điển kỹ năng và JD tiếng Việt
 1. Lọc tin thuộc nhóm ngành CNTT/phần mềm theo trường ngành nghề.
 2. Trích trường kỹ năng; đếm tần suất; tên xuất hiện ≥ 20 lần đưa vào danh sách đề xuất. Agent tự gộp (T25, không có người duyệt): tên khớp một `skill_id` bằng chuẩn hóa F2.3 ở bước exact, synonym hoặc fuzzy được thêm làm alias; tên không khớp giữ trong file đề xuất cho F3.4.
-3. Chọn 15–25 JD đa dạng vị trí (backend, frontend, data, mobile, QA, DevOps) làm JD cho D4; chuẩn hóa định dạng, bỏ thông tin công ty nếu không cần.
+3. Chọn 15 JD đa dạng vị trí (backend, frontend, data, mobile, QA, DevOps) làm JD cho D4; chuẩn hóa định dạng, bỏ thông tin công ty nếu không cần.
 4. Thống kê độ dài JD, số yêu cầu trung bình cho EDA.
 
-### D4 — tập tiếng Việt (agent sinh)
+### D4 — tập tiếng Việt (agent sinh; phần bổ sung VI, làm sau phần chính)
 Theo quyết định ngày 23/12/2026, không có bước gán tay; agent làm mọi bước.
-- **JD (D01):** 15–25 JD từ D3 (bước 3), đa dạng vị trí.
-- **CV (D01):** 200–500 CV giả lập do `GENERATOR_MODEL` sinh bằng `prompts/synth_cv_v1.md` theo đặc tả: vị trí, cấp độ (fresher/junior/middle/senior), mốc thời gian, 4–10 kỹ năng lấy từ từ điển, học vấn, PII giả (email `@example.com`), nhiễu thực tế (lỗi chính tả nhẹ, trộn tiếng Anh, một phần xuất ra DOCX/PDF hai cột). Đặc tả từng CV lưu ở `data/team/synth_meta.jsonl` cùng `model`, `prompt_version`, ngày sinh. Phân bố mức phù hợp với từng JD được kiểm soát qua đặc tả để có đủ cặp mức 0–3. CV thật chỉ dùng nếu nhóm cung cấp kèm đồng ý.
+- **Quy mô (chốt ngày 24/12/2026):** 15 JD và 93 CV, giảm từ 15–25 JD và 200–500 CV để vừa quota subscription. Báo cáo phải ghi giới hạn này: kho CV nhỏ, mỗi pool đến 25 CV chiếm khoảng một phần tư kho, nên khoảng tin cậy rộng hơn.
+- **JD (D01):** 15 JD từ D3 (bước 3), đa dạng vị trí.
+- **CV (D01):** 93 CV giả lập được giữ sau kiểm tra (CV bị bỏ thì lập thêm đặc tả) do `GENERATOR_MODEL` sinh bằng `prompts/synth_cv_v1.md` theo đặc tả: vị trí, cấp độ (fresher/junior/middle/senior), mốc thời gian, 4–10 kỹ năng lấy từ từ điển, học vấn, PII giả (email `@example.com`), nhiễu thực tế (lỗi chính tả nhẹ, trộn tiếng Anh, một phần xuất ra DOCX/PDF hai cột). Đặc tả từng CV lưu ở `data/team/synth_meta.jsonl` cùng `model`, `prompt_version`, ngày sinh. Phân bố mức phù hợp với từng JD được kiểm soát qua đặc tả để có đủ cặp mức 0–3. CV thật chỉ dùng nếu nhóm cung cấp kèm đồng ý.
 - **Kiểm tra tự động CV giả lập:** mọi kỹ năng trong đặc tả xuất hiện trong văn bản (so khớp theo từ điển và alias); PII trong đặc tả xuất hiện đúng; mốc thời gian không chồng vô lý; CV hỏng thì sinh lại (tối đa 3 lần) rồi bỏ.
 - **Nhãn (D03):** hai giám khảo LLM và lượt phân xử theo `docs/LABELING.md` §6, sau pooling F8.1.
 - **Nhãn PII và kỹ năng chuẩn (D02, D04):** lấy từ đặc tả của bộ sinh, xem `docs/LABELING.md` §7–§8.

@@ -47,7 +47,7 @@ M-A và M-B so CV với **toàn văn JD** (sau F1.4), không cần danh sách y�
 Xem `docs/DATA.md`. Tóm tắt:
 
 - **Bảng chính:** D1 (tiếng Anh), test sau khi chia lại không trùng CV/JD.
-- **Bảng tiếng Việt:** D4 (15–25 JD, 200–500 CV, 300–500 cặp có nhãn 0–3), chia theo JD 60/20/20, mỗi CV một tập.
+- **Bảng tiếng Việt (phần bổ sung VI, làm sau):** D4 (15 JD, 93 CV, 225–375 cặp có nhãn 0–3), chia theo JD 60/20/20, mỗi CV một tập.
 - **Kiểm tra phụ:** D2.
 - Cặp chưa có nhãn được coi là 0, ghi rõ trong báo cáo.
 - 50 CV có nhãn kỹ năng chuẩn (25 từ đặc tả bộ sinh, 25 CV tiếng Anh do giám khảo LLM gán) để đo trích xuất.
@@ -71,7 +71,9 @@ Xem `docs/DATA.md`. Tóm tắt:
 
 ## 5. Quy trình thí nghiệm
 
-1. Hiệu chỉnh giám khảo LLM trên 100 cặp val của D1 (kappa với nhãn D1 ≥ 0,4), rồi A và B chấm toàn bộ pool D4, kappa A–B ≥ 0,6, C phân xử cặp lệch (`docs/LABELING.md` §6). Không đạt một trong hai ngưỡng sau số vòng cho phép thì dừng theo luật Cổng 2; không có trường hợp đi tiếp khi dưới ngưỡng.
+Phần chính chỉ dùng D1, D2 và bỏ qua mọi bước trên D4 dưới đây (bước 1, phần D4 của bước 7). D4 chạy sau trong phần bổ sung VI (V01) bằng đúng cấu hình đã chốt, không chỉnh lại; xem `docs/ROADMAP.md`.
+
+1. Hiệu chỉnh giám khảo LLM trên 100 cặp val của D1 (kappa với nhãn D1 ≥ 0,4), rồi A và B chấm toàn bộ pool D4, kappa A–B ≥ 0,6, C phân xử cặp lệch (`docs/LABELING.md` §6). Không đạt một trong hai ngưỡng sau số vòng cho phép thì dừng theo luật Cổng VI; không có trường hợp đi tiếp khi dưới ngưỡng.
 2. Chia tập (F8.6), commit file chia tập.
 3. Tinh chỉnh trên val bằng lưới cấu hình cố định của T55: N, trọng số BM25, cách gộp embedding, số hoán vị LLM. Ghi mọi cấu hình vào MLflow/CSV. Giới hạn: tối đa 10 cấu hình cho mỗi phương pháp để không "quá khớp" val. Không đổi prompt trong bước này.
 4. Kiểm tra độ ổn định LLM (20 CV × 3 lần) trên val.

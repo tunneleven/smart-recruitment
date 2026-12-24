@@ -1,4 +1,4 @@
-"""F8.4–F8.5 — Đo đồng thuận và chỉ tạo nhãn cuối sau Cổng 2."""
+"""F8.4–F8.5 — Đo đồng thuận và chỉ tạo nhãn cuối sau Cổng VI."""
 
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ class AgreementReport(BaseModel):
 
 
 class FinalizationBlocked(RuntimeError):
-    """F8.5 — Chưa qua đủ Cổng 2 hoặc C chưa xử lý đủ bất đồng."""
+    """F8.5 — Chưa qua đủ Cổng VI hoặc C chưa xử lý đủ bất đồng."""
 
 
 def collapse_to_d1_grade(grade: int) -> int:
@@ -218,7 +218,7 @@ def finalize_labels(
 ) -> list[Label]:
     """F8.5 — Tạo consensus sau cả hai cổng; chỉ bất đồng cần nhãn C."""
     if not calibration_passed or not agreement_passed:
-        raise FinalizationBlocked("Cổng 2 chưa đạt cả hai ngưỡng")
+        raise FinalizationBlocked("Cổng VI chưa đạt cả hai ngưỡng")
     indexed_a = _index_labels(judge_a, "judge_a")
     indexed_b = _index_labels(judge_b, "judge_b")
     indexed_c = _index_labels(judge_c, "judge_c")

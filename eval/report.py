@@ -54,12 +54,9 @@ _METHOD_NAMES = {
     "hybrid_ce_llm_api": "M-D' (API)",
 }
 _BASELINE_SPLIT = "val"
-_BASELINE_RUNS = (
-    ("resume_jd_fit_en", "tfidf"),
-    ("resume_jd_fit_en", "dense"),
-    ("team_vi", "tfidf"),
-    ("team_vi", "dense"),
-)
+_D1_BASELINE_RUNS = (("resume_jd_fit_en", "tfidf"), ("resume_jd_fit_en", "dense"))
+# D4 là phần bổ sung: có thì phải đủ cả M-A và M-B.
+_BASELINE_RUNS = (*_D1_BASELINE_RUNS, ("team_vi", "tfidf"), ("team_vi", "dense"))
 _BASELINE_DATASET_KEYS = {"resume_jd_fit_en": "d1", "team_vi": "d4"}
 
 Grade = Annotated[int, Field(ge=0, le=3)]
@@ -287,10 +284,13 @@ def _check_baseline_run(run: _RunReport) -> _Snapshot:
 
 
 def _check_baseline(runs: Sequence[_RunReport]) -> dict[str, _Snapshot]:
-    """F9.2 — Đúng bốn run val D1/D4 × M-A/M-B, cùng dữ liệu trong mỗi bộ."""
+    """F9.2 — Run val M-A/M-B của D1, hoặc của cả D1 và D4; cùng dữ liệu mỗi bộ."""
     pairs = [(run.config.dataset, run.config.method) for run in runs]
-    if sorted(pairs) != sorted(_BASELINE_RUNS):
-        raise ValueError("Báo cáo baseline cần đúng bốn run khác nhau: D1/D4 × M-A/M-B")
+    if sorted(pairs) not in (sorted(_D1_BASELINE_RUNS), sorted(_BASELINE_RUNS)):
+        raise ValueError(
+            "Báo cáo baseline cần đúng hai run D1 × M-A/M-B, "
+            "hoặc bốn run D1/D4 × M-A/M-B"
+        )
     if any(run.config.split != _BASELINE_SPLIT or run.config.final for run in runs):
         raise ValueError("Báo cáo baseline chỉ nhận run split=val")
 
@@ -355,7 +355,7 @@ def generate_report(
 ) -> tuple[Path, Path]:
     """F9.2 — Tính metric từ snapshot qrels, sinh comparison.md và comparison.csv.
 
-    `strict_baseline=True` chỉ nhận đúng bốn run val D1/D4 × M-A/M-B đã khớp
+    `strict_baseline=True` chỉ nhận run val M-A/M-B của D1 (hoặc D1 và D4) đã khớp
     snapshot; mọi kiểm tra chạy xong trước khi ghi bất kỳ file nào.
     """
     if not run_paths:
@@ -450,7 +450,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--strict-baseline",
         action="store_true",
-        help="chỉ nhận đúng bốn run val D1/D4 × M-A/M-B khớp snapshot",
+        help="chỉ nhận run val M-A/M-B của D1, hoặc của D1 và D4, khớp snapshot",
     )
     args = parser.parse_args(argv)
     try:

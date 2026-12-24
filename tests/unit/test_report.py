@@ -241,12 +241,22 @@ def test_f9_2_strict_baseline_accepts_four_matching_val_runs(tmp_path: Path) -> 
     ]
 
 
+def test_f9_2_strict_baseline_accepts_d1_alone(tmp_path: Path) -> None:
+    paths = _baseline_runs(tmp_path)[:2]
+    markdown_path, csv_path = report.generate_report(
+        paths, tmp_path / "report", strict_baseline=True
+    )
+    assert "## D4" not in markdown_path.read_text(encoding="utf-8")
+    with csv_path.open(encoding="utf-8", newline="") as source:
+        assert [row["Dataset"] for row in csv.DictReader(source)] == ["D1", "D1"]
+
+
 @pytest.mark.parametrize(
     "selection",
-    [(0, 1, 2), (0, 1, 2, 2), (0, 1, 2, 3, 3)],
-    ids=["missing", "duplicate", "extra"],
+    [(0,), (0, 0), (2, 3), (0, 1, 2), (0, 1, 2, 2), (0, 1, 2, 3, 3)],
+    ids=["one", "d1-twice", "d4-only", "missing", "duplicate", "extra"],
 )
-def test_f9_2_strict_baseline_requires_exactly_four_unique_runs(
+def test_f9_2_strict_baseline_requires_complete_unique_runs(
     tmp_path: Path, selection: tuple[int, ...]
 ) -> None:
     paths = _baseline_runs(tmp_path)

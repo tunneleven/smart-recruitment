@@ -4,6 +4,8 @@ Quyết định của nhóm (23/12/2026): **không có bước gán tay hay ch�
 
 > **Cảnh báo bắt buộc trong báo cáo:** Nhãn của tập tiếng Việt D4, nhãn kỹ năng chuẩn, nhãn PII của CV giả lập và phần chấm giải thích đều do LLM sinh ra (theo quyết định của nhóm ngày 23/12/2026, không có bước gán tay hay chấm tay). Vì hệ thống được đánh giá cũng dùng LLM, kết quả trên các nhãn này có nguy cơ vòng lặp (circularity): giám khảo và hệ thống có thể cùng thiên lệch. Bộ dữ liệu công khai tiếng Anh với nhãn có sẵn (D1, D2) là thước đo chính; số liệu trên D4 chỉ là bổ trợ.
 
+> **Phạm vi (24/12/2026):** gán nhãn D4 thuộc phần bổ sung tiếng Việt (`docs/ROADMAP.md`), không chặn phần chính.
+
 ## 1. Bạn chấm gì
 
 Với mỗi cặp (JD, CV đã ẩn danh), chọn **mức phù hợp tổng thể 0–3**:
@@ -63,14 +65,14 @@ Ba ví dụ này là few-shot cố định trong prompt giám khảo (chúng là
 
 1. **Chọn giám khảo (Q01):** hai model giám khảo A và B, mạnh hơn và **khác họ model** với LLM dùng cho M-D (ví dụ M-D chạy Qwen thì A, B không được là Qwen), và khác họ với nhau nếu có thể; model C để phân xử. Cấu hình ở `eval/judges.yaml`. Code từ chối chạy nếu A, B hoặc C cùng họ với `LLM_MODEL` (bảng họ model và lệnh `python -m core.llm.judges --check` ở `core/llm/judges.py`, T07; lệnh này không gọi API nên chạy được trước Q01).
 2. **Dữ liệu được gửi:** chỉ văn bản đã ẩn danh hoặc CV giả lập (NFR-1, NFR-2), cùng danh sách yêu cầu không bị loại của JD đã chốt tự động bằng `scripts/prepare_jds.py` (F4.1–F4.4, T43, không chỉnh tay). Giám khảo không thấy điểm, thứ hạng hay tên phương pháp đã đưa cặp vào pool.
-3. **Hiệu chỉnh trên nhãn công khai (thay cho 30 cặp hiệu chỉnh của người):** A và B chấm 100 cặp lấy ngẫu nhiên (seed) từ tập val của D1. Gộp thang 0–3 về 3 mức của D1 (0 → No Fit, 1–2 → Potential Fit, 3 → Good Fit) và đo kappa trọng số giữa mỗi giám khảo và nhãn D1. Đạt khi cả hai ≥ 0,4; nếu không, sửa prompt (tăng version) và chấm lại, tối đa 3 vòng; sau 3 vòng vẫn dưới ngưỡng thì dừng theo luật Cổng 2 bên dưới.
+3. **Hiệu chỉnh trên nhãn công khai (thay cho 30 cặp hiệu chỉnh của người):** A và B chấm 100 cặp lấy ngẫu nhiên (seed) từ tập val của D1. Gộp thang 0–3 về 3 mức của D1 (0 → No Fit, 1–2 → Potential Fit, 3 → Good Fit) và đo kappa trọng số giữa mỗi giám khảo và nhãn D1. Đạt khi cả hai ≥ 0,4; nếu không, sửa prompt (tăng version) và chấm lại, tối đa 3 vòng; sau 3 vòng vẫn dưới ngưỡng thì dừng theo luật Cổng VI bên dưới.
 4. **Chấm độc lập:** A và B chấm **mọi** cặp trong pool của D4, mỗi cặp một lượt gọi, nhiệt độ 0, thứ tự cặp trộn ngẫu nhiên và khác nhau giữa A và B.
-5. **Đồng thuận:** kappa trọng số bậc hai giữa A và B trên toàn bộ cặp phải ≥ 0,6. Dưới ngưỡng: xem lại prompt (tăng version) và chấm lại toàn bộ, tối đa 2 vòng; vẫn dưới ngưỡng thì dừng theo luật Cổng 2 bên dưới.
+5. **Đồng thuận:** kappa trọng số bậc hai giữa A và B trên toàn bộ cặp phải ≥ 0,6. Dưới ngưỡng: xem lại prompt (tăng version) và chấm lại toàn bộ, tối đa 2 vòng; vẫn dưới ngưỡng thì dừng theo luật Cổng VI bên dưới.
 6. **Phân xử:** cặp A và B lệch nhau (bất kỳ mức nào) được gửi cho C kèm cả hai nhãn và lý do; nhãn của C là nhãn cuối. Cặp trùng nhau lấy nhãn chung.
 7. **Lưu vết:** mọi nhãn lưu `annotator` (`judge_a`, `judge_b`, `judge_c`, `consensus`), `model`, `prompt_version`, `judged_at`, `source="llm_judge"` theo `schemas/label.schema.json`. Không xóa nhãn của vòng trước khi chấm lại; đánh dấu `is_final=false`.
 8. **Đóng băng đầu vào:** trước vòng chấm đầu tiên, `python -m labeling.d03_inputs --dataset d1` rồi `--dataset d4` chốt JD (T43), 100 cặp hiệu chỉnh và pool v1, ghi `data/labels/d03_<bộ>_inputs_v1.json` (chỉ ID, version JD và hash) cùng `queue_1.csv`. Mọi vòng chấm đọc lại đúng các file này; CV hoặc yêu cầu JD đổi sau khi chốt thì dừng. Lệnh này không gọi giám khảo.
 
-**Luật Cổng 2 (giống hệt `docs/ROADMAP.md` và D03):** chỉ qua khi kappa từng giám khảo với nhãn D1 ≥ 0,4 **và** kappa A–B trên D4 ≥ 0,6. Hiệu chỉnh được sửa prompt và chấm lại tối đa 3 vòng, đồng thuận tối đa 2 vòng. Hết số vòng mà vẫn dưới ngưỡng thì **dừng và báo**: ghi số đo từng vòng vào `reports/labeling/judge_reliability.md`, không ghi nhãn `is_final=true`, không chia tập D4, không chạy T39; hiệu chỉnh không đạt thì không chấm pool D4. Không có trường hợp qua cổng khi dưới ngưỡng. Muốn đi tiếp, người chốt lại Q01 (đổi giám khảo) rồi chạy lại D03.
+**Luật Cổng VI (giống hệt `docs/ROADMAP.md` và D03):** chỉ qua khi kappa từng giám khảo với nhãn D1 ≥ 0,4 **và** kappa A–B trên D4 ≥ 0,6. Hiệu chỉnh được sửa prompt và chấm lại tối đa 3 vòng, đồng thuận tối đa 2 vòng. Hết số vòng mà vẫn dưới ngưỡng thì **dừng và báo**: ghi số đo từng vòng vào `reports/labeling/judge_reliability.md`, không ghi nhãn `is_final=true`, không chia tập D4, không chạy V01; hiệu chỉnh không đạt thì không chấm pool D4. Không có trường hợp qua cổng khi dưới ngưỡng. Muốn đi tiếp, người chốt lại Q01 (đổi giám khảo) rồi chạy lại D03.
 
 Ngân sách: mọi lượt gọi đi qua sổ chi phí chung (§9); trần lượt gọi của D03 tính cả các vòng chấm lại.
 
@@ -95,9 +97,9 @@ Trần ước tính dùng ở Q01 (`python -m core.llm.judges --check`) cộng c
 
 | Đợt | Task | Lượt gọi tối đa |
 |---|---|---|
-| Sinh CV giả lập | D01 | số CV tối đa (500) × 4 (lần đầu + 3 lần sinh lại) |
+| Sinh CV giả lập | D01 | 93 CV × 4 (lần đầu + 3 lần sinh lại) = 372 |
 | Hiệu chỉnh giám khảo | D03 | 100 cặp × 2 giám khảo × 3 vòng |
-| Chấm pool D4 | D03 | P × 2 × 3 (lần đầu + 2 vòng) + P (phân xử); P = số JD × 25 (≤ 20 từ M-A ∪ M-B + 5 ngẫu nhiên) |
+| Chấm pool D4 | D03 | P × 2 × 3 (lần đầu + 2 vòng) + P (phân xử); P = 15 JD × 25 = 375 (≤ 20 từ M-A ∪ M-B + 5 ngẫu nhiên) |
 | Chấm giải thích, phân loại lỗi | D05 | (50 + 20) × 2 + 70 (phân xử) |
 | M-D' (nếu bật ở Q01) | T55, T73 | `TOP_N_LLM` × số JD (val D1, D4 một cấu hình; test D1, D4, D2) × `LLM_RERANK_PERMUTATIONS` |
 | Nhãn kỹ năng (chỉ khi làm B13) | D04 | 25 × 2 + 25; tính riêng, không cộng vào trần của lộ trình chính |
