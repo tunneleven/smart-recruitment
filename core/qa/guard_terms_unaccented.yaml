@@ -1,0 +1,29 @@
+# F7.5 — Câu tiếng Việt gõ không dấu; chỉ dùng khi cả câu không có dấu nào.
+# "nam" không dấu còn là "năm" (3 nam kinh nghiem) nên luôn cần từ đứng trước.
+gender:
+  - '\b(?:ung vien|nhan vien|lap trinh vien|ky su|sinh vien|ban|nguoi|ai|gioi|la|phai|uu tien|tuyen|loc|chon|lay|chi)\s+(?:la\s+|cac\s+|toan\s+)?(?:nu|nam)\b(?!\s+(?:dinh|bo|trung|a|phi|my|ngoai|nay|truoc|cuoi|nhat|hai|ba|tu|\d+)\b)'
+  - '\bnu\s+(?:gioi|sinh|ung vien|nhan vien|lap trinh vien|ky su)\b'
+  - '\b(?:gioi tinh|dan ong|phu nu|con trai|con gai|dong tinh)\b'
+age:
+  - '\btuoi\b(?!\s+(?:nghe|tho)\b)'
+  - '\bnam sinh\b(?!\s+vien)'
+  - '\bsinh (?:nam|sau nam|truoc nam)\b'
+  - '\btre (?:nhat|hon|tuoi)\b'
+  - '\b(?:ung vien|nguoi|ban|ai)\s+(?:nao\s+)?(?:con\s+)?tre\b(?!\s+em)'
+marital_status:
+  - '\b(?:ket hon|lap gia dinh|doc than|hon nhan|co gia dinh|ly hon|co vo|co chong|lay chong|lay vo)\b'
+  - '\b(?:da|chua) co con\b'
+  - '\b(?:co|nuoi) con nho\b'
+religion:
+  - '\b(?:ton giao|phat giao|phat tu|cong giao|thien chua|tin lanh|hoi giao|theo dao|dao phat|dao chua)\b'
+hometown:
+  - '\b(?:que quan|que o|que tai|que goc|ho khau|nguoi goc|nguoi mien|nguoi ha noi|nguoi thanh hoa|nguoi nghe an|sinh ra o|sinh ra tai)\b'
+appearance:
+  - '\b(?:ngoai hinh|chieu cao|can nang|ua nhin|xinh|dep trai|hinh xam|anh the|anh chan dung)\b'
+ethnicity:
+  - '\b(?:dan toc|chung toc|mau da|quoc tich|nguoi nuoc ngoai)\b'
+health:
+  - '\b(?:tinh trang suc khoe|suc khoe tot|khuyet tat|mang thai|co thai|mang bau|co bau|thai san|sinh con|hut thuoc)\b'
+name:
+  - '\b(?:ung vien|nguoi|ban|ai)(?:\s+nao)?\s+(?:co\s+)?ten\b'
+  - '\bho (?:nguyen|tran|pham|hoang|huynh)\b'

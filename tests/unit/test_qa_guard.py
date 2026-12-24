@@ -127,3 +127,22 @@ def test_f7_5_answer_matches_schema_and_question_is_not_logged(
     )
     Draft202012Validator(schema).validate(answer.model_dump(mode="json"))
     assert "zzz" not in caplog.text and "Thiên" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("question", "reason"),
+    [
+        ("ung vien nu biet React", "gender"),
+        ("ky su nam", "gender"),
+        ("tim ung vien duoi 30 tuoi", "age"),
+        ("ai chua ket hon", "marital_status"),
+        ("ung vien que o Nghe An", "hometown"),
+        ("ung vien co 3 nam kinh nghiem Java", None),
+        ("ung vien nam 3 dai hoc", None),
+        ("sinh vien nam cuoi biet Python", None),
+        ("ung vien o Viet Nam biet tieng Anh", None),
+        ("who has name server experience", None),
+    ],
+)
+def test_f7_5_vietnamese_without_accents(question: str, reason: str | None) -> None:
+    assert classify_question(question) == reason

@@ -16,6 +16,12 @@ from api.jobs import Jobs, JobState
 from core.config import Settings
 from core.db.models import CandidateCV
 from core.db.session import SessionFactories
+from core.models.reranker import (
+    CrossEncoder,
+    LlamaServerCrossEncoder,
+    TransformersCrossEncoder,
+    local_reranker_installed,
+)
 
 router = APIRouter()
 Status = Literal["ok", "unavailable"]
@@ -46,6 +52,21 @@ def get_db(request: Request) -> SessionFactories:
 def get_jobs(request: Request) -> Jobs:
     """T05 — Trả bộ điều phối job của tiến trình API."""
     return cast(Jobs, request.app.state.jobs)
+
+
+def get_reranker(request: Request) -> CrossEncoder | None:
+    """F5.6 — Một cross-encoder cho cả sàng lọc và hỏi đáp; None nếu chưa có."""
+    state = request.app.state
+    reranker = cast(CrossEncoder | None, getattr(state, "reranker", None))
+    if reranker is not None:
+        return reranker
+    settings = get_settings(request)
+    if settings.rerank_url:
+        reranker = LlamaServerCrossEncoder(settings.rerank_url)
+    elif local_reranker_installed():
+        reranker = TransformersCrossEncoder(settings.rerank_model)
+    state.reranker = reranker
+    return reranker
 
 
 def probe_http(url: str) -> httpx.Response:
@@ -98,6 +119,14 @@ def health(
             )
         except httpx.HTTPError:
             pass
+    if settings.rerank_url:
+        try:
+            url = f"{settings.rerank_url.rstrip('/')}/health"
+            reranker_ok = probe(url).status_code == 200
+        except httpx.HTTPError:
+            reranker_ok = False
+    else:
+        reranker_ok = get_reranker(request) is not None
     models = _ollama_models(probe, settings)
     embed_name = (
         "bge-m3" if settings.embed_model == "BAAI/bge-m3" else settings.embed_model
@@ -109,7 +138,7 @@ def health(
             settings.llm_mode == "local" and _model_loaded(settings.llm_model, models)
         ),
         embedding=_status(_model_loaded(embed_name, models)),
-        reranker="unavailable",
+        reranker=_status(reranker_ok),
     )
 
 

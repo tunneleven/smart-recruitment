@@ -6,9 +6,8 @@ from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from api.errors import APIError
-from api.routers.system import get_db, get_settings
+from api.routers.system import get_db, get_reranker, get_settings
 from core.ingestion.pipeline import IngestionPipeline
-from core.models.reranker import TransformersCrossEncoder, local_reranker_installed
 from core.qa.history import ConversationHistory
 from core.qa.pipeline import QADeps, QAError, ask
 
@@ -37,9 +36,6 @@ def get_qa_deps(request: Request) -> QADeps:
     pipeline = getattr(state, "ingestion", None)
     if not isinstance(pipeline, IngestionPipeline):
         pipeline = None
-    reranker = getattr(state, "reranker", None)
-    if reranker is None and local_reranker_installed():
-        reranker = state.reranker = TransformersCrossEncoder(settings.rerank_model)
     history = getattr(state, "qa_history", None)
     if history is None:
         history = state.qa_history = ConversationHistory(
@@ -51,7 +47,7 @@ def get_qa_deps(request: Request) -> QADeps:
         taxonomy=getattr(state, "skill_taxonomy", None),
         bm25=pipeline.bm25_index if pipeline else None,
         vector=pipeline.vector_index if pipeline else None,
-        reranker=reranker,
+        reranker=get_reranker(request),
         history=history,
     )
 

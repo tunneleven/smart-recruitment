@@ -62,6 +62,26 @@ def test_f10_1_unavailable_ollama_does_not_stop_health(client: TestClient) -> No
     }
 
 
+@pytest.mark.parametrize(("code", "status"), [(200, "ok"), (503, "unavailable")])
+def test_f10_1_health_reports_the_reranker_server(
+    client: TestClient, code: int, status: str
+) -> None:
+    app = client.app
+    assert isinstance(app, FastAPI)
+    app.state.settings = app.state.settings.model_copy(
+        update={"rerank_url": "http://localhost:11436/"}
+    )
+    seen: list[str] = []
+
+    def probe(url: str) -> httpx.Response:
+        seen.append(url)
+        return httpx.Response(code)
+
+    app.state.probe_http = probe
+    assert client.get("/api/v1/health").json()["reranker"] == status
+    assert "http://localhost:11436/health" in seen
+
+
 def test_f10_1_configuration_only_exposes_safe_fields(client: TestClient) -> None:
     response = client.get("/api/v1/config")
     assert response.status_code == 200

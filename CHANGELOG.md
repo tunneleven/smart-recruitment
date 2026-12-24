@@ -68,3 +68,12 @@
 - F3.3, F3.4: đồ thị quan hệ kỹ năng và gợi ý kỹ năng mới (`GET /skills/suggestions`).
 - F7.5: chặn câu hỏi nhạy cảm trước khi gọi LLM.
 - F5.6: `RERANK_URL` cho phép chạy cross-encoder bằng llama-server của nhóm, không cần `torch`.
+- T52: hỏi đáp RAG (F7.1–F7.4) và `POST /qa`; câu trả lời chỉ giữ ý có nguồn và trích dẫn xác minh được.
+- B10: lịch sử hội thoại (F7.6) giữ 5 lượt trong bộ nhớ; câu viết lại đi qua F7.5.
+- F7.5: chặn cả câu hỏi nhạy cảm tiếng Việt gõ không dấu.
+- T65 (F6.4, F6.5): tóm tắt chỉ từ ý đã xác minh; đoạn tô sáng chỉ giữ trích dẫn khớp `anon_text`. Migration `0005_app_results`.
+- B09 (F10.4, F10.5): phản hồi recruiter và xuất CSV ẩn danh, chặn công thức bảng tính.
+- B08 (F6.6): so sánh 2–3 ứng viên qua `GET /screenings/{run_id}/compare`.
+- B07 (F5.10, F5.11): cache đầu ra LLM theo từng CV, xóa cùng CV; bộ lọc metadata.
+- F5.7: `LLM_RERANK_PERMUTATIONS` > 1 đổi thứ tự yêu cầu và lấy trung bình điểm.
+- T60–T64: giao diện Sàng lọc, Kết quả, Hỏi đáp, Gán nhãn, Đánh giá, Quản trị; chế độ mẫu `MOCK=1`.

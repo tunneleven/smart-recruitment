@@ -34,34 +34,35 @@ ALLOWED_FILTERS = frozenset(
     {"skill_ids_any", "min_total_years", "lang", "domain_keywords"}
 )
 _LOG = logging.getLogger(__name__)
-_RULES = {
-    reason: [re.compile(pattern) for pattern in patterns]
-    for reason, patterns in TypeAdapter(dict[QuestionReason, list[str]])
-    .validate_python(
-        yaml.safe_load(
-            Path(__file__).with_name("guard_terms.yaml").read_text(encoding="utf-8")
-        )
-    )
-    .items()
-}
+_Rules = dict[QuestionReason, list[re.Pattern[str]]]
+
+
+def _load_rules(name: str) -> _Rules:
+    raw = yaml.safe_load(Path(__file__).with_name(name).read_text(encoding="utf-8"))
+    terms = TypeAdapter(dict[QuestionReason, list[str]]).validate_python(raw)
+    return {
+        reason: [re.compile(pattern) for pattern in patterns]
+        for reason, patterns in terms.items()
+    }
+
+
+_RULES = _load_rules("guard_terms.yaml")
+_UNACCENTED_RULES = _load_rules("guard_terms_unaccented.yaml")
 
 
 def classify_question(question: str) -> QuestionReason | None:
     """F7.5 — Lý do từ chối đầu tiên tìm thấy; None nếu câu hỏi được phép."""
-    # TODO(spec): câu tiếng Việt gõ không dấu chưa được nhận ra.
     text = normalize_text(question).clean_text.casefold()
     text = " ".join(text.split())
     shared = classify_sensitive(text)
     if shared is not None:
         return shared
-    return next(
-        (
-            reason
-            for reason, patterns in _RULES.items()
-            if any(pattern.search(text) for pattern in patterns)
-        ),
-        None,
-    )
+    # Bộ không dấu chỉ áp dụng khi cả câu không dấu, tránh chặn nhầm câu có dấu.
+    for rules in (_RULES, _UNACCENTED_RULES) if text.isascii() else (_RULES,):
+        for reason, patterns in rules.items():
+            if any(pattern.search(text) for pattern in patterns):
+                return reason
+    return None
 
 
 def _refusal(reason: QuestionReason) -> QAAnswer:
