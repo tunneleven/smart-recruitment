@@ -128,27 +128,37 @@ def _expand_elided_quote(quote: str, text: str) -> str:
     nguyên văn, đúng thứ tự, trong đúng một dòng; nếu không thì giữ nguyên để
     `verify_quote` loại như thường.
     """
-    parts = [part for part in _ELLIPSIS.split(quote.strip()) if part]
-    if len(parts) < 2:
+    pieces = _ELLIPSIS.split(quote.strip())
+    parts = [part for part in pieces if part]
+    # "Tối thiểu ...": chỉ có phần đầu, lấy đến hết câu.
+    open_end = len(pieces) > 1 and bool(pieces[0]) and not pieces[-1]
+    if not parts or (len(parts) < 2 and not open_end):
         return quote
     pattern = re.compile(
-        r"(?<!\w)" + r".*?".join(re.escape(part) for part in parts) + r"(?!\w)",
+        r"(?<!\w)"
+        + r".*?".join(re.escape(part) for part in parts)
+        + (r"(?!\w).*?(?=[.;!?](?:\s|$)|$)" if open_end else r"(?!\w)"),
         re.IGNORECASE,
     )
     found = [match[0] for line in text.splitlines() if (match := pattern.search(line))]
     return found[0] if len(found) == 1 else quote
 
 
-def _find_source_quote(quote: str, text: str, threshold: float) -> str | None:
+def _find_source_quote(
+    quote: str, text: str, threshold: float, *, requirement: str = ""
+) -> str | None:
     """F4.2 — Đoạn nguyên văn của JD ứng với trích dẫn, None nếu không xác minh được.
 
     `verify_quote` loại mọi trích dẫn dưới 8 ký tự vì quá ngắn để làm bằng chứng
     trong CV. Ở JD, "Git" hay "C#" là cách nêu yêu cầu hợp lệ, nên trích dẫn ngắn
     được nhận khi khớp trọn từ; tên một, hai ký tự ("Go", "R") phải đúng cả hoa thường.
     """
-    match = verify_quote(_expand_elided_quote(quote, text), text, threshold)
-    if match.verified and match.start is not None and match.end is not None:
-        return text[match.start : match.end]
+    # `requirement` là câu yêu cầu model viết: nếu chính nó có nguyên văn trong JD thì
+    # nó là bằng chứng, dù trường trích dẫn bị cắt cụt.
+    for candidate in (_expand_elided_quote(quote, text), requirement):
+        match = verify_quote(candidate, text, threshold)
+        if match.verified and match.start is not None and match.end is not None:
+            return text[match.start : match.end]
     short = quote.strip()
     if 0 < len(short) < MIN_QUOTE_LENGTH and any(char.isalnum() for char in short):
         exact = re.search(
@@ -246,7 +256,10 @@ def analyze_jd(
     warnings: list[dict[str, str]] = []
     for raw in result.data.requirements:
         source_quote = _find_source_quote(
-            raw.source_quote, text, settings.citation_fuzz_threshold
+            raw.source_quote,
+            text,
+            settings.citation_fuzz_threshold,
+            requirement=raw.text,
         )
         if source_quote is None:
             warnings.append(

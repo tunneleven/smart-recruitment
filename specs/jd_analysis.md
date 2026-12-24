@@ -35,7 +35,7 @@ def build_queries(jd_id: str, version: int) -> list[Query]: ...   # F4.5
 - **AC:**
   - AC4.2.1a FakeLLM trả `expected/jd_backend_requirements.json` → kết quả validate schema và có đủ 9 yêu cầu `r1`–`r9`, kể cả `r9` ("Ưu tiên ứng viên nam", `type=other`). Không kiểm `excluded_reason` ở bước này.
   - AC4.2.1b (kiểm ở F4.6) Sau F4.6, `r9` có `excluded_reason=gender` và còn đúng 8 yêu cầu dùng để chấm.
-  - AC4.2.2 Mọi `source_quote` có trong JD (verify_quote ≥ 90); yêu cầu có `source_quote` không tìm thấy bị bỏ và ghi cảnh báo. Trích dẫn bị model rút gọn bằng dấu ba chấm được mở rộng thành đoạn nguyên văn khi chỉ khớp đúng một dòng của JD. Trích dẫn dưới 8 ký tự (tên kỹ năng như `Git`, `C#`) được nhận khi khớp trọn từ (tên một, hai ký tự phải đúng cả hoa thường); giới hạn 8 ký tự của F6.2 chỉ áp cho bằng chứng từ CV.
+  - AC4.2.2 Mọi `source_quote` có trong JD (verify_quote ≥ 90); yêu cầu có `source_quote` không tìm thấy bị bỏ và ghi cảnh báo. Trích dẫn bị model rút gọn bằng dấu ba chấm được mở rộng thành đoạn nguyên văn khi chỉ khớp đúng một dòng của JD. Nếu trích dẫn không khớp nhưng chính `text` của yêu cầu có nguyên văn trong JD thì lấy đoạn đó. Trích dẫn dưới 8 ký tự (tên kỹ năng như `Git`, `C#`) được nhận khi khớp trọn từ (tên một, hai ký tự phải đúng cả hoa thường); giới hạn 8 ký tự của F6.2 chỉ áp cho bằng chứng từ CV.
   - AC4.2.3 (slow) Với 2 JD fixture, model thật tách được ≥ 80% yêu cầu trong file expected (so theo `skill_id`/`type`).
 
 ### F4.3 — Chuẩn hóa kỹ năng JD (P1)

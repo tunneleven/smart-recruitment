@@ -2,6 +2,7 @@
 
 import json
 from collections.abc import Iterator
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -439,12 +440,39 @@ def test_f4_2_elided_quote_keeps_requirement_with_exact_source_text(
         # Một phần không có trong JD; "Java" không được khớp vào "JavaScript".
         ("At least ... Rust", "At least 3 years of Java"),
         ("At least ... Java", "At least 3 years of JavaScript"),
-        # Chỉ một phần, không có gì để nối.
-        ("At least 3 years...", "At least 3 years of Java"),
+        # Chỉ có phần đầu nhưng khớp hai dòng; hoặc không có phần đầu.
+        ("At least ...", "At least 3 years of Java\nAt least 1 year of Go"),
+        ("... Java", "At least 3 years of Java"),
+        ("...", "At least 3 years of Java"),
     ],
 )
 def test_f4_2_elided_quote_is_not_guessed(quote: str, text: str) -> None:
     assert _expand_elided_quote(quote, text) == quote
+
+
+@pytest.mark.parametrize(
+    ("quote", "expected"),
+    [
+        ("At least ...", "At least 2 years with Node.js"),
+        ("At least 2 years…", "At least 2 years with Node.js"),
+        ("Strong SQL...", "Strong SQL skills"),
+    ],
+)
+def test_f4_2_quote_cut_at_the_end_runs_to_the_end_of_its_sentence(
+    quote: str, expected: str
+) -> None:
+    text = "- At least 2 years with Node.js. Remote work.\n- Strong SQL skills"
+    assert _expand_elided_quote(quote, text) == expected
+
+
+def test_f4_2_requirement_wording_found_in_jd_replaces_a_bad_quote() -> None:
+    text = "- Tối thiểu 3 năm lập trình Python.\n- Tối thiểu 1 năm dùng Docker."
+    find = partial(_find_source_quote, "Tối thiểu ...", text, 90)
+    assert find() is None
+    assert find(requirement="Tối thiểu 1 năm dùng Docker") == (
+        "Tối thiểu 1 năm dùng Docker"
+    )
+    assert find(requirement="Tối thiểu 5 năm dùng Rust") is None
 
 
 def test_f4_2_elided_quote_accepts_unicode_ellipsis_and_trailing_period() -> None:
