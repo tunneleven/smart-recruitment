@@ -1,0 +1,58 @@
+raw,count,suggested_skill_id,match_step,merged
+[PERSON],565,,,false
+Photoshop,221,,,false
+Illustrator,165,,,false
+Python,158,python,exact,false
+Java,143,java,exact,false
+JavaScript,121,javascript,exact,false
+Git,114,git,exact,false
+SQL,114,sql,exact,false
+Docker,105,docker,exact,false
+Figma,98,,,false
+MySQL,98,mysql,exact,false
+Adobe Photoshop,95,,,false
+Adobe Illustrator,86,,,false
+CSS,82,css,exact,false
+HTML,81,html,exact,false
+PostgreSQL,81,postgresql,exact,false
+InDesign,78,,,false
+Kubernetes,66,kubernetes,exact,false
+C#,62,csharp,exact,false
+MongoDB,62,mongodb,exact,false
+AWS,58,aws,exact,false
+AI,55,,,false
+PHP,52,php,exact,false
+ReactJS,52,react,synonym,true
+After Effects,43,,,false
+RESTful API,43,rest_api,synonym,true
+SQL Server,40,,,false
+TypeScript,40,typescript,exact,false
+Angular,39,angular,exact,false
+CI/CD,38,ci_cd,exact,false
+Premiere,37,,,false
+Spring Boot,35,spring,exact,false
+Redis,34,redis,exact,false
+Azure,32,azure,exact,false
+Excel,32,excel,synonym,true
+.NET,31,dotnet,exact,false
+NoSQL,31,,,false
+After Effect,30,,,false
+Node.js,30,nodejs,exact,false
+AutoCAD,29,,,false
+Canva,28,,,false
+Flutter,27,,,false
+RESTful APIs,27,rest_api,fuzzy,true
+NodeJS,25,nodejs,synonym,true
+Unity,25,,,false
+Capcut,24,,,false
+Quản lý dự án,24,,,false
+jQuery,22,,,false
+Kỹ năng giao tiếp,22,,,false
+RabbitMQ,22,,,false
+Kiểm thử phần mềm,21,,,false
+Kotlin,21,kotlin,exact,false
+React,21,react,exact,false
+Terraform,21,,,false
+Confluence,20,,,false
+GCP,20,gcp,synonym,true
+Microservices,20,,,false

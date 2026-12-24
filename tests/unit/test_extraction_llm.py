@@ -1,0 +1,280 @@
+"""T22 — Kiểm thử trích xuất chỉ với dữ liệu CV giả lập."""
+
+import json
+import logging
+import re
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
+
+import pytest
+from jsonschema import Draft202012Validator  # type: ignore[import-untyped]
+from pydantic import SecretStr
+
+from core.config import Settings
+from core.extraction.extract import ExtractionResult, extract_cv
+from core.extraction.fallback_min import fallback_min
+from core.ingestion.anonymize import anonymize
+from core.ingestion.sections import split_sections
+from core.llm.prompts import load_prompt
+from core.schemas import ExtractedCV
+from core.skills.taxonomy import SkillTaxonomy
+from tests.fakes.llm import FakeLLM
+
+_ROOT = Path(__file__).resolve().parents[2]
+_FIXTURES = _ROOT / "tests/fixtures"
+_CV = "cv_0a1b2c01"
+_PROMPT = "extract_cv"
+_CASES = ["01_vi", "02_en", "03_vi"]
+
+
+def _settings(**kwargs: Any) -> Settings:
+    return Settings(_env_file=None, pii_key=SecretStr("fixture-only"), **kwargs)  # type: ignore[call-arg]
+
+
+def _seed() -> SkillTaxonomy:
+    return SkillTaxonomy.load(_FIXTURES / "skills_seed.yaml")
+
+
+def _fixture(file: str) -> tuple[ExtractedCV, str, list[str]]:
+    number, lang = file.split("_")
+    expected = _FIXTURES / f"expected/extracted_cv_{number}.json"
+    gold = ExtractedCV.model_validate_json(expected.read_text(encoding="utf-8"))
+    raw = (_FIXTURES / f"cv_synth_{file}.txt").read_text(encoding="utf-8")
+    pii_file = _FIXTURES / "expected/pii_values.json"
+    pii: dict[str, list[str]] = json.loads(pii_file.read_text(encoding="utf-8"))[
+        gold.cv_id
+    ]
+    private = [value for values in pii.values() for value in values]
+
+    # NER giả tìm cả tên ở phần tham chiếu; không tải model NER.
+    def ner(text: str, _: str) -> list[tuple[int, int, str]]:
+        return [
+            (match.start(), match.end(), "PER")
+            for label in ("name", "other_person")
+            for name in pii.get(label, [])
+            for match in re.finditer(re.escape(name), text)
+        ]
+
+    anon_text = anonymize(raw, lang, gold.cv_id, ner=ner).anon_text
+    assert not any(value in anon_text for value in private)
+    return gold, anon_text, private
+
+
+def _extract_fake(
+    text: str,
+    responses: str | Sequence[str],
+    *,
+    max_part_bytes: int = 2400,
+    retries: int = 2,
+) -> tuple[ExtractionResult, FakeLLM]:
+    fake = FakeLLM({_PROMPT: responses})
+    result = extract_cv(
+        _CV,
+        text,
+        split_sections(text),
+        taxonomy=_seed(),
+        settings=_settings(llm_max_retries=retries, llm_mode="local"),
+        source="synthetic",
+        transport=fake,
+        max_part_bytes=max_part_bytes,
+    )
+    return result, fake
+
+
+def _assert_json_schema(data: ExtractedCV) -> None:
+    path = _ROOT / "schemas/extracted_cv.schema.json"
+    schema = json.loads(path.read_text(encoding="utf-8"))
+    Draft202012Validator(schema).validate(data.model_dump(mode="json"))
+
+
+def _response(raw: str, evidence: str, **fields: Any) -> str:
+    return json.dumps(
+        {
+            "cv_id": _CV,
+            "skills": [{"raw": raw, "evidence": evidence, "skill_id": "unsupported"}],
+            "experiences": [],
+            "education": [],
+            "certifications": [],
+            "languages": [],
+            "projects": [],
+            **fields,
+        }
+    )
+
+
+def _prompt_texts(fake: FakeLLM) -> list[str]:
+    return [
+        call.user.split("<cv>\n", 1)[1].split("\n</cv>", 1)[0] for call in fake.calls
+    ]
+
+
+@pytest.mark.parametrize("file", _CASES)
+def test_f2_1_slow_input_is_anonymized_offline(file: str) -> None:
+    _fixture(file)
+
+
+def test_ac2_1_1_and_ac2_1_3_fixture_schema_and_anon_prompt(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    gold, anon_text, private = _fixture("01_vi")
+    result, fake = _extract_fake(anon_text, gold.model_dump_json())
+    assert result.valid and result.method == "llm" and not result.flags
+    assert (result.model, result.prompt_version) == ("fake-llm", "extract_cv@1")
+    assert result.prompt_hash == load_prompt(_PROMPT).prompt_hash
+    assert result.data.cv_id == gold.cv_id
+    assert [item.skill_id for item in result.data.skills] == [
+        item.skill_id for item in gold.skills
+    ]
+    assert _prompt_texts(fake) == [anon_text]
+    call = fake.calls[0]
+    capture = capsys.readouterr()
+    assert not any(
+        value in call.system + call.user + capture.out + capture.err
+        for value in private
+    )
+    _assert_json_schema(result.data)
+
+
+def test_ac2_2_1_and_ac2_2_3_schema_retry_includes_safe_hint() -> None:
+    text = "Skills: Python."
+    wrong = '{"cv_id":"synthetic invalid value"}'
+    result, fake = _extract_fake(
+        text, [wrong, f"```json\n{_response('Python', text)}\n```"]
+    )
+    assert result.valid and result.data.skills[0].skill_id == "python"
+    assert len(fake.calls) == 2
+    assert "Lần trước lỗi:" in fake.calls[1].user
+    assert "trường cv_id" in fake.calls[1].user
+    assert "synthetic invalid value" not in fake.calls[1].user
+
+
+def test_ac2_2_2_and_ac2_6a_exhaustion_gives_grounded_fallback() -> None:
+    _, text, _ = _fixture("01_vi")
+    result, fake = _extract_fake(text, "not json", retries=9)
+    assert len(fake.calls) == 3
+    assert not result.valid and result.method == "rule"
+    assert result.flags == ["extraction_failed", "extraction_fallback"]
+    assert result.model is result.prompt_version is result.prompt_hash is None
+    ids = [item.skill_id for item in result.data.skills]
+    assert {"python", "django", "postgresql", "docker"} <= set(ids)
+    assert len(ids) == len(set(ids))
+    assert all(item.evidence in text.splitlines() for item in result.data.skills)
+    assert not (
+        result.data.experiences
+        or result.data.education
+        or result.data.certifications
+        or result.data.languages
+        or result.data.projects
+    )
+    assert result.data.total_years is None
+    _assert_json_schema(result.data)
+
+
+@pytest.mark.parametrize(
+    ("wrong", "field"),
+    [
+        (_response("Python", "Skills: Python.", cv_id="cv_ffffffff"), "cv_id"),
+        (_response("Python", "Fabricated quote"), "skills"),
+        (_response("Java", "Skills: Python."), "skills"),
+    ],
+    ids=["id", "quote", "raw"],
+)
+def test_f2_2_grounding_failure_retries_with_correct_field(
+    wrong: str, field: str
+) -> None:
+    text = "Skills: Python."
+    result, fake = _extract_fake(text, [wrong, _response("Python", text)])
+    assert result.valid and len(fake.calls) == 2
+    assert f"trường {field}" in fake.calls[1].user
+
+
+def test_f2_6a_token_boundaries_alias_and_first_real_line() -> None:
+    text = "Pythonista, C#, Reactivity\nC++ | React.js | Postgre SQL\nReact\nPYTHON"
+    data = fallback_min(_CV, text, taxonomy=_seed())
+    by_id = {item.skill_id: item for item in data.skills}
+    assert set(by_id) == {"csharp", "cpp", "react", "postgresql", "python"}
+    assert by_id["react"].match_type == by_id["postgresql"].match_type == "synonym"
+    assert by_id["react"].evidence == text.splitlines()[1]
+    assert by_id["python"].raw == "PYTHON"
+
+
+def test_f2_1_long_cv_bounded_original_slices_and_no_synthetic_merge() -> None:
+    first = "Skills:\nPython developer\n"
+    second = "Projects:\nDocker engineer\n"
+    result, fake = _extract_fake(
+        first + second,
+        [
+            _response("Python", "Python developer", headline="Python developer"),
+            _response("Docker", "Python developer"),
+            _response("Docker", "Docker engineer", headline="Docker engineer"),
+        ],
+        max_part_bytes=30,
+    )
+    assert result.valid and result.data.headline is None
+    assert [item.skill_id for item in result.data.skills] == ["python", "docker"]
+    assert _prompt_texts(fake) == [first, second, second]
+    assert "Lần trước lỗi:" in fake.calls[-1].user
+
+
+def test_f2_1_failed_later_part_discards_partial_llm_result() -> None:
+    text = "Skills:\nPython developer\nProjects:\nDocker engineer\n"
+    first = _response("Python", "Python developer", headline="Python developer")
+    result, fake = _extract_fake(text, [first, "not json"], max_part_bytes=30)
+    assert len(fake.calls) == 4
+    assert not result.valid and result.method == "rule" and result.data.headline is None
+    assert {item.skill_id for item in result.data.skills} == {"python", "docker"}
+
+
+def test_f2_1_oversized_section_is_bounded_and_complete() -> None:
+    text = "é" * 39 + "\n" + "từ " * 8
+    empty = ExtractedCV(
+        cv_id=_CV,
+        skills=[],
+        experiences=[],
+        education=[],
+        certifications=[],
+        languages=[],
+        projects=[],
+    )
+    result, fake = _extract_fake(text, empty.model_dump_json(), max_part_bytes=25)
+    slices = _prompt_texts(fake)
+    assert result.valid and len(slices) > 1
+    assert "".join(slices) == text
+    assert all(0 < len(part.encode()) <= 25 for part in slices)
+
+
+def test_f2_3_cv_unknown_skill_is_not_logged(
+    caplog: pytest.LogCaptureFixture, capsys: pytest.CaptureFixture[str]
+) -> None:
+    skill = "Underwater basket weaving"
+    text = f"Skills: {skill}"
+    with caplog.at_level(logging.INFO):
+        result, _ = _extract_fake(text, _response(skill, text))
+    assert result.valid and result.data.skills[0].skill_id is None
+    capture = capsys.readouterr()
+    assert skill not in caplog.text + capture.out + capture.err
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("file", _CASES)
+def test_ac2_1_2_real_skill_recall(file: str) -> None:
+    gold, anon_text, _ = _fixture(file)
+    result = extract_cv(
+        gold.cv_id,
+        anon_text,
+        split_sections(anon_text),
+        taxonomy=_seed(),
+        settings=_settings(llm_mode="local"),
+        source="synthetic",
+    )
+
+    def keys(data: ExtractedCV) -> set[str]:
+        return {item.skill_id or item.raw.casefold().strip() for item in data.skills}
+
+    expected = keys(gold)
+    recall = len(keys(result.data) & expected) / len(expected)
+    print(
+        f"AC2.1.2 {file}: recall={recall:.1%}, model={result.model}, prompt={result.prompt_version}"
+    )
+    assert result.valid and result.method == "llm" and recall >= 0.80

@@ -1,4 +1,5 @@
 """Kiểm tra mọi fixture kết quả mong đợi khớp JSON schema (chạy được ngay, không cần code hệ thống)."""
+
 import csv
 import json
 from pathlib import Path
@@ -46,8 +47,12 @@ def test_f5_8_final_score_of_fixture() -> None:
 
 def test_quotes_exist_in_cv01() -> None:
     """Mọi trích dẫn trong fixture rerank có thật trong CV (F6.2 sẽ verified=true)."""
-    cv = (ROOT / "tests" / "fixtures" / "cv_synth_01_vi.txt").read_text(encoding="utf-8")
-    out = json.loads((EXPECTED / "rerank_llm_output_cv01.json").read_text(encoding="utf-8"))
+    cv = (ROOT / "tests" / "fixtures" / "cv_synth_01_vi.txt").read_text(
+        encoding="utf-8"
+    )
+    out = json.loads(
+        (EXPECTED / "rerank_llm_output_cv01.json").read_text(encoding="utf-8")
+    )
     for req in out["requirements"]:
         for ev in req["evidence"]:
             assert ev["quote"] in cv, ev["quote"]
@@ -55,7 +60,11 @@ def test_quotes_exist_in_cv01() -> None:
 
 def test_labels_sample_no_cv_in_two_splits() -> None:
     """F8.6: không CV nào nằm ở hai tập."""
-    rows = list(csv.DictReader((ROOT / "tests" / "fixtures" / "labels_sample.csv").open(encoding="utf-8")))
+    rows = list(
+        csv.DictReader(
+            (ROOT / "tests" / "fixtures" / "labels_sample.csv").open(encoding="utf-8")
+        )
+    )
     splits: dict[str, set[str]] = {}
     for r in rows:
         if r["is_final"] == "true":
@@ -64,7 +73,9 @@ def test_labels_sample_no_cv_in_two_splits() -> None:
 
 
 def test_skill_seed_references_exist() -> None:
-    skills = yaml.safe_load((ROOT / "tests" / "fixtures" / "skills_seed.yaml").read_text(encoding="utf-8"))
+    skills = yaml.safe_load(
+        (ROOT / "tests" / "fixtures" / "skills_seed.yaml").read_text(encoding="utf-8")
+    )
     ids = {s["skill_id"] for s in skills}
     for s in skills:
         refs = ([s["parent_id"]] if s["parent_id"] else []) + s["related_ids"]

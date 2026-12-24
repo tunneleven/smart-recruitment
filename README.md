@@ -35,9 +35,45 @@ nhom3-spec/
 ## Kiểm tra nhanh
 
 ```bash
-pip install pytest jsonschema pyyaml
-pytest tests/test_fixtures_schema.py -q
+python3.11 -m venv .venv
+source .venv/bin/activate
+pip install -e '.[dev]'
+pytest -q -m 'not slow' && ruff check . && ruff format --check . && mypy core api
 ```
+
+## Chạy nền tảng bằng Docker Compose
+
+Tạo `.env` của riêng dự án từ `.env.example` nếu chưa có. Đặt `PII_KEY` bằng
+khóa Fernet mới và giữ khóa để lần chạy sau đọc được kho PII. Không đưa khóa vào
+Git. Compose chỉ đưa chế độ local vào API và chỉ công bố cổng trên loopback.
+
+```bash
+docker compose up -d --build --wait
+docker compose exec -T ollama ollama pull qwen3:4b
+curl -fsS http://127.0.0.1:8000/api/v1/health
+curl -fsS -o /dev/null -w 'HTTP %{http_code}\n' http://127.0.0.1:8501/
+```
+
+API tự chạy hai migration SQLite tách biệt khi container khởi động. Home hiển
+thị trạng thái dịch vụ; `llm: unavailable` khi chưa tải model. `docker compose
+down` dừng stack và giữ dữ liệu trong volume. Xem `migrations/README.md` nếu chạy
+ngoài Docker.
+
+Để bật tiếp nhận CV, tải `bge-m3` vào Ollama và đặt `tokenizer.json` của cùng
+model tại `data/models/bge-m3/tokenizer.json` (trong Compose là
+`/app/data/models/bge-m3/tokenizer.json` trên volume API). Sau khi đặt tệp, khởi
+động lại API. Khi chưa có tokenizer, `/health` và Home vẫn hoạt động; upload
+trả `503 ingestion_unavailable`.
+
+Q01 dùng quota có sẵn. `python -m core.llm.judges --check` chỉ kiểm tra khai báo
+model, không chứng minh trạng thái quota/billing của tài khoản. Không dùng API
+key hoặc ngân sách USD giả cho các lượt quota-only.
+
+T27 dùng `python -m scripts.ingest_public --help`. Với kho riêng đã migration,
+chỉ định đúng publication ẩn danh, SQLite/BM25 và `--collection`. Dùng
+`--batch-size` để giới hạn số CV mới thử trong một lô: chạy lại cùng kho và
+collection để bỏ qua CV đã xác minh. Mã thoát 3 nghĩa là còn CV chờ. Chạy riêng
+`--verify` (không dùng model) và đối chiếu `verified` với số CV trong data card.
 
 ## Những điểm bộ spec bổ sung so với tài liệu thiết kế
 

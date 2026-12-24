@@ -1,0 +1,470 @@
+"""F9.2 — Sinh bảng so sánh từ các run và qrels đã lưu."""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import hashlib
+import json
+import sys
+from collections import defaultdict
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+from typing import Annotated
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from core.schemas import MatchResult, RunConfig, Split
+from eval.metrics import RankingMetrics, evaluate_rankings
+
+_CIRCULARITY_WARNING = (
+    "> Nhãn của tập tiếng Việt D4, nhãn kỹ năng chuẩn, nhãn PII của CV giả lập "
+    "và phần chấm giải thích đều do LLM sinh ra (theo quyết định của nhóm ngày "
+    "23/12/2026, không có bước gán tay hay chấm tay). Vì hệ thống được đánh giá "
+    "cũng dùng LLM, kết quả trên các nhãn này có nguy cơ vòng lặp (circularity): "
+    "giám khảo và hệ thống có thể cùng thiên lệch. Bộ dữ liệu công khai tiếng Anh "
+    "với nhãn có sẵn (D1, D2) là thước đo chính; số liệu trên D4 chỉ là bổ trợ."
+)
+_COLUMNS = (
+    "Dataset",
+    "Phương pháp",
+    "P@5",
+    "P@10",
+    "nDCG@10",
+    "MRR",
+    "Recall@N",
+    "Faithfulness",
+    "Δrank",
+    "Giây/CV",
+    "Token/CV",
+    "Chi phí/CV",
+)
+_STRICT_COLUMNS = ("Dataset", "Split", *_COLUMNS[1:])
+_DATASET_NAMES = {
+    "resume_jd_fit_en": "D1",
+    "resume_fit_data_en": "D2",
+    "team_vi": "D4",
+}
+_METHOD_NAMES = {
+    "tfidf": "M-A TF-IDF",
+    "dense": "M-B Embedding",
+    "hybrid_ce": "M-C Hybrid + CE",
+    "hybrid_ce_llm": "M-D + LLM rubric",
+    "hybrid_ce_llm_api": "M-D' (API)",
+}
+_BASELINE_SPLIT = "val"
+_BASELINE_RUNS = (
+    ("resume_jd_fit_en", "tfidf"),
+    ("resume_jd_fit_en", "dense"),
+    ("team_vi", "tfidf"),
+    ("team_vi", "dense"),
+)
+_BASELINE_DATASET_KEYS = {"resume_jd_fit_en": "d1", "team_vi": "d4"}
+
+Grade = Annotated[int, Field(ge=0, le=3)]
+Sha256 = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+
+
+def canonical_sha256(value: object) -> str:
+    """F9.1 — SHA-256 của JSON chuẩn hóa, không phụ thuộc thứ tự khóa."""
+    canonical = json.dumps(value, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode("ascii")).hexdigest()
+
+
+def snapshot_content_sha256(
+    *,
+    dataset_key: str,
+    split: str,
+    dataset_sha256: str,
+    split_sha256: str,
+    labels_sha256: str,
+    qrels_sha256: str,
+) -> str:
+    """F9.1 — Gộp các checksum thành phần của dữ liệu một run đã dùng."""
+    return canonical_sha256(
+        {
+            "dataset_key": dataset_key,
+            "split": split,
+            "dataset_sha256": dataset_sha256,
+            "split_sha256": split_sha256,
+            "labels_sha256": labels_sha256,
+            "qrels_sha256": qrels_sha256,
+        }
+    )
+
+
+class _RunEnvironment(BaseModel):
+    """F9.2 — Metadata run phải giữ snapshot qrels để tái lập báo cáo."""
+
+    model_config = ConfigDict(extra="allow", strict=True)
+
+    qrels: dict[str, dict[str, Grade]]
+
+
+class _Snapshot(BaseModel):
+    """F9.2 — Bằng chứng dữ liệu mà một run baseline đã dùng."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    dataset_key: str
+    split: Split
+    split_seed: int
+    dropped_pairs: int
+    jd_ids: list[str]
+    cv_ids: list[str]
+    split_jd_ids: list[str]
+    unlabeled_jd_ids: list[str]
+    dataset_sha256: Sha256
+    split_sha256: Sha256
+    labels_sha256: Sha256
+    qrels_sha256: Sha256
+    content_sha256: Sha256
+    vectors_sha256: Sha256 | None
+
+
+class _StrictEnvironment(_RunEnvironment):
+    """F9.2 — Metadata bắt buộc của báo cáo baseline nghiêm ngặt."""
+
+    run_id: str
+    snapshot: _Snapshot
+
+
+class _RunReport:
+    """F9.2 — Chỉ giữ dữ liệu đã validate cần để tính một dòng báo cáo."""
+
+    def __init__(
+        self,
+        *,
+        path: Path,
+        config: RunConfig,
+        qrels: Mapping[str, Mapping[str, int]],
+        rows: Mapping[str, Sequence[MatchResult]],
+        metrics: RankingMetrics,
+        metadata: object,
+    ) -> None:
+        self.path = path
+        self.config = config
+        self.qrels = qrels
+        self.rows = rows
+        self.metrics = metrics
+        self.metadata = metadata
+
+
+def _load_json(path: Path) -> object:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        raise ValueError(f"Không đọc được metadata {path.name}") from None
+
+
+def _load_config(path: Path) -> RunConfig:
+    try:
+        value = yaml.safe_load(path.read_text(encoding="utf-8"))
+        if not isinstance(value, dict):
+            raise TypeError
+        return RunConfig.model_validate(value)
+    except (OSError, yaml.YAMLError, TypeError, ValidationError):
+        raise ValueError("config.yaml trong run không hợp lệ") from None
+
+
+def _load_results(path: Path, config: RunConfig) -> dict[str, list[MatchResult]]:
+    by_jd: dict[str, list[MatchResult]] = defaultdict(list)
+    seen: set[tuple[str, int]] = set()
+    try:
+        with path.open(encoding="utf-8") as source:
+            for line in source:
+                if not line.strip():
+                    continue
+                try:
+                    result = MatchResult.model_validate_json(line)
+                except ValidationError:
+                    raise ValueError(
+                        "results.jsonl có MatchResult không hợp lệ"
+                    ) from None
+                if result.method != config.method or result.jd_id is None:
+                    raise ValueError("results.jsonl không khớp config.yaml")
+                key = (result.jd_id, result.rank)
+                if key in seen:
+                    raise ValueError("results.jsonl có rank lặp trong cùng JD")
+                seen.add(key)
+                by_jd[result.jd_id].append(result)
+    except OSError:
+        raise ValueError("Thiếu hoặc không đọc được results.jsonl") from None
+    return {
+        jd_id: sorted(rows, key=lambda row: row.rank) for jd_id, rows in by_jd.items()
+    }
+
+
+def _read_run(path: Path) -> _RunReport:
+    config = _load_config(path / "config.yaml")
+    metadata = _load_json(path / "env.json")
+    try:
+        environment = _RunEnvironment.model_validate(metadata)
+    except ValidationError:
+        raise ValueError("env.json thiếu qrels hợp lệ") from None
+    rows = _load_results(path / "results.jsonl", config)
+    metrics = evaluate_rankings(
+        environment.qrels,
+        {jd_id: [row.cv_id for row in ranked] for jd_id, ranked in rows.items()},
+        dataset=config.dataset,
+        ndcg_k=10,
+    )
+    return _RunReport(
+        path=path,
+        config=config,
+        qrels=environment.qrels,
+        rows=rows,
+        metrics=metrics,
+        metadata=metadata,
+    )
+
+
+def _check_baseline_run(run: _RunReport) -> _Snapshot:
+    """F9.2 — Kiểm một run khớp snapshot và qrels của chính nó."""
+    config = run.config
+    label = f"{_DATASET_NAMES[config.dataset]}/{_METHOD_NAMES[config.method]}"
+    try:
+        environment = _StrictEnvironment.model_validate(run.metadata)
+    except ValidationError:
+        raise ValueError(f"{label}: env.json thiếu snapshot hoặc checksum") from None
+    snapshot = environment.snapshot
+
+    if (
+        snapshot.split != config.split
+        or snapshot.dataset_key != _BASELINE_DATASET_KEYS[config.dataset]
+    ):
+        raise ValueError(f"{label}: snapshot không khớp dataset/split của config")
+
+    qrels = environment.qrels
+    if not qrels or not all(qrels.values()):
+        raise ValueError(f"{label}: qrels rỗng")
+    qrels_cv_ids = {cv_id for labels in qrels.values() for cv_id in labels}
+    unlabeled = set(snapshot.unlabeled_jd_ids)
+    if (
+        snapshot.jd_ids != sorted(qrels)
+        or snapshot.cv_ids != sorted(qrels_cv_ids)
+        or len(unlabeled) != len(snapshot.unlabeled_jd_ids)
+        or unlabeled & set(qrels)
+        or snapshot.split_jd_ids != sorted([*qrels, *unlabeled])
+    ):
+        raise ValueError(f"{label}: ID trong snapshot không khớp qrels")
+
+    if snapshot.qrels_sha256 != canonical_sha256(qrels) or (
+        snapshot.content_sha256
+        != snapshot_content_sha256(
+            dataset_key=snapshot.dataset_key,
+            split=snapshot.split,
+            dataset_sha256=snapshot.dataset_sha256,
+            split_sha256=snapshot.split_sha256,
+            labels_sha256=snapshot.labels_sha256,
+            qrels_sha256=snapshot.qrels_sha256,
+        )
+    ):
+        raise ValueError(f"{label}: checksum không khớp")
+    if (snapshot.vectors_sha256 is None) == (config.method == "dense"):
+        raise ValueError(f"{label}: checksum vector không khớp phương pháp")
+
+    if set(run.rows) != set(qrels):
+        raise ValueError(f"{label}: tập JD của ranking không khớp qrels")
+    for jd_id, ranked in run.rows.items():
+        if [row.rank for row in ranked] != list(range(1, len(ranked) + 1)):
+            raise ValueError(f"{label}: rank không liên tục từ 1")
+        if sorted(row.cv_id for row in ranked) != sorted(qrels[jd_id]):
+            raise ValueError(f"{label}: ứng viên của ranking không khớp qrels")
+        if any(row.run_id != environment.run_id for row in ranked):
+            raise ValueError(f"{label}: run_id của ranking không khớp env.json")
+
+    metrics = run.metrics
+    if None in (
+        metrics.precision_at[5],
+        metrics.precision_at[10],
+        metrics.ndcg,
+        metrics.mrr,
+    ):
+        raise ValueError(f"{label}: không tính được đủ P@5, P@10, nDCG@10, MRR")
+    return snapshot
+
+
+def _check_baseline(runs: Sequence[_RunReport]) -> dict[str, _Snapshot]:
+    """F9.2 — Đúng bốn run val D1/D4 × M-A/M-B, cùng dữ liệu trong mỗi bộ."""
+    pairs = [(run.config.dataset, run.config.method) for run in runs]
+    if sorted(pairs) != sorted(_BASELINE_RUNS):
+        raise ValueError("Báo cáo baseline cần đúng bốn run khác nhau: D1/D4 × M-A/M-B")
+    if any(run.config.split != _BASELINE_SPLIT or run.config.final for run in runs):
+        raise ValueError("Báo cáo baseline chỉ nhận run split=val")
+
+    snapshots: dict[str, _Snapshot] = {}
+    for run in runs:
+        snapshot = _check_baseline_run(run)
+        other = snapshots.setdefault(run.config.dataset, snapshot)
+        # vectors_sha256 chỉ có ở M-B; mọi trường còn lại phải giống hệt nhau.
+        if other.model_dump(exclude={"vectors_sha256"}) != snapshot.model_dump(
+            exclude={"vectors_sha256"}
+        ):
+            raise ValueError(
+                f"{_DATASET_NAMES[run.config.dataset]}: M-A và M-B không dùng cùng "
+                "dữ liệu, split hoặc nhãn"
+            )
+    return snapshots
+
+
+def _metric_cell(value: float | None) -> str:
+    if value is None:
+        return "—"
+    return f"{value:.4f} [—, —]"
+
+
+def _row(run: _RunReport) -> dict[str, str]:
+    metrics = run.metrics
+    no_llm = run.config.method in {"tfidf", "dense", "hybrid_ce"}
+    return {
+        "Dataset": _DATASET_NAMES[run.config.dataset],
+        "Phương pháp": _METHOD_NAMES[run.config.method],
+        "P@5": _metric_cell(metrics.precision_at[5]),
+        "P@10": _metric_cell(metrics.precision_at[10]),
+        "nDCG@10": _metric_cell(metrics.ndcg),
+        "MRR": _metric_cell(metrics.mrr),
+        "Recall@N": "—",
+        "Faithfulness": "—",
+        "Δrank": "—",
+        "Giây/CV": "—",
+        "Token/CV": "0.0000 [—, —]" if no_llm else "—",
+        "Chi phí/CV": "0.0000 [—, —]" if no_llm else "—",
+    }
+
+
+def _markdown_table(
+    rows: Sequence[Mapping[str, str]], columns: Sequence[str]
+) -> list[str]:
+    lines = [
+        "| " + " | ".join(columns) + " |",
+        "| " + " | ".join("---" for _ in columns) + " |",
+    ]
+    lines.extend(
+        "| " + " | ".join(row[column] for column in columns) + " |" for row in rows
+    )
+    return lines
+
+
+def generate_report(
+    run_paths: Sequence[str | Path],
+    output_dir: str | Path,
+    *,
+    strict_baseline: bool = False,
+) -> tuple[Path, Path]:
+    """F9.2 — Tính metric từ snapshot qrels, sinh comparison.md và comparison.csv.
+
+    `strict_baseline=True` chỉ nhận đúng bốn run val D1/D4 × M-A/M-B đã khớp
+    snapshot; mọi kiểm tra chạy xong trước khi ghi bất kỳ file nào.
+    """
+    if not run_paths:
+        raise ValueError("Cần ít nhất một run để tạo báo cáo")
+    runs = [_read_run(Path(path)) for path in run_paths]
+    snapshots: dict[str, _Snapshot] = {}
+    columns: Sequence[str] = _COLUMNS
+    if strict_baseline:
+        snapshots = _check_baseline(runs)
+        columns = _STRICT_COLUMNS
+        runs.sort(
+            key=lambda run: _BASELINE_RUNS.index(
+                (run.config.dataset, run.config.method)
+            )
+        )
+    rows = [_row(run) for run in runs]
+    if strict_baseline:
+        for row in rows:
+            row["Split"] = _BASELINE_SPLIT
+    output = Path(output_dir)
+    output.mkdir(parents=True, exist_ok=True)
+
+    markdown = [_CIRCULARITY_WARNING, ""]
+    if strict_baseline:
+        markdown.extend((f"Baseline M-A, M-B — split: {_BASELINE_SPLIT}.", ""))
+    dataset_order = ("D1", "D2", "D4")
+    for dataset in dataset_order:
+        dataset_rows = [row for row in rows if row["Dataset"] == dataset]
+        if not dataset_rows:
+            continue
+        heading = f"## {dataset}"
+        if dataset == "D4":
+            heading += " — nhãn do LLM chấm"
+        markdown.extend((heading, "", *_markdown_table(dataset_rows, columns), ""))
+        for key, snapshot in snapshots.items():
+            if _DATASET_NAMES[key] != dataset:
+                continue
+            markdown.extend(
+                (
+                    (
+                        f"Số JD được đánh giá: {len(snapshot.jd_ids)}/"
+                        f"{len(snapshot.split_jd_ids)} JD của split; "
+                        f"{len(snapshot.unlabeled_jd_ids)} JD không có cặp nhãn trong "
+                        "split nên không được xếp hạng. "
+                        f"SHA-256 dữ liệu: {snapshot.content_sha256}."
+                    ),
+                    "",
+                )
+            )
+    markdown.extend(
+        (
+            (
+                "Các cặp chưa có nhãn được coi là 0. CI95 và chi tiết chưa lưu trong run "
+                "được biểu thị bằng —."
+            ),
+            "",
+        )
+    )
+    markdown_path = output / "comparison.md"
+    csv_path = output / "comparison.csv"
+    markdown_path.write_text("\n".join(markdown), encoding="utf-8")
+    with csv_path.open("w", encoding="utf-8", newline="") as destination:
+        writer = csv.DictWriter(destination, fieldnames=columns, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+    return markdown_path, csv_path
+
+
+def _resolve_run(value: str, runs_root: Path) -> Path:
+    supplied = Path(value)
+    if supplied.is_dir():
+        return supplied
+    rooted = runs_root / value
+    if rooted.is_dir():
+        return rooted
+    matches = sorted(path for path in runs_root.glob(f"{value}-*") if path.is_dir())
+    if len(matches) == 1:
+        return matches[0]
+    if len(matches) > 1:
+        raise ValueError(
+            f"Run ID {value!r} trùng nhiều thư mục; truyền đường dẫn run cụ thể"
+        )
+    raise ValueError(f"Không tìm thấy run {value!r}")
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """F9.2 — Lệnh `python -m eval.report --runs ... --out ...`."""
+    parser = argparse.ArgumentParser(description="Sinh bảng so sánh từ run đã lưu")
+    parser.add_argument("--runs", nargs="+", required=True)
+    parser.add_argument("--out", required=True)
+    parser.add_argument("--runs-root", default="data/runs")
+    parser.add_argument(
+        "--strict-baseline",
+        action="store_true",
+        help="chỉ nhận đúng bốn run val D1/D4 × M-A/M-B khớp snapshot",
+    )
+    args = parser.parse_args(argv)
+    try:
+        run_paths = [_resolve_run(value, Path(args.runs_root)) for value in args.runs]
+        markdown_path, csv_path = generate_report(
+            run_paths, args.out, strict_baseline=args.strict_baseline
+        )
+    except (OSError, RuntimeError, ValueError) as error:
+        print(f"eval.report: {error}", file=sys.stderr)
+        return 2
+    print(f"comparison_md={markdown_path}")
+    print(f"comparison_csv={csv_path}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

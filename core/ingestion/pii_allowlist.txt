@@ -1,0 +1,37 @@
+Java
+Flask
+Ruby
+Rust
+Swift
+Python
+Django
+FastAPI
+PostgreSQL
+Redis
+Docker
+Git
+RESTful API
+Celery
+MySQL
+GitLab CI
+pytest
+React
+Redux
+TypeScript
+JavaScript
+HTML
+CSS
+Node.js
+MongoDB
+GitHub Actions
+Kubernetes
+Excel
+MISA
+Backend Developer
+Frontend Developer
+Full Stack Developer
+Software Engineer
+Data Scientist
+Data Engineer
+Project Manager
+Kế toán tổng hợp

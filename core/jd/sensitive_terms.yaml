@@ -1,0 +1,45 @@
+- reason: age
+  message: Yêu cầu về tuổi không được dùng để chấm điểm.
+  patterns:
+    - '\b(?:dưới|trên|từ)\s+\d{1,2}\s+tuổi\b'
+    - '\bage\s*\d{1,2}(?:\s*[-–]\s*\d{1,2})?\b'
+    - '\b\d{1,2}\s*[-–]\s*\d{1,2}\s*(?:tuổi|years?\s+old)\b'
+- reason: gender
+  message: Yêu cầu về giới tính không được dùng để chấm điểm.
+  patterns:
+    - '\b(?:ưu tiên|chỉ tuyển|tuyển)\s+(?:ứng viên\s+)?(?:nam|nữ)\b'
+    - '\bgiới tính\s*[:：]?\s*(?:nam|nữ)\b'
+    - '\b(?:male|female)\s+only\b'
+    - '\bprefer(?:red)?\s+(?:a\s+)?(?:male|female)(?:\s+candidate)?\b'
+- reason: appearance
+  message: Yêu cầu về ngoại hình không được dùng để chấm điểm.
+  patterns:
+    - '\bngoại hình\s+(?:ưa nhìn|sáng|tốt)\b'
+    - '\bchiều cao\b'
+    - '\b(?:good[- ]looking|attractive appearance)\b'
+    - '\bheight\s*(?:[:：]|at least|>=)?\s*\d{2,3}\s*(?:cm|centimet(?:er|re)s?)?\b'
+- reason: marital_status
+  message: Yêu cầu về tình trạng hôn nhân không được dùng để chấm điểm.
+  patterns:
+    - '\b(?:chưa lập gia đình|độc thân|đã kết hôn)\b'
+    - '\b(?:married|unmarried)\b'
+    # "single" chỉ tính khi có ngữ cảnh hôn nhân (tránh single-page, single sign-on).
+    - '\bmarital status\s*(?:[:：]|is\b)?\s*single\b'
+    - '(?m)\b(?:(?:must|should)\s+be|(?:candidates?|applicants?)\s+(?:is|are)|preferably)\s+single(?=[ \t]*(?:[.,;!?)]|$)|[ \t]+(?:and|or)\b)'
+    - '\bsingle\s+(?:candidates|applicants)\b'
+    - '\bsingle\s+(?:candidate|applicant)\s+(?:is\s+)?(?:preferred|only)\b'
+    - '\b(?:prefer(?:red|ably)?|only|seeking|hiring)\s*[:：]?\s+(?:a\s+)?single\s+(?:candidate|applicant|men|women|male|female)\b'
+    - '(?m)\bsingle[ \t]+(?:preferred|only)(?=[ \t]*(?:[.,;!?)]|$))'
+    - '(?m)(?:^|[,;])[ \t]*single[ \t]*(?=[,;.]|$)'
+- reason: religion
+  message: Yêu cầu về tôn giáo không được dùng để chấm điểm.
+  patterns:
+    # Loại "theo đạo đức/đạo luật/đạo lý".
+    - '\btôn giáo\b'
+    - '\btheo đạo\b(?!\s+(?:đức|luật|lý)\b)'
+    - '\b(?:religion|religious affiliation)\b'
+- reason: hometown
+  message: Yêu cầu về quê quán hoặc hộ khẩu không được dùng để chấm điểm.
+  patterns:
+    - '\b(?:quê quán|hộ khẩu|quê ở|người quê)\b'
+    - '\b(?:hometown|native of|registered residence)\b'

@@ -1,0 +1,49 @@
+# CHANGELOG
+
+- T00: Khởi tạo các package, cấu hình đóng gói Python 3.11 và bộ kiểm tra CI.
+- T01 (F10.1): Đọc cấu hình qua pydantic-settings, từ chối khóa PII trống và che giá trị đầu vào trong lỗi xác thực.
+- Q01: Ghi quyết định dùng quota hiện có, không fallback hoặc phát sinh phí ngoài gói.
+- T03: Tách lược đồ nghiệp vụ và PII, migration SQLite riêng và lịch sử phiên bản phân tích.
+- T04 (F2.2, F10.2–F10.3): Nạp/hash prompt, tái thử JSON và ghi usage không ghi nội dung CV; kiểm thử Ollama local ở JSON mode.
+- T05–T06 (F10.1): API hệ thống, job có tiến độ, Home và Compose chỉ bind loopback.
+- T07: Kiểm cấu hình giám khảo offline, giữ chỗ sổ chi phí trả phí và từ chối tuyến subscription chưa xác minh.
+- T10, T14–T16 (F1.1, F1.5–F1.7): Upload, kho PII riêng, loại trùng và tách mục theo offset.
+- T17–T19 (F1.8–F1.10): Cắt đoạn theo tokenizer, BM25 bền vững và embedding/Qdrant local.
+- T46 (F6.2): Kiểm trích dẫn theo nguồn, offset gốc và hạ điểm yêu cầu không có bằng chứng.
+- T24: Tải D1–D3 theo revision cố định, xác minh manifest khi chạy lại, không in hàng dữ liệu.
+- T30–T31 (F5.1, F5.9): Xếp hạng TF-IDF và bi-encoder với JD toàn văn.
+- T32 (F9.2): Tính chỉ số macro theo JD và tách nhóm JD hợp lệ của D1.
+- T38 (F8.6): Chia tập theo cả ID CV và JD; kiểm riêng nhánh D1 trên và đúng mức mất 30% cặp.
+- T20–T22 (F3.1–F3.2, F2.1–F2.3, F2.6a): Từ điển có kiểm tra bí danh, API chuẩn hóa kỹ năng và trích xuất CV đã ẩn danh với fallback theo từ điển.
+- T24/T38: Chuẩn bị danh mục ẩn danh, đối soát manifest và xuất tệp chia tập D1/D2 chỉ từ ID.
+- T23/T27 (F1.1–F1.10): Đi dây API upload và pipeline CV; đường nạp publication ẩn danh có kiểm tra kho SQLite, BM25 và Qdrant.
+- T23/T27: Cho phép xác minh cờ fallback extraction, kiểm tra nội dung/chunk đầy đủ, lưu trạng thái lỗi theo CV và giới hạn đọc upload.
+- T24–T25: Đọc danh sách kỹ năng VietJobs đã tuần tự hóa, gộp alias tự động theo từ điển và xuất EDA tổng hợp.
+- T40–T43 (F4.1–F4.4, F4.6): API nhập JD, phân tích có trích dẫn, loại yêu cầu nhạy cảm khỏi chấm điểm và khóa phiên bản.
+- T14 (F1.5): Che dạng số điện thoại Bắc Mỹ có dấu phân nhóm; giữ nguyên văn bản kỹ thuật có dạng số.
+- T14 (F1.5): Kiểm tra riêng SĐT sau nhãn tiếng Anh có dấu chấm; thay đúng span và giữ offset cùng chuỗi phiên bản kỹ thuật.
+- T25 (F3.1–F3.2): Gộp alias từ tập con CNTT VietJobs đã ẩn danh và kiểm tra taxonomy vẫn giữ nguyên dữ liệu seed.
+- T33–T34 (F9.1–F9.2): Chạy baseline cấu hình và sinh báo cáo từ snapshot qrels, giữ nguyên đoạn cảnh báo vòng lặp.
+- T35–T36 (F8.1–F8.2): Pool theo phiên bản JD đã khóa, API lưu provenance và trang đọc nhãn giám khảo; không dùng API nhập nhãn để tạo nhãn cuối LLM.
+- T14 (F1.5): Che thêm SĐT NANP có nhóm cách bằng khoảng trắng sau dấu chấm khi cùng dòng có nhãn điện thoại; không che chuỗi version.
+- D03: Kiểm đủ cặp D1 val bằng ID trước mọi lượt hiệu chỉnh, xuất báo cáo nếu thiếu cặp.
+- T25: EDA chỉ công bố tên kỹ năng chuẩn, tỷ lệ chưa khớp và phạm vi dữ liệu trạng thái/trích xuất.
+- T27: CLI hỗ trợ nạp theo lô có resume, collection cách ly và tiền kiểm PII cấu trúc cho publication.
+- T37 (F8.3–F8.5): Journal resume gắn đầu vào, API đồng thuận/phân xử và chặn finalize nếu không xác minh được nhãn D1 val cùng các ngưỡng kappa.
+- D01/D02/T26: Đặc tả CV giả lập có resume, PDF hai cột giữ dấu, data card đối soát API T23, nhãn PII từ đặc tả và đo recall theo loại.
+- T05: Trả JSON `internal_error` cho lỗi API ngoài dự kiến, không trả nội dung ngoại lệ.
+- T37 (F8.4): Cố định thang kappa 0–3 cho A–B và 0–2 cho so sánh D1, kể cả khi không quan sát đủ mọi mức nhãn.
+- T33 (F9.1): Dừng run M-B trước khi xếp hạng nếu thiếu chunk hoặc có vector rỗng, không biến thiếu chỉ mục thành điểm 0.
+- T14 (F1.5): Mở rộng che PII ở ô DOCX, SĐT đứng trước ngày/số và link cá nhân theo vùng; phân biệt chức danh với tên đã có tín hiệu NER hoặc nhãn.
+- T04 (F10.2): Ghim SHA-256 cho các phiên bản prompt đang phát hành, thêm trường hash cho lượt sàng lọc và migration giữ nguyên dữ liệu cũ.
+- T42/T43 (F4.4, F4.6): Phân biệt yêu cầu kỹ thuật với cụm từ nhạy cảm; gắn cờ khi sửa và khóa JD mà không đổi snapshot đã khóa.
+- T23/T27: Cho phép tải lại CV chưa hoàn tất; thay và dọn các đoạn của đúng CV trong BM25/Qdrant khi ghi chỉ mục lỗi.
+- T07: Dừng hẳn adapter khi CLI báo hết quota và tách chỉ thị hệ thống khỏi stdin của Claude Code.
+- T33/T34 (F9.1–F9.2): Lưu checksum đầu vào từng lượt và chỉ nhận bốn run val khớp dữ liệu, nhãn và xếp hạng khi lập báo cáo baseline Cổng 2.
+- D01/T26 (AC1.5.8): Ghim SHA-256 của byte upload cho T23; đo recall qua parser DOCX/PDF trên đúng artifact đã xác minh và báo số lượt ẩn danh suy giảm.
+- T37 (F8.3, F8.5): Đưa nguyên văn hướng dẫn gán nhãn §1–§5 vào prompt giám khảo phiên bản 2 đã ghim hash; giữ nguyên phiên bản cũ.
+- T27: `--verify` tách lượt trích xuất hợp lệ theo model/prompt, lượt fallback và phần chưa xác minh; không tính lượt hợp lệ cũ thay cho kết quả mới nhất.
+- T37/D03: Giữ khóa độc quyền trên journal suốt lượt chấm để tiến trình thứ hai không gọi giám khảo trùng; tiếp tục được sau lỗi mà không chấm lại các lượt đã lưu.
+- D03: Lưu riêng báo cáo độ tin cậy khi lượt chấm hoàn tất, kể cả khi dưới ngưỡng; phân biệt số cặp trong pool, bất đồng và đã phân xử.
+- D03: CLI chỉ ghi tiền kiểm vào đích tường minh và riêng; chặn đường finalize khi thiếu cặp hoặc chưa có bộ đầu vào được xác minh.
+- D01/T23: Đối soát `valid` của lượt trích xuất mới nhất qua API metadata không đọc nội dung CV; data card không tính fallback là lượt model thật.

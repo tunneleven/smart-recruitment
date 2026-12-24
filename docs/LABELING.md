@@ -1,6 +1,6 @@
 # LABELING — Hướng dẫn gán nhãn cặp CV–JD
 
-Quyết định của nhóm (23/12/2026): **không có bước gán tay hay chấm tay**. Mọi nhãn do agent tạo bằng giám khảo LLM theo quy trình ở §6. Hướng dẫn chấm ở §1–§5 vẫn là chuẩn chung: nó được đưa nguyên văn vào prompt giám khảo `prompts/label_judge_v1.md`, nên sửa hướng dẫn thì phải tăng version prompt. Phần chức năng phần mềm ở `specs/labeling.md`.
+Quyết định của nhóm (23/12/2026): **không có bước gán tay hay chấm tay**. Mọi nhãn do agent tạo bằng giám khảo LLM theo quy trình ở §6. Hướng dẫn chấm ở §1–§5 vẫn là chuẩn chung: nó được đưa nguyên văn vào prompt giám khảo `prompts/label_judge_v2.md`, nên sửa hướng dẫn thì phải tăng version prompt. Phần chức năng phần mềm ở `specs/labeling.md`.
 
 > **Cảnh báo bắt buộc trong báo cáo:** Nhãn của tập tiếng Việt D4, nhãn kỹ năng chuẩn, nhãn PII của CV giả lập và phần chấm giải thích đều do LLM sinh ra (theo quyết định của nhóm ngày 23/12/2026, không có bước gán tay hay chấm tay). Vì hệ thống được đánh giá cũng dùng LLM, kết quả trên các nhãn này có nguy cơ vòng lặp (circularity): giám khảo và hệ thống có thể cùng thiên lệch. Bộ dữ liệu công khai tiếng Anh với nhãn có sẵn (D1, D2) là thước đo chính; số liệu trên D4 chỉ là bổ trợ.
 

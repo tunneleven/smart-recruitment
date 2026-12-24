@@ -1,0 +1,14 @@
+# F10.2 / AC10.2.2 — SHA-256 theo byte của mỗi tệp prompts/<id>_v<N>.md.
+# Khóa "<id>@<n>", giá trị là 64 ký tự hex thường, đặt trong dấu nháy.
+# Chỉ thêm dòng mới; không sửa hoặc xóa dòng đã có (xem README.md).
+"claim_judge@1": "43c45a9bede1255ab5223b6da7204b8a768fa5da31727ee7dbde147e0c2fa6ba"
+"error_cause@1": "80b9455d6a25e5dd6c7a1ba48014dde62fea8222cb400bde4c878fa588054d1d"
+"extract_cv@1": "466d8573e72ffed111e73b4f069edcddf9ce2429acd6986e3c131253dcc8b376"
+"jd_analysis@1": "a4e6b27fc3e8ba9d5ba3749c25e276b7da5dc327ea829dba9d0517e235fae525"
+"label_judge@1": "f31d155f15ed8f5615c923911c61c9b540c13a8ef59311096c7bb5d4ae7955de"
+"qa@1": "944c2f337c7ab77c9ac7b25a543da57ea589a19ace4930918ec868bd86874749"
+"rerank@1": "8aba1ee2b54ee83d6f408ceba135648d7f533be2c11b5540d2f78c5711b4fa81"
+"skill_annotate@1": "c6d2eeb19f90b58adc0f23d47ff568170b43c6e34aa3ae44c49e29e87aa41584"
+"summary@1": "3eac03bcd9868d2b96e4cb48915b83595b82e4f42626b7492ed6024e20e8c062"
+"synth_cv@1": "73a8cb5288c9b3e93bcdfbb30f8f7c07259ce700b1ee95cd304e529ef9eb0e95"
+"label_judge@2": "fa9346e949557a17f6cb79e7c0897ee2340c65dec19db360e2dc572a5cce81dc"

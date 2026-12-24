@@ -1,0 +1,7 @@
+mode: quota_only
+local_model: qwen3:4b
+roles:
+  a: {model: gpt-6.2-sol, family: openai, transport: hermes_oauth, effort: medium}
+  b: {model: sonnet, family: anthropic, transport: claude_subscription, effort: medium}
+  c: {model: opus, family: anthropic, transport: claude_subscription, effort: medium}
+  generator: {model: gpt-6.2-sol, family: openai, transport: hermes_oauth, effort: medium}

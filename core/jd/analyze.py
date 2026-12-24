@@ -1,0 +1,235 @@
+"""F4.2–F4.3 — Tách yêu cầu, xác minh trích dẫn và chuẩn hóa kỹ năng."""
+
+import re
+from datetime import UTC, datetime
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from sqlalchemy import delete
+from sqlalchemy.orm import Session, sessionmaker
+
+from core.config import Settings
+from core.db.models import JDAnalysis, JDRequirement, JobDescription
+from core.explain.verify import verify_quote
+from core.extraction.normalize_skills import normalize_skills, skill_labels
+from core.llm.client import CompletionTransport, LLMResult, complete_json
+from core.models.embedding import Embedder
+from core.schemas import JDRequirements
+from core.skills.taxonomy import SkillTaxonomy
+
+Priority = Literal["must", "nice"]
+RequirementType = Literal[
+    "skill", "experience", "education", "language", "certification", "other"
+]
+
+
+class RawJDRequirement(BaseModel):
+    """F4.2 — Cấu trúc P-JD gốc, không chứa trường do hệ thống suy ra."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    req_id: Annotated[str, StringConstraints(pattern=r"^r[0-9]+$")]
+    type: RequirementType
+    text: Annotated[str, StringConstraints(min_length=3)]
+    source_quote: str
+    min_years: float | None
+    priority: Priority
+
+
+class RawJDAnalysis(BaseModel):
+    """F4.2 — JSON nguyên bản từ P-JD trước kiểm tra bằng chứng."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    requirements: list[RawJDRequirement] = Field(min_length=1)
+
+
+class JDAnalysisMeta(BaseModel):
+    """F10.2 — Metadata lượt phân tích nằm ngoài dữ liệu JD công khai."""
+
+    model_config = ConfigDict(frozen=True)
+    prompt_version: str
+    model: str
+    created_at: datetime
+
+
+class JDAnalysisResult(BaseModel):
+    """F4.2, F10.2 — Dữ liệu JD và provenance trả riêng."""
+
+    data: JDRequirements
+    meta: JDAnalysisMeta
+
+
+class JDAnalysisError(ValueError):
+    """F4.2 — Lỗi nghiệp vụ phân tích JD có mã ổn định."""
+
+    def __init__(self, code: str) -> None:
+        self.code = code
+        super().__init__(code)
+
+
+def _skill_mentions(text: str, taxonomy: SkillTaxonomy) -> list[str]:
+    mentions: list[tuple[int, int, str]] = []
+    for skill in taxonomy.list_skills():
+        for label, _ in skill_labels(skill):
+            pattern = re.compile(
+                r"(?<!\w)" + re.escape(label) + r"(?!\w)", re.IGNORECASE
+            )
+            mentions.extend(
+                (match.start(), match.end(), label) for match in pattern.finditer(text)
+            )
+    mentions.sort(key=lambda item: (item[0], -(item[1] - item[0]), item[2].casefold()))
+    selected: list[str] = []
+    occupied: list[tuple[int, int]] = []
+    for start, end, label in mentions:
+        if any(
+            start < other_end and end > other_start
+            for other_start, other_end in occupied
+        ):
+            continue
+        selected.append(label)
+        occupied.append((start, end))
+    return selected
+
+
+def _skill_ids(
+    requirement: RawJDRequirement,
+    taxonomy: SkillTaxonomy,
+    embedder: Embedder | None,
+) -> tuple[str | None, list[str]]:
+    if requirement.type != "skill":
+        return None, []
+    names = _skill_mentions(requirement.text, taxonomy)
+    if not names:
+        names = [requirement.text]
+    matches = normalize_skills(
+        names,
+        taxonomy=taxonomy,
+        embedder=embedder,
+    )
+    skill_ids = list(dict.fromkeys(item.skill_id for item in matches if item.skill_id))
+    return (skill_ids[0], skill_ids[1:]) if skill_ids else (None, [])
+
+
+def analyze_jd(
+    jd_id: str,
+    *,
+    sessions: sessionmaker[Session],
+    taxonomy: SkillTaxonomy,
+    settings: Settings,
+    transport: CompletionTransport | None = None,
+    embedder: Embedder | None = None,
+) -> JDAnalysisResult:
+    """F4.2–F4.3, F10.2 — Tách, xác minh và chuẩn hóa yêu cầu JD."""
+    with sessions() as session:
+        jd = session.get(JobDescription, (jd_id, 0))
+        if jd is None:
+            raise JDAnalysisError("jd_not_found")
+        title, text = jd.title, jd.text
+
+    result: LLMResult[RawJDAnalysis] = complete_json(
+        "jd_analysis",
+        {"jd_text": text},
+        RawJDAnalysis,
+        settings=settings,
+        source=None,
+        transport=transport,
+    )
+    req_ids = [item.req_id for item in result.data.requirements]
+    if len(req_ids) != len(set(req_ids)):
+        raise JDAnalysisError("duplicate_req_id")
+
+    verified: list[dict[str, object]] = []
+    warnings: list[dict[str, str]] = []
+    for raw in result.data.requirements:
+        quote = verify_quote(raw.source_quote, text, settings.citation_fuzz_threshold)
+        if not quote.verified or quote.start is None or quote.end is None:
+            warnings.append(
+                {
+                    "req_id": raw.req_id,
+                    "reason": "source_quote_not_found",
+                    "message": "Trích dẫn không được xác minh trong JD; yêu cầu đã bỏ qua.",
+                }
+            )
+            continue
+        skill_id, alt_skill_ids = _skill_ids(raw, taxonomy, embedder)
+        weight = 3 if raw.priority == "must" else 1
+        verified.append(
+            {
+                **raw.model_dump(),
+                "source_quote": text[quote.start : quote.end],
+                "skill_id": skill_id,
+                "alt_skill_ids": alt_skill_ids,
+                "weight": weight,
+                "excluded_reason": None,
+            }
+        )
+        if raw.type == "skill" and skill_id is None:
+            warnings.append(
+                {
+                    "req_id": raw.req_id,
+                    "reason": "skill_not_in_taxonomy",
+                    "message": "Kỹ năng chưa có trong từ điển.",
+                }
+            )
+    if not verified:
+        raise JDAnalysisError("no_verified_requirements")
+
+    data = JDRequirements.model_validate(
+        {
+            "jd_id": jd_id,
+            "version": 0,
+            "title": title,
+            "requirements": verified,
+            "warnings": warnings,
+        }
+    )
+    created_at = datetime.now(UTC)
+    with sessions.begin() as session:
+        if session.get(JobDescription, (jd_id, 0)) is None:
+            raise JDAnalysisError("jd_not_found")
+        session.execute(
+            delete(JDRequirement).where(
+                JDRequirement.jd_id == jd_id, JDRequirement.version == 0
+            )
+        )
+        session.add_all(
+            JDRequirement(
+                jd_id=jd_id,
+                version=0,
+                req_id=item.req_id,
+                type=item.type,
+                text=item.text,
+                source_quote=item.source_quote,
+                skill_id=item.skill_id,
+                alt_skill_ids=item.alt_skill_ids,
+                min_years=item.min_years,
+                priority=item.priority,
+                weight=item.weight,
+                excluded_reason=item.excluded_reason,
+            )
+            for item in data.requirements
+        )
+        session.add(
+            JDAnalysis(
+                jd_id=jd_id,
+                version=0,
+                prompt_version=result.prompt_version,
+                model=result.model,
+                created_at=created_at,
+            )
+        )
+    return JDAnalysisResult(
+        data=data,
+        meta=JDAnalysisMeta(
+            prompt_version=result.prompt_version,
+            model=result.model,
+            created_at=created_at,
+        ),
+    )
+
+
+def requirements_for_scoring(data: JDRequirements) -> JDRequirements:
+    """F4.6 — Tạo góc nhìn chấm điểm chỉ gồm yêu cầu không bị loại."""
+    active = [item for item in data.requirements if item.excluded_reason is None]
+    if not active:
+        raise JDAnalysisError("no_scoring_requirements")
+    return data.model_copy(update={"requirements": active})

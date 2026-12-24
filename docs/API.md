@@ -7,6 +7,7 @@ FastAPI tự sinh OpenAPI ở `/docs` và `/openapi.json`; file này là hợp �
 ## 1. Quy ước chung
 
 - **Lỗi:** HTTP status phù hợp và body `{"error": {"code": "<snake_case>", "message": "<tiếng Việt>", "details": {...}}}`. Mã lỗi dùng đúng tên trong `specs/`.
+  Lỗi nội bộ ngoài dự kiến trả HTTP 500 với `code=internal_error` và thông báo cố định, không trả chi tiết ngoại lệ.
 - **Job nền:** endpoint chạy lâu trả `202 {"job_id": "...", "status": "queued"}`; xem tiến độ ở `GET /jobs/{job_id}`.
 - **Phân trang:** `?limit=50&offset=0`, trả `{"items": [...], "total": n}`.
 - **ID:** xem `docs/ARCHITECTURE.md` §5.
@@ -29,6 +30,7 @@ FastAPI tự sinh OpenAPI ở `/docs` và `/openapi.json`; file này là hợp �
 | GET | `/cvs` | Danh sách CV, lọc `?status=` | |
 | GET | `/cvs/{cv_id}` | Metadata + `anon_text` + sections | |
 | GET | `/cvs/{cv_id}/extracted` | `{data: ExtractedCV, meta}` | F2.1, F10.2 |
+| GET | `/cvs/{cv_id}/extracted/meta` | Chỉ metadata đã lưu của lượt trích xuất mới nhất | F10.2 |
 | GET | `/cvs/{cv_id}/contact` | Giải ẩn danh (ghi log, cần header `X-Confirm: yes`) | F1.5 |
 | DELETE | `/cvs/{cv_id}` | Xóa toàn bộ dữ liệu liên quan | F1.11 |
 
@@ -43,6 +45,15 @@ FastAPI tự sinh OpenAPI ở `/docs` và `/openapi.json`; file này là hợp �
   ]
 }
 ```
+
+`GET /cvs/{cv_id}/extracted/meta` → `200`
+
+```json
+{"cv_id": "cv_3f2a9c1b", "status": "indexed", "source": "synthetic",
+ "valid": true, "model": "qwen3:4b", "prompt_version": "extract_cv@1"}
+```
+
+`status`, `source` là của CV; `valid`, `model`, `prompt_version` là của lượt trích xuất mới nhất (`created_at` giảm dần, rồi ID giảm dần). Không trả nội dung CV hay dữ liệu trích xuất. Tính hợp lệ lấy từ `valid`, không suy ra từ `model` hoặc `prompt_version`. Lỗi: `404 cv_not_found`, `404 extraction_not_found`.
 
 `GET /cvs/{cv_id}` → `200`
 
@@ -131,7 +142,7 @@ Lỗi: `jd_not_locked` (409), `no_indexed_cvs` (409), `api_mode_not_allowed` (40
 |---|---|---|
 | POST | `/labeling/pools` `{"jd_ids": [...], "methods": [...], "random_per_jd": 5, "seed": 13}` | F8.1, F8.3 |
 | GET | `/labeling/pairs?disagreement=true` | Danh sách cặp kèm nhãn A, B, C để xem — F8.2 |
-| POST | `/labeling/labels` (body theo `label.schema.json`) | F8.2 |
+| POST | `/labeling/labels` (body theo `label.schema.json`; nhãn cuối LLM phải đi qua `/labeling/finalize`) | F8.2 |
 | GET | `/labeling/agreement` | F8.4 |
 | GET | `/labeling/disagreements` | F8.5 |
 | POST | `/labeling/finalize` | F8.5 |

@@ -1,0 +1,412 @@
+- name: Python
+  category: language
+  aliases:
+  - python3
+  - py
+  parent_id: null
+  related_ids: []
+  skill_id: python
+- name: JavaScript
+  category: language
+  aliases:
+  - JS
+  - ECMAScript
+  - ES6
+  parent_id: null
+  related_ids:
+  - typescript
+  skill_id: javascript
+- name: TypeScript
+  category: language
+  aliases:
+  - TS
+  parent_id: javascript
+  related_ids:
+  - javascript
+  skill_id: typescript
+- name: Java
+  category: language
+  aliases: []
+  parent_id: null
+  related_ids:
+  - kotlin
+  skill_id: java
+- name: Kotlin
+  category: language
+  aliases: []
+  parent_id: null
+  related_ids:
+  - java
+  skill_id: kotlin
+- name: Go
+  category: language
+  aliases:
+  - Golang
+  - Go lang
+  parent_id: null
+  related_ids: []
+  skill_id: golang
+- name: C
+  category: language
+  aliases: []
+  parent_id: null
+  related_ids:
+  - cpp
+  skill_id: c
+- name: C++
+  category: language
+  aliases:
+  - CPP
+  - C plus plus
+  parent_id: null
+  related_ids:
+  - c
+  skill_id: cpp
+- name: C#
+  category: language
+  aliases:
+  - C Sharp
+  - CSharp
+  parent_id: null
+  related_ids:
+  - dotnet
+  skill_id: csharp
+- name: R
+  category: language
+  aliases:
+  - R language
+  parent_id: null
+  related_ids: []
+  skill_id: r
+- name: PHP
+  category: language
+  aliases: []
+  parent_id: null
+  related_ids: []
+  skill_id: php
+- name: Django
+  category: framework
+  aliases:
+  - Django REST Framework
+  - DRF
+  parent_id: python
+  related_ids:
+  - flask
+  - fastapi
+  skill_id: django
+- name: Flask
+  category: framework
+  aliases: []
+  parent_id: python
+  related_ids:
+  - django
+  - fastapi
+  skill_id: flask
+- name: FastAPI
+  category: framework
+  aliases:
+  - Fast API
+  parent_id: python
+  related_ids:
+  - django
+  - flask
+  skill_id: fastapi
+- name: Celery
+  category: library
+  aliases: []
+  parent_id: python
+  related_ids:
+  - redis
+  skill_id: celery
+- name: pytest
+  category: tool
+  aliases:
+  - py.test
+  parent_id: python
+  related_ids:
+  - unit_testing
+  skill_id: pytest
+- name: React
+  category: framework
+  aliases:
+  - ReactJS
+  - React.js
+  - React JS
+  parent_id: javascript
+  related_ids:
+  - vue
+  - angular
+  - nextjs
+  skill_id: react
+- name: Vue.js
+  category: framework
+  aliases:
+  - Vue
+  - VueJS
+  parent_id: javascript
+  related_ids:
+  - react
+  - angular
+  skill_id: vue
+- name: Angular
+  category: framework
+  aliases:
+  - AngularJS
+  parent_id: typescript
+  related_ids:
+  - react
+  - vue
+  skill_id: angular
+- name: Next.js
+  category: framework
+  aliases:
+  - NextJS
+  - Next
+  parent_id: react
+  related_ids: []
+  skill_id: nextjs
+- name: Redux
+  category: library
+  aliases:
+  - Redux Toolkit
+  parent_id: react
+  related_ids: []
+  skill_id: redux
+- name: Node.js
+  category: framework
+  aliases:
+  - NodeJS
+  - Node
+  parent_id: javascript
+  related_ids:
+  - expressjs
+  skill_id: nodejs
+- name: Express
+  category: framework
+  aliases:
+  - ExpressJS
+  - Express.js
+  parent_id: nodejs
+  related_ids: []
+  skill_id: expressjs
+- name: Spring Boot
+  category: framework
+  aliases:
+  - Spring
+  - SpringBoot
+  parent_id: java
+  related_ids: []
+  skill_id: spring
+- name: .NET
+  category: framework
+  aliases:
+  - dotnet
+  - ASP.NET
+  - .NET Core
+  parent_id: csharp
+  related_ids: []
+  skill_id: dotnet
+- name: HTML
+  category: language
+  aliases:
+  - HTML5
+  parent_id: null
+  related_ids:
+  - css
+  skill_id: html
+- name: CSS
+  category: language
+  aliases:
+  - CSS3
+  - SCSS
+  - Sass
+  parent_id: null
+  related_ids:
+  - html
+  skill_id: css
+- name: Jest
+  category: tool
+  aliases: []
+  parent_id: javascript
+  related_ids:
+  - unit_testing
+  skill_id: jest
+- name: Unit testing
+  category: concept
+  aliases:
+  - unit test
+  - kiểm thử đơn vị
+  parent_id: null
+  related_ids:
+  - pytest
+  - jest
+  skill_id: unit_testing
+- name: PostgreSQL
+  category: database
+  aliases:
+  - Postgres
+  - Postgre SQL
+  - psql
+  parent_id: sql
+  related_ids:
+  - mysql
+  skill_id: postgresql
+- name: MySQL
+  category: database
+  aliases:
+  - MariaDB
+  parent_id: sql
+  related_ids:
+  - postgresql
+  skill_id: mysql
+- name: SQL
+  category: database
+  aliases:
+  - cơ sở dữ liệu quan hệ
+  parent_id: null
+  related_ids: []
+  skill_id: sql
+- name: MongoDB
+  category: database
+  aliases:
+  - Mongo
+  parent_id: null
+  related_ids: []
+  skill_id: mongodb
+- name: Redis
+  category: database
+  aliases: []
+  parent_id: null
+  related_ids: []
+  skill_id: redis
+- name: Docker
+  category: devops
+  aliases:
+  - Docker Compose
+  - container hóa
+  parent_id: null
+  related_ids:
+  - kubernetes
+  skill_id: docker
+- name: Kubernetes
+  category: devops
+  aliases:
+  - K8s
+  - k8s
+  parent_id: null
+  related_ids:
+  - docker
+  skill_id: kubernetes
+- name: CI/CD
+  category: devops
+  aliases:
+  - GitLab CI
+  - GitHub Actions
+  - Jenkins
+  - CICD
+  parent_id: null
+  related_ids: []
+  skill_id: ci_cd
+- name: AWS
+  category: cloud
+  aliases:
+  - Amazon Web Services
+  parent_id: null
+  related_ids:
+  - gcp
+  - azure
+  skill_id: aws
+- name: Google Cloud
+  category: cloud
+  aliases:
+  - GCP
+  - Google Cloud Platform
+  parent_id: null
+  related_ids:
+  - aws
+  - azure
+  skill_id: gcp
+- name: Azure
+  category: cloud
+  aliases:
+  - Microsoft Azure
+  parent_id: null
+  related_ids:
+  - aws
+  - gcp
+  skill_id: azure
+- name: Linux
+  category: tool
+  aliases:
+  - Ubuntu
+  - CentOS
+  parent_id: null
+  related_ids: []
+  skill_id: linux
+- name: Git
+  category: tool
+  aliases:
+  - GitHub
+  - GitLab
+  parent_id: null
+  related_ids: []
+  skill_id: git
+- name: REST API
+  category: concept
+  aliases:
+  - RESTful API
+  - RESTful
+  - REST
+  - RESTful APIs
+  parent_id: null
+  related_ids:
+  - graphql
+  skill_id: rest_api
+- name: GraphQL
+  category: concept
+  aliases: []
+  parent_id: null
+  related_ids:
+  - rest_api
+  skill_id: graphql
+- name: Machine Learning
+  category: concept
+  aliases:
+  - ML
+  - học máy
+  parent_id: null
+  related_ids:
+  - deep_learning
+  skill_id: machine_learning
+- name: Deep Learning
+  category: concept
+  aliases:
+  - DL
+  - học sâu
+  parent_id: machine_learning
+  related_ids: []
+  skill_id: deep_learning
+- name: Microsoft Excel
+  category: tool
+  aliases:
+  - Excel
+  - MS Excel
+  parent_id: null
+  related_ids: []
+  skill_id: excel
+- name: Test automation
+  category: concept
+  aliases:
+  - kiểm thử tự động
+  - automation test
+  parent_id: null
+  related_ids:
+  - unit_testing
+  skill_id: test_automation
+- name: Teamwork
+  category: soft_skill
+  aliases:
+  - làm việc nhóm
+  parent_id: null
+  related_ids: []
+  skill_id: teamwork

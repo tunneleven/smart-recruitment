@@ -300,6 +300,11 @@ Quy tắc: module chỉ gọi nhau qua hàm công khai trong `core/<module>/__in
 | Theo dõi thí nghiệm | MLflow hoặc CSV có version | |
 | Đóng gói | Docker Compose | |
 
+T18 dùng `rank_bm25`: lưu corpus token đã ẩn danh trong `data/index/bm25.json`
+bằng thay thế file nguyên tử và dựng lại BM25 khi thêm/xóa. Không giải tuần tự hóa
+pickle khi nạp chỉ mục. T19 dùng Qdrant cosine kèm embedding `BAAI/bge-m3`
+qua model local `bge-m3` của Ollama, với `tokenizer.json` của cùng model cho F1.8.
+
 ## 8. Cấu hình
 
 Đọc từ `.env` qua `core/config.py` (pydantic-settings). Xem `.env.example`.
@@ -350,6 +355,8 @@ def complete_json(prompt_id: str, variables: dict, schema: type[BaseModel],
 ### 9.1 Sổ chi phí
 
 `core/llm/budget.py` (T07) giữ một sổ chung cho cả dự án ở `data/costs/ledger.jsonl` (commit được, không chứa khóa). `complete_json` ở nhánh trả phí gọi `reserve(estimate)` trước khi gửi và `record(actual)` sau khi nhận; script chạy theo đợt gọi `preflight(task, n_calls, ...)` trước lượt đầu. Lượt hoặc đợt làm tổng đã chi + đang giữ chỗ vượt `LLM_BUDGET_USD` bị từ chối bằng `BudgetExceeded`, không gọi API. Giá và ước lượng token theo model nằm trong `eval/judges.yaml`. Lượt `LLM_MODE=local` không vào sổ. Chi tiết ngân sách theo đợt ở `docs/LABELING.md` §9.
+
+Ở chế độ quota-only của Q01, nếu CLI báo hết quota, adapter của đợt đó từ chối mọi lượt tiếp theo. Claude CLI nhận chỉ thị hệ thống qua file tạm và nội dung user qua stdin. Với Hermes CLI đang dùng, tệp query ghép chỉ thị, nội dung user và schema; không xem đó là tách vai ở tuyến provider. Cờ an toàn của hai CLI không chứng minh provider không lưu prompt.
 
 ## 10. Lưu trữ file
 

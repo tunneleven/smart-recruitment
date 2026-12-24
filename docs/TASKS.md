@@ -36,7 +36,7 @@ Sau khi Q01 đã được chốt, và máy chạy có mạng, Docker, GPU đủ 
 | Chặng | Agent làm | Điều kiện |
 |---|---|---|
 | A | T00–T07, T10–T25 | Mạng; Docker cho T06 |
-| B | Q01 đã chốt → T27, D01, D02, T26, T30–T38, T40–T43, T46, D03, T39 | Khóa API và ngân sách của Q01; Ollama và GPU (T27, D01 trích xuất và embedding thật; D03 tách yêu cầu JD bằng `LLM_MODEL`) |
+| B | Q01 đã chốt → T27, D01, D02, T26, T30–T38, T40–T43, T46, D03, T39 | D01/D03 cần bằng chứng tài khoản và quota theo Q01; khóa API và ngân sách chỉ áp dụng ở chế độ trả phí. T27/D01 cần Ollama và embedding thật; D03 tách yêu cầu JD bằng `LLM_MODEL`. |
 | C | T44, T45, T47–T54, T55, T60–T66 | GPU; AC `slow` tồn đọng của giai đoạn 1–3 chạy ở T55; Docker cho T66 |
 | D | T70–T72, T73 → D05 → T74 | GPU; T73 chạy test đúng một lần; D05 chỉ đọc kết quả đã lưu của T73; T74 sinh báo cáo |
 | E | T80 | Docker |
@@ -117,7 +117,7 @@ Tổng: 84 mục: 65 task agent trong giai đoạn 0–6, 6 mục dữ liệu v�
   - **File:** `core/llm/budget.py`, `core/llm/judges.py`, `core/llm/client.py` (nối sổ chi phí vào nhánh gọi trả phí), `eval/judges.example.yaml`, `tests/fakes/judge.py`, `tests/unit/test_budget_judges.py`
   - **Thực hiện:** `docs/ARCHITECTURE.md` §9.1, `docs/LABELING.md` §6 bước 1 và §9
   - **Phụ thuộc:** T04
-  - **Nghiệm thu:** (1) `python -m core.llm.judges --check --config eval/judges.example.yaml` chạy với fake judge, test chặn socket chứng minh không có kết nối mạng; (2) giám khảo cùng họ với `LLM_MODEL` → lỗi `judge_same_family`; thiếu khóa → báo tên biến thiếu, không in giá trị khóa; thiếu `LLM_BUDGET_USD` → lỗi; trần ước tính của kế hoạch vượt ngân sách → mã thoát khác 0 kèm bảng theo đợt; (3) sổ chi phí: đợt có ước tính vượt phần còn lại → dừng trước lượt gọi đầu; lượt gọi đơn lẻ làm tổng vượt → `BudgetExceeded`, không gọi; chi phí cộng dồn qua hai tiến trình chạy nối tiếp; mỗi dòng sổ có `task`, `prompt_id`, `model`, token vào/ra, `cost_usd`, thời điểm; lượt `LLM_MODE=local` không ghi vào sổ.
+  - **Nghiệm thu:** (1) `python -m core.llm.judges --check --config eval/judges.example.yaml` chạy với fake judge, test chặn socket chứng minh không có kết nối mạng; (2) giám khảo cùng họ với `LLM_MODEL` → lỗi `judge_same_family`; ở chế độ API trả phí: thiếu khóa → báo tên biến thiếu, không in giá trị khóa; thiếu `LLM_BUDGET_USD` → lỗi; trần ước tính của kế hoạch vượt ngân sách → mã thoát khác 0 kèm bảng theo đợt; (3) sổ chi phí trả phí: đợt có ước tính vượt phần còn lại → dừng trước lượt gọi đầu; lượt gọi đơn lẻ làm tổng vượt → `BudgetExceeded`, không gọi; chi phí cộng dồn qua hai tiến trình chạy nối tiếp; mỗi dòng sổ có `task`, `prompt_id`, `model`, token vào/ra, `cost_usd`, thời điểm; lượt `LLM_MODE=local` không ghi vào sổ. Chế độ quota-only của Q01 không yêu cầu khóa API hay ngân sách USD; phải từ chối gọi nếu chưa xác minh tuyến OAuth/subscription, trạng thái chi ngoài gói và auto top-up, hoặc đã hết quota; không fallback. Riêng Claude Pro đã xác minh tắt Extra usage (Usage credits) thì chỉ còn hạn mức trong gói: nếu không nhìn thấy công tắc Auto-reload, chứng cứ ghi `auto_top_up_disabled=None` và `subscription_plan="claude_pro"` (không ghi `True`, vì chưa quan sát công tắc đã tắt); `False` luôn bị từ chối. Tuyến Hermes phải có `system/init.model` khớp model yêu cầu, và mọi tên model CLI báo thêm cũng phải khớp; `init` chỉ là model của phiên được yêu cầu, không chứng minh model nhà cung cấp đã phục vụ. Token vào của Claude gồm cả token ghi và đọc cache. `--check` lấy `LLM_MODE`/`LLM_MODEL` từ biến môi trường, rồi tới `--env-file` (mặc định `.env` nếu có), không cần `PII_KEY`. Ghi usage và provenance, không diễn giải giá ước tính của CLI là chi phí thực.
   - **Kiểm tra:** `pytest tests/unit/test_budget_judges.py -q && python -m core.llm.judges --check --config eval/judges.example.yaml`
 
 ---
@@ -351,7 +351,7 @@ Tổng: 84 mục: 65 task agent trong giai đoạn 0–6, 6 mục dữ liệu v�
   - **Phụ thuộc:** T33, T34, T38, T27, D01, D03
   - **Điều kiện chạy:** D03 đã `[x]`, tức đạt cả hai ngưỡng kappa theo luật Cổng 2 (`docs/LABELING.md` §6). D03 dừng vì dưới ngưỡng thì không chạy T39; không có trường hợp qua cổng khi dưới ngưỡng.
   - **Nghiệm thu:** `reports/baseline/comparison.md` có P@5, P@10, nDCG@10, MRR cho M-A, M-B trên val của D1 và D4; file chia tập D1, D4 đã commit; `reports/labeling/judge_reliability.md` ghi kappa A–B ≥ 0,6 và kappa từng giám khảo với D1 ≥ 0,4.
-  - **Kiểm tra:** `python -m eval.report --runs <run_ids> --out reports/baseline/`
+  - **Kiểm tra:** `python -m eval.report --strict-baseline --runs <run_ids> --out reports/baseline/`
 
 ---
 
@@ -611,9 +611,10 @@ Q01 là quyết định duy nhất của người. D01–D05 do agent làm, theo
 
 - [ ] **Q01 — Chọn model giám khảo, bộ sinh và ngân sách API** `[quyết định]`
   - **Mục tiêu:** nhóm xác nhận `LLM_MODEL` (model local ~4B của hệ thống, mặc định `qwen3:4b`; T27, D01 và mọi run sau đó dùng model này, và ràng buộc họ model của giám khảo tính theo nó), chốt `JUDGE_MODEL_A`, `JUDGE_MODEL_B` (mạnh hơn và khác họ với `LLM_MODEL`, nên khác họ với nhau), `JUDGE_MODEL_C` (phân xử), `GENERATOR_MODEL`, có chạy M-D' không (và `LLM_API_MODEL` nếu có), khóa API và một trần `LLM_BUDGET_USD` cho cả dự án. Agent chỉ chuẩn bị bảng so sánh giá và bảng trần chi phí theo đợt (`docs/LABELING.md` §9) rồi chờ xác nhận; không tự chọn, không tự đặt khóa. Bản thân Q01 không gọi API có tính tiền.
-  - **File:** `eval/judges.yaml` (tên model, họ model, giá, không có khóa), `.env` (khóa, không commit)
+  - **Chốt cho đợt Cổng 0–2:** `LLM_MODEL=qwen3:4b` qua Ollama; A và bộ sinh GPT 6.2 Sol qua Hermes `openai-codex` OAuth, B Sonnet và C Opus qua Claude Code subscription. Effort `medium` ở tuyến hỗ trợ, không ánh xạ sang Ollama. M-D local bật, M-D' tắt. Chỉ dùng quota có sẵn; không API key, không tiêu ngoài gói, không auto top-up (Claude Pro đã tắt Extra usage mà không thấy Auto-reload: xử lý theo nghiệm thu T07), không fallback. Điều kiện trước lô thật: xác minh tuyến và chính sách không phát sinh phí trên tài khoản, kiểm tra quota bằng dữ liệu tổng hợp; nếu không xác minh được hoặc hết quota, dừng lô thật và báo, không đặt trần USD giả.
+  - **File:** `eval/judges.yaml` (tuyến, tên model, họ model, không có khóa); `.env` chỉ dành cho thông tin cấu hình nhạy cảm, không commit.
   - **Phụ thuộc:** T07
-  - **Xong khi:** `eval/judges.yaml` đã commit; `python -m core.llm.judges --check` (T07, không gọi API) báo đủ khóa, đúng ràng buộc họ model và trần ước tính của cả kế hoạch nằm trong ngân sách.
+  - **Xong khi:** `eval/judges.yaml` đã commit; `python -m core.llm.judges --check` (T07, không gọi API) báo đúng ràng buộc họ model và cấu hình tuyến. Kiểm chứng tuyến/quota thật là bước khác với `--check`. Yêu cầu báo đủ khóa và ngân sách chỉ áp dụng nếu sau này chủ dự án bật chế độ API trả phí.
 - [ ] **D01 — Sinh tập dữ liệu tiếng Việt D4** `[chi phí]` `[model thật]`
   - **Mục tiêu:** chọn 15–25 JD CNTT từ D3; sinh 200–500 CV giả lập bằng `GENERATOR_MODEL` và `prompts/synth_cv_v1.md` theo đặc tả (vị trí, cấp độ, kỹ năng, PII giả, mức phù hợp dự định với từng JD), qua sổ chi phí của T07; xuất một phần ra DOCX và PDF hai cột; kiểm tự động rồi ingest bằng pipeline của T23 (trích xuất M2 bằng `LLM_MODEL` đã chốt ở Q01).
   - **File:** `scripts/synth/generate_cvs.py`, `scripts/synth/specs.py`, `data/team/synth_meta.jsonl`, `data/team/DATACARD.md`
@@ -627,7 +628,7 @@ Q01 là quyết định duy nhất của người. D01–D05 do agent làm, theo
   - **Thực hiện:** `docs/LABELING.md` §8, AC1.5.8
   - **Phụ thuộc:** D01
   - **Nghiệm thu:** 20 dòng, mỗi dòng có đủ năm loại PII và `source="generator"`; mọi giá trị có trong văn bản thô của CV.
-  - **Kiểm tra:** `python scripts/synth/pii_gold.py --verify`
+  - **Kiểm tra:** sau D01, `python scripts/synth/pii_gold.py --write` để tạo; `python scripts/synth/pii_gold.py --verify` chỉ đọc và kiểm dữ liệu đã lưu.
 - [ ] **D03 — Gán nhãn D4 bằng hai giám khảo LLM** `[chi phí]` `[model thật]`
   - **Mục tiêu:** chốt yêu cầu cho JD của 100 cặp hiệu chỉnh (val D1) và mọi JD của D4 bằng `scripts/prepare_jds.py` (T43, không chỉnh tay); hiệu chỉnh A, B trên 100 cặp val của D1; pooling F8.1 cho D4 từ M-A, M-B (`pool_version=1`, không bổ sung pool sau khi có M-C, M-D trong lộ trình chính, ghi giới hạn này trong báo cáo); A và B chấm toàn bộ pool; kappa A–B; C phân xử cặp lệch; ghi nhãn cuối; chạy chia tập D4 (T38). Mọi lượt gọi qua sổ chi phí của T07.
   - **File:** `data/labels/labels.csv`, `data/splits/d4_split_v1.json`, `reports/labeling/judge_reliability.md`
@@ -698,3 +699,5 @@ Agent ghi vào đây AC `slow` chưa chạy được (xem quy tắc ở đầu f
 
 | Task | AC | Lý do chưa chạy | Đã chạy (ngày, máy) |
 |---|---|---|---|
+| T22 | AC2.1.2 | Đã thử với Qwen3:4b Ollama (CPU); 3/3 fixture chạm timeout 90 giây và chỉ cho fallback, chưa đạt recall model thật. | 23/12/2026, Compose local (không đạt) |
+| T41 | AC4.2.3 | Đã thử với Qwen3:4b Ollama (CPU); fixture đầu chạm timeout 90 giây, chưa có recall model thật. | 23/12/2026, Compose local (không đạt) |

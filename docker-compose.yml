@@ -1,0 +1,86 @@
+name: smart-recruitment
+
+services:
+  api:
+    build: .
+    image: smart-recruitment:local
+    command:
+      - sh
+      - -ec
+      - |
+        mkdir -p /app/data/skills
+        if [ ! -f /app/data/skills/skills.yaml ]; then
+          cp /app/defaults/skills.yaml /app/data/skills/skills.yaml
+        fi
+        alembic upgrade head
+        alembic -n pii upgrade head
+        exec uvicorn api.main:app --host 0.0.0.0 --port 8000 --no-access-log
+    environment:
+      PII_KEY: ${PII_KEY:?Cần đặt PII_KEY}
+      LLM_MODE: local
+      LLM_MODEL: ${LLM_MODEL:-qwen3:4b}
+      OLLAMA_URL: http://ollama:11434
+      QDRANT_URL: http://qdrant:6333
+      DB_URL: sqlite:////app/data/app.db
+      PII_DB_URL: sqlite:////app/data/pii/pii.db
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - app_data:/app/data
+      - pii_data:/app/data/pii
+    healthcheck:
+      test: [CMD, python, -m, api.healthcheck]
+      interval: 10s
+      timeout: 5s
+      retries: 8
+      start_period: 10s
+
+  ui:
+    image: smart-recruitment:local
+    command: [streamlit, run, app/Home.py, --server.address=0.0.0.0, --server.headless=true, --browser.gatherUsageStats=false]
+    environment:
+      API_BASE_URL: http://api:8000/api/v1
+    ports:
+      - "127.0.0.1:8501:8501"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, python, -m, api.healthcheck, "http://127.0.0.1:8501/_stcore/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  qdrant:
+    image: qdrant/qdrant:v1.14.1
+    environment:
+      QDRANT__TELEMETRY_DISABLED: "true"
+    ports:
+      - "127.0.0.1:6333:6333"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    healthcheck:
+      test: [CMD, bash, -ec, "exec 3<>/dev/tcp/127.0.0.1/6333; printf 'GET /healthz HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3; read -r response <&3; [[ $$response == *' 200 '* ]]" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  ollama:
+    image: ollama/ollama:0.13.5
+    environment:
+      OLLAMA_NO_CLOUD: "1"
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama_models:/root/.ollama
+    healthcheck:
+      test: [CMD, ollama, list]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  app_data:
+  pii_data:
+  qdrant_data:
+  ollama_models:

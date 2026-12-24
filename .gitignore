@@ -17,9 +17,13 @@ build/
 data/raw/
 data/pii/
 data/public/
+data/anonymized/d1/
+data/anonymized/d2/
+data/anonymized/d3/
 data/team/
 data/app.db
 data/index/
+data/models/
 mlruns/
 
 # Hệ điều hành, IDE
