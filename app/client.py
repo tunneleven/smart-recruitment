@@ -89,7 +89,12 @@ ERROR_MESSAGES: dict[str, str] = {
     "llm_unavailable": "Mô hình ngôn ngữ chưa sẵn sàng. Hãy chọn phương pháp không "
     "dùng LLM (M-A, M-B, M-C).",
     "llm_budget_exceeded": "Đã hết ngân sách gọi mô hình.",
-    "run_not_found": "Không tìm thấy lượt sàng lọc. Hãy chạy lại.",
+    "run_not_found": "Không tìm thấy lượt chạy này. Hãy chạy lại.",
+    "run_invalid": "Dữ liệu của lượt đánh giá không đọc được. Hãy chạy lại.",
+    "invalid_config": "Cấu hình thí nghiệm không hợp lệ. Hãy kiểm tra file cấu hình.",
+    "final_required": "Chạy tập test cần đánh dấu “Chạy cuối cùng”.",
+    "test_already_run": "Phương pháp này đã chạy trên tập test; mỗi phương pháp "
+    "chỉ được chạy một lần.",
     "screening_not_found": "Không tìm thấy lượt sàng lọc. Hãy chạy lại.",
     "candidate_not_found": "Ứng viên không còn trong lượt sàng lọc này.",
     "too_many_candidates": "Chỉ so sánh được 2 hoặc 3 ứng viên.",

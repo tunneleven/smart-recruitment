@@ -28,6 +28,8 @@ services:
     volumes:
       - app_data:/app/data
       - pii_data:/app/data/pii
+      # Báo cáo do API sinh ra; trang Đánh giá đọc cùng thư mục.
+      - ./reports:/app/reports
     healthcheck:
       test: [CMD, python, -m, api.healthcheck]
       interval: 10s

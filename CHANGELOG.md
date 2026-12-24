@@ -84,3 +84,7 @@
 - T71 (F9.8): `eval.errors` xuất các cặp xếp sai lớn nhất kèm số phản hồi.
 - T70 (F9.5): kiểm tra phản thực tế đổi tên trên kho tạm.
 - F9.1–F9.8: API `/api/v1/eval`.
+- T61 (F1.5): `GET /cvs/{cv_id}/contact` cần header xác nhận, chỉ trả thông tin liên hệ, `no-store`, ghi log truy cập không kèm giá trị.
+- T65 (F6.4–F6.6): tóm tắt theo yêu cầu, tô sáng trích dẫn đã xác minh, bảng so sánh, bộ lọc và kỹ năng liên quan trên giao diện.
+- T66: dữ liệu demo hư cấu (10 CV, 2 JD), `scripts/demo_check.py`, test hợp đồng giao diện–API, bản đồ use case.
+- T60, T63: yêu cầu `streamlit>=1.69`; API và giao diện dùng chung thư mục `reports/`; trang Đánh giá chạy được với API thật.

@@ -17,6 +17,7 @@ from app.client import APIClientError
 from core.db.pii_models import PIIMap
 from scripts import demo_check
 from tests.e2e.fake_stack import build_app, serve
+from tests.integration.test_eval_mc_md import write_dataset
 
 DATA = Path(__file__).resolve().parents[2] / "data/demo"
 NAMES = ("Mẫu An", "Mẫu Bình", "Sample Carter", "Sample Brooks")
@@ -270,3 +271,21 @@ def test_f1_5_contact_endpoint_guards_and_audit(
         with app.state.db.pii_sessions.begin() as pii:
             pii.query(PIIMap).filter(PIIMap.cv_id == cv_id).delete()
         assert code(api.get(url, headers=confirm)) == (404, "contact_not_found")
+
+
+def test_f9_1_evaluation_page_runs_a_config_on_the_real_api(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, open_page: Open
+) -> None:
+    write_dataset(tmp_path)
+    monkeypatch.setattr(client, "_sleep", lambda seconds: time.sleep(0.01))
+    with serve(tmp_path / "data") as base:
+        monkeypatch.setenv("API_BASE_URL", base)
+        page = open_page("pages/4_Danh_gia.py")
+        page.selectbox(key="eval_config").select("m_a.yaml").run()
+        button(page, "Chạy đánh giá").click().run()
+        assert_clean(page)
+        table = next(t.value for t in page.dataframe if "Chỉ số" in t.value.columns)
+        assert "nDCG@10" in set(table["Chỉ số"])
+        # Tập test: nút bị khóa cho tới khi người dùng xác nhận lần chạy cuối.
+        page.radio(key="eval_split").set_value("test").run()
+        assert button(page, "Chạy đánh giá").disabled
