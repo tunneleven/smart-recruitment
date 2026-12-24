@@ -157,7 +157,7 @@ def _chart(rows: list[dict[str, str]]) -> None:
             .mark_errorbar(ticks=True, color="#8a8a86", thickness=2)
             .encode(x=alt.X("CI thấp:Q", title="nDCG@10"), x2="CI cao:Q", y=y)
         )
-    st.altair_chart(layers.properties(height=44 * len(frame) + 40), width="stretch")
+    st.altair_chart(layers.properties(height=44 * len(frame) + 80), width="stretch")
     if len(intervals) < len(frame):
         st.caption("Phương pháp không có vạch khoảng tin cậy: báo cáo chưa ghi CI95.")
 

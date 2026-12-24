@@ -243,7 +243,7 @@ def _screen(body: dict[str, Any]) -> dict[str, Any]:
 def _run(run_id: str) -> dict[str, Any]:
     run = STATE.runs.get(run_id)
     if run is None:
-        raise _MockError(404, "run_not_found")
+        raise _MockError(404, "screening_not_found")
     return run
 
 
@@ -251,7 +251,115 @@ def _candidate(run_id: str, cv_id: str) -> dict[str, Any]:
     for row in _run(run_id).get("results", []):
         if row["cv_id"] == cv_id:
             return dict(row)
-    raise _MockError(404, "cv_not_found")
+    raise _MockError(404, "candidate_not_found")
+
+
+def _detail(run_id: str, cv_id: str) -> dict[str, Any]:
+    """F6.1 — Như router thật: chỉ bằng chứng đã xác minh, kèm đoạn tô sáng."""
+    row = _candidate(run_id, cv_id)
+    run = _run(run_id)
+    text = STATE.cvs.get(cv_id, {}).get("anon_text") or ""
+    requirements, spans = [], []
+    for item in row["requirements"]:
+        evidence = []
+        for found in item["evidence"]:
+            if not found["verified"]:
+                continue
+            start = text.find(found["quote"])
+            if start >= 0:
+                end = start + len(found["quote"])
+                found = {**found, "start": start, "end": end}
+                spans.append({"start": start, "end": end, "req_id": item["req_id"]})
+            evidence.append(found)
+        requirements.append({**item, "evidence": evidence})
+    version = _jd(run["jd_id"])["versions"][run["jd_version"]]
+    unscored = row["method"] in ("tfidf", "dense")
+    return {
+        **row,
+        "requirements": requirements,
+        "excluded_requirements": [
+            {
+                "req_id": item["req_id"],
+                "requirement": item["text"],
+                "excluded_reason": item["excluded_reason"],
+            }
+            for item in version
+            if item.get("excluded_reason")
+        ],
+        "highlights": spans,
+        "note": "Phương pháp này không chấm từng yêu cầu" if unscored else None,
+    }
+
+
+def _summary(run_id: str, cv_id: str) -> dict[str, Any]:
+    _candidate(run_id, cv_id)
+    scored = _run(run_id)["method"] == "hybrid_ce_llm"
+    text = "Tóm tắt mẫu: ứng viên có bằng chứng cho một phần yêu cầu của vị trí."
+    for row in _run(run_id)["results"]:
+        if scored and row["cv_id"] == cv_id:
+            row["summary"] = text
+    return {
+        "run_id": run_id,
+        "cv_id": cv_id,
+        "summary": text if scored else None,
+        "model": "mo-hinh-mau" if scored else None,
+        "prompt_version": "summary@1" if scored else None,
+    }
+
+
+def _compare(run_id: str, cv_ids: list[str]) -> dict[str, Any]:
+    if len(cv_ids) > 3:
+        raise _MockError(422, "too_many_candidates")
+    if len(set(cv_ids)) != len(cv_ids) or len(cv_ids) < 2:
+        raise _MockError(422, "invalid_parameters")
+    results = [_detail(run_id, cv_id) for cv_id in cv_ids]
+    method = _run(run_id)["method"]
+    scored = method not in ("tfidf", "dense")
+    rows: dict[str, dict[str, Any]] = {}
+    for result in results:
+        for item in result["requirements"] if scored else []:
+            rows.setdefault(item["req_id"], item)
+    table = []
+    for req_id, item in rows.items():
+        cells = []
+        for result in results:
+            found = next(
+                (r for r in result["requirements"] if r["req_id"] == req_id), None
+            )
+            quote = next((e["quote"] for e in (found or {}).get("evidence", [])), None)
+            cells.append(
+                {
+                    "cv_id": result["cv_id"],
+                    "score": (found or {}).get("score"),
+                    "status": (found or {}).get("status"),
+                    "quote": quote,
+                }
+            )
+        table.append(
+            {
+                "req_id": req_id,
+                "requirement": item["requirement"],
+                "priority": item["priority"],
+                "weight": item["weight"],
+                "cells": cells,
+            }
+        )
+    keys = (
+        "cv_id",
+        "rank",
+        "final_score",
+        "flags",
+        "matched_skills",
+        "missing_skills",
+        "summary",
+    )
+    return {
+        "run_id": run_id,
+        "method": method,
+        "candidates": [{key: result[key] for key in keys} for result in results],
+        "rows": table,
+        "note": None if scored else "Phương pháp này không chấm từng yêu cầu",
+    }
 
 
 def _export(run_id: str) -> str:
@@ -268,8 +376,7 @@ def _export(run_id: str) -> str:
             "summary",
         ]
     )
-    run = _run(run_id)
-    for row in run.get("results", [])[: run.get("k", 0)]:
+    for row in _run(run_id).get("results", []):
         writer.writerow(
             [
                 row["rank"],
@@ -278,7 +385,7 @@ def _export(run_id: str) -> str:
                 ";".join(row["flags"]),
                 ";".join(row["matched_skills"]),
                 ";".join(row["missing_skills"]),
-                "",
+                row["summary"] or "",
             ]
         )
     return "\ufeff" + out.getvalue()
@@ -359,14 +466,17 @@ def _skill_route(method: str, parts: list[str], params: Any, json: Any) -> Any:
         STATE.skills[json["skill_id"]] = json
         return json
     if parts[1] == "suggestions":
-        return [
-            {
-                "raw": "Svelte",
-                "count": 7,
-                "example_cv_ids": [data.CV02],
-                "suggested_parent": None,
-            }
-        ]
+        return _page(
+            [
+                {
+                    "raw": "Svelte",
+                    "count": 7,
+                    "example_cv_ids": [data.CV02],
+                    "suggested_parent": None,
+                }
+            ],
+            params,
+        )
     skill_id = parts[1]
     if skill_id not in STATE.skills:
         raise _MockError(404, "skill_not_found")
@@ -491,15 +601,26 @@ def _route(
         row = _cv(parts[1])
         if method == "DELETE":
             del STATE.cvs[parts[1]]
-            return 204, None
+            counts = (
+                "files",
+                "chunks",
+                "vectors",
+                "bm25_docs",
+                "results",
+                "labels",
+                "pii_rows",
+            )
+            return 200, {"cv_id": parts[1], **dict.fromkeys(counts, 1)}
         if len(parts) == 3 and parts[2] == "contact":
             if headers.get("X-Confirm") != "yes":
                 raise _MockError(400, "confirmation_required")
             return 200, {
                 "cv_id": parts[1],
-                "name": "Ứng viên mẫu",
-                "email": "ung.vien.mau@example.com",
-                "phone": "0900 000 000",
+                "contact": {
+                    "name": ["Ứng viên mẫu"],
+                    "email": ["ung.vien.mau@example.com"],
+                    "phone": ["0900 000 000"],
+                },
             }
         return 200, row
     if head == "jds":
@@ -561,7 +682,11 @@ def _route(
                 result["results"] = result["results"][: int(params["limit"])]
             return 200, result
         if parts[2] == "candidates":
-            return 200, _candidate(parts[1], parts[3])
+            if len(parts) == 5 and parts[4] == "summary":
+                return 200, _summary(parts[1], parts[3])
+            return 200, _detail(parts[1], parts[3])
+        if parts[2] == "compare":
+            return 200, _compare(parts[1], str(params.get("cv_ids", "")).split(","))
         if parts[2] == "feedback":
             STATE.feedback[(parts[1], json["cv_id"])] = dict(json)
             return 200, dict(json)
