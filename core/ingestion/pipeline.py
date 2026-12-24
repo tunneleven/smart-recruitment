@@ -624,7 +624,12 @@ class IngestionPipeline:
             return IngestionResult(cv_id=cv_id, status="failed", error=error)
 
     def reextract_cv(self, cv_id: str) -> IngestionResult:
-        """T23/F10.2 — Tạo lượt trích xuất mới từ anon_text, không lập chỉ mục lại."""
+        """T23/F10.2 — Tạo lượt trích xuất mới từ anon_text, không lập chỉ mục lại.
+
+        Cờ trích xuất được thay bằng cờ của lượt mới, cờ của bước khác giữ nguyên.
+        Nếu lượt mới nhất đang valid mà lần này lỗi thì không ghi gì thêm: nơi đọc
+        luôn lấy lượt mới nhất (F10.2) nên fallback sẽ che mất kết quả tốt.
+        """
         with self._lock_for(cv_id):
             current = self._load(cv_id)
             if current is None:
@@ -641,6 +646,15 @@ class IngestionPipeline:
                 cv_id, current.anon_text, sections, current.source
             )
             with self.db.app_sessions.begin() as session:
+                previous = latest_extracted_cv(session, cv_id)
+                if not extraction.valid and previous is not None and previous.valid:
+                    return IngestionResult(
+                        cv_id=cv_id,
+                        status="failed",
+                        lang=current.lang,  # type: ignore[arg-type]
+                        error="reextraction_failed",
+                        flags=current.flags,
+                    )
                 session.add(
                     DBExtractedCV(
                         cv_id=cv_id,
@@ -654,7 +668,8 @@ class IngestionPipeline:
                 row = session.get(CandidateCV, cv_id)
                 if row is None:
                     raise KeyError("cv_not_found")
-                row.flags = list(dict.fromkeys([*row.flags, *extraction.flags]))
+                kept = [f for f in row.flags if f not in _OPERATIONAL_EXTRA_FLAGS]
+                row.flags = list(dict.fromkeys([*kept, *extraction.flags]))
             refreshed = self._load(cv_id)
             if refreshed is None:
                 raise KeyError("cv_not_found")

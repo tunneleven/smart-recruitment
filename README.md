@@ -75,6 +75,10 @@ chỉ định đúng publication ẩn danh, SQLite/BM25 và `--collection`. Dùn
 collection để bỏ qua CV đã xác minh. Mã thoát 3 nghĩa là còn CV chờ. Chạy riêng
 `--verify` (không dùng model) và đối chiếu `verified` với số CV trong data card.
 
+Chạy lại lệnh nạp kèm `--reextract-fallback` (không dùng với `--verify`) để trích
+xuất lại CV đã indexed còn fallback/invalid; chỉ thêm lượt trích xuất, không sửa
+chỉ mục. Dùng được `--batch-size`; mã thoát 3 là còn CV chờ, 1 là còn CV lỗi.
+
 ## Những điểm bộ spec bổ sung so với tài liệu thiết kế
 
 - OCR cho CV ảnh vẫn ngoài phạm vi như thiết kế; mô tả thành mở rộng tùy chọn EXT-OCR (`specs/ingestion.md`), kèm chỉ số đo xếp hạng tụt bao nhiêu khi đi qua OCR.

@@ -7,7 +7,7 @@ import hashlib
 import re
 import sys
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from contextlib import ExitStack
 from pathlib import Path
 from typing import Literal, Protocol
@@ -15,7 +15,7 @@ from urllib.parse import urlparse
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError
 from qdrant_client import QdrantClient
-from sqlalchemy import select
+from sqlalchemy import func, select
 from tokenizers import Tokenizer
 
 from core.config import Settings
@@ -307,6 +307,19 @@ def _read_bundle(data_root: Path, dataset: str) -> tuple[list[_PublicCV], _Publi
     return records, publication
 
 
+def _read_records(
+    data_root: Path, dataset: str, *, privacy_check: bool
+) -> list[_PublicCV]:
+    records, _publication = _read_bundle(data_root, dataset)
+    if privacy_check and any(
+        "anonymization_degraded" in record.flags
+        or any(pattern.search(record.anon_text) for pattern in _RESIDUAL_PII)
+        for record in records
+    ):
+        raise PublicDatasetError("publication_privacy_check_failed")
+    return records
+
+
 def ingest_public_dataset(
     dataset: str,
     data_root: Path,
@@ -326,13 +339,7 @@ def ingest_public_dataset(
         verifier = pipeline
     if not verify and pipeline is None:
         raise ValueError("ingestion cần pipeline")
-    records, _publication = _read_bundle(data_root, dataset)
-    if privacy_check and any(
-        "anonymization_degraded" in record.flags
-        or any(pattern.search(record.anon_text) for pattern in _RESIDUAL_PII)
-        for record in records
-    ):
-        raise PublicDatasetError("publication_privacy_check_failed")
+    records = _read_records(data_root, dataset, privacy_check=privacy_check)
     report = PublicIngestReport(dataset=dataset, total=len(records))
     attempted = 0
     kinds: Counter[tuple[str, str] | Literal["fallback"] | None] = Counter()
@@ -397,18 +404,106 @@ def ingest_public_dataset(
             report.failed += 1
     if kinds:
         report.extraction = ExtractionDistribution(
-            llm=[
-                LLMExtractionCount(model=key[0], prompt_version=key[1], count=count)
-                for key, count in sorted(
-                    (key, count)
-                    for key, count in kinds.items()
-                    if isinstance(key, tuple)
-                )
-            ],
+            llm=_llm_counts(
+                {key: count for key, count in kinds.items() if isinstance(key, tuple)}
+            ),
             fallback=kinds["fallback"],
             invalid_or_unknown=kinds[None],
         )
     return report
+
+
+class PublicReextractReport(BaseModel):
+    """T27 — Số đếm và provenance của một lượt trích xuất lại."""
+
+    dataset: str
+    total: int
+    selected: int = 0
+    recovered: int = 0
+    failed: int = 0
+    pending: int = 0
+    # Chưa indexed hoặc không khớp publication: không chọn, không gọi LLM.
+    skipped: int = 0
+    llm: list[LLMExtractionCount] = Field(default_factory=list)
+
+
+def _latest_run(db: SessionFactories, cv_id: str) -> tuple[ExtractedCV | None, int]:
+    with db.app_sessions() as session:
+        runs = session.scalar(
+            select(func.count())
+            .select_from(ExtractedCV)
+            .where(ExtractedCV.cv_id == cv_id)
+        )
+        return latest_extracted_cv(session, cv_id), runs or 0
+
+
+def reextract_public_fallbacks(
+    dataset: str,
+    data_root: Path,
+    *,
+    pipeline: IngestionPipeline,
+    batch_size: int | None = None,
+    privacy_check: bool = False,
+) -> PublicReextractReport:
+    """T27 — Trích xuất lại CV đã indexed có lượt mới nhất là fallback hoặc invalid.
+
+    Chỉ gửi anon_text đã lưu; không ghi BM25/Qdrant. CV ít lượt thử nhất đi trước
+    để CV lỗi mãi không chiếm hết các lô sau.
+    """
+    if batch_size is not None and batch_size <= 0:
+        raise ValueError("batch_size phải dương")
+    records = _read_records(data_root, dataset, privacy_check=privacy_check)
+    report = PublicReextractReport(dataset=dataset, total=len(records))
+    selected: list[tuple[int, str]] = []
+    for record in records:
+        try:
+            if not pipeline.verify_text(
+                record.cv_id,
+                record.anon_text,
+                lang=record.lang,
+                flags=record.flags,
+            ):
+                report.skipped += 1
+                continue
+            latest, runs = _latest_run(pipeline.db, record.cv_id)
+            if latest is not None and not isinstance(_extraction_kind(latest), tuple):
+                selected.append((runs, record.cv_id))
+        except Exception:  # noqa: BLE001 — không phát nội dung file hay exception.
+            report.failed += 1
+    report.selected = len(selected)
+    selected.sort(key=lambda item: item[0])
+    batch = selected[:batch_size]
+    report.pending = len(selected) - len(batch)
+    kinds: Counter[tuple[str, str]] = Counter()
+    for _runs, cv_id in batch:
+        try:
+            result = pipeline.reextract_cv(cv_id)
+            latest, _ = _latest_run(pipeline.db, cv_id)
+            kind = _extraction_kind(latest) if latest is not None else None
+            if result.status == "indexed" and isinstance(kind, tuple):
+                kinds[kind] += 1
+                report.recovered += 1
+            else:
+                report.failed += 1
+        except Exception:  # noqa: BLE001 — lỗi mỗi CV không dừng cả lô.
+            report.failed += 1
+    report.llm = _llm_counts(kinds)
+    return report
+
+
+def _llm_counts(kinds: Mapping[tuple[str, str], int]) -> list[LLMExtractionCount]:
+    return [
+        LLMExtractionCount(model=model, prompt_version=version, count=count)
+        for (model, version), count in sorted(kinds.items())
+    ]
+
+
+def _llm_lines(groups: Sequence[LLMExtractionCount]) -> list[str]:
+    return [
+        f"extraction_llm: model={group.model} "
+        f"prompt_version={group.prompt_version} count={group.count}"
+        for group in groups
+    ]
 
 
 def _extraction_lines(report: PublicIngestReport) -> list[str]:
@@ -426,14 +521,7 @@ def _extraction_lines(report: PublicIngestReport) -> list[str]:
         f"invalid_or_unknown={distribution.invalid_or_unknown} "
         f"unavailable={report.total - report.verified}"
     )
-    return [
-        summary,
-        *(
-            f"extraction_llm: model={group.model} "
-            f"prompt_version={group.prompt_version} count={group.count}"
-            for group in distribution.llm
-        ),
-    ]
+    return [summary, *_llm_lines(distribution.llm)]
 
 
 def _local_url(value: str, *, allowed_hosts: set[str]) -> bool:
@@ -450,6 +538,11 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--dataset", required=True, choices=_DATASETS)
     parser.add_argument("--data-root", type=Path, default=DATA_ROOT)
     parser.add_argument("--verify", action="store_true")
+    parser.add_argument(
+        "--reextract-fallback",
+        action="store_true",
+        help="chỉ trích xuất lại CV đã indexed còn fallback/invalid",
+    )
     parser.add_argument("--db-url", required=True)
     parser.add_argument("--pii-db-url", required=True)
     parser.add_argument("--bm25-path", type=Path, required=True)
@@ -468,6 +561,9 @@ def _parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     """T27 — CLI không đọc .env; --verify không nạp model hoặc gọi Ollama."""
     args = _parser().parse_args(argv)
+    if args.reextract_fallback and args.verify:
+        print("reextract_fallback_conflicts_with_verify", file=sys.stderr)
+        return 2
     if args.vector_dimension < 1:
         print("invalid_vector_dimension", file=sys.stderr)
         return 2
@@ -552,13 +648,22 @@ def main(argv: list[str] | None = None) -> int:
                 skill_embedder=embedder,
                 llm_transport=OllamaTransport(args.ollama_url),
             )
-            report = ingest_public_dataset(
-                args.dataset,
-                args.data_root,
-                pipeline=pipeline,
-                batch_size=args.batch_size,
-                privacy_check=True,
-            )
+            if args.reextract_fallback:
+                reextracted = reextract_public_fallbacks(
+                    args.dataset,
+                    args.data_root,
+                    pipeline=pipeline,
+                    batch_size=args.batch_size,
+                    privacy_check=True,
+                )
+            else:
+                report = ingest_public_dataset(
+                    args.dataset,
+                    args.data_root,
+                    pipeline=pipeline,
+                    batch_size=args.batch_size,
+                    privacy_check=True,
+                )
     except Exception as exc:  # noqa: BLE001 — không in exception/path/row.
         code = (
             exc.code if isinstance(exc, PublicDatasetError) else "ingest_public_failed"
@@ -571,6 +676,18 @@ def main(argv: list[str] | None = None) -> int:
         if db is not None:
             db.dispose()
         locks.close()
+    if args.reextract_fallback:
+        print(
+            f"{reextracted.dataset}: total={reextracted.total} "
+            f"selected={reextracted.selected} recovered={reextracted.recovered} "
+            f"failed={reextracted.failed} pending={reextracted.pending} "
+            f"skipped={reextracted.skipped}"
+        )
+        if reextracted.llm:
+            print("\n".join(_llm_lines(reextracted.llm)))
+        if reextracted.pending:
+            return 3
+        return int(reextracted.failed > 0)
     print(
         f"{report.dataset}: total={report.total} indexed={report.indexed} "
         f"failed={report.failed} verified={report.verified} pending={report.pending}"

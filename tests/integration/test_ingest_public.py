@@ -580,3 +580,256 @@ def test_t27_privacy_preflight_blocks_entire_bundle_before_first_call(
             assert session.scalar(select(func.count()).select_from(CandidateCV)) == 0
     finally:
         qdrant.close()
+
+
+class _FlakyTransport(_RecordingTransport):
+    """Lỗi khi `down` hoặc với CV trong `broken`; thông điệp chứa dấu hiệu rò rỉ."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.down = True
+        self.broken: set[str] = set()
+
+    def complete(self, **kwargs: Any) -> CompletionResponse:
+        response = super().complete(**kwargs)
+        cv_id = json.loads(response.content)["cv_id"]
+        if self.down or cv_id in self.broken:
+            raise RuntimeError("SECRET-RAW-ERROR")
+        return response
+
+
+_IDS = ("cv_11111111", "cv_22222222")
+
+
+def _runs(db: SessionFactories, cv_id: str) -> list[tuple[int, str, bool]]:
+    with db.app_sessions() as session:
+        return [
+            (row.id, row.model, row.valid)
+            for row in session.scalars(
+                select(DBExtractedCV)
+                .where(DBExtractedCV.cv_id == cv_id)
+                .order_by(DBExtractedCV.id)
+            )
+        ]
+
+
+def _flags(db: SessionFactories, cv_id: str) -> list[str]:
+    with db.app_sessions() as session:
+        row = session.get(CandidateCV, cv_id)
+        assert row is not None
+        return list(row.flags)
+
+
+def _index_state(client: QdrantClient, tmp_path: Path) -> tuple[bytes, str]:
+    points, _ = client.scroll("cv_chunks", limit=100, with_vectors=True)
+    return (tmp_path / "bm25.json").read_bytes(), repr(
+        sorted(points, key=lambda point: str(point.id))
+    )
+
+
+def _cli_args(db: SessionFactories, tmp_path: Path) -> list[str]:
+    return [
+        "--dataset",
+        "d1",
+        "--data-root",
+        str(tmp_path / "data"),
+        "--db-url",
+        str(db.app_engine.url),
+        "--pii-db-url",
+        str(db.pii_engine.url),
+        "--bm25-path",
+        str(tmp_path / "bm25.json"),
+        "--qdrant-url",
+        "http://localhost:6333",
+        "--vector-dimension",
+        "32",
+        "--tokenizer-json",
+        str(tmp_path / "tokenizer.json"),
+        "--taxonomy-path",
+        str(_FIXTURES / "skills_seed.yaml"),
+        "--ollama-url",
+        "http://localhost:11434",
+        "--embed-model",
+        "fixture-embed",
+        "--llm-model",
+        "fixture-llm",
+    ]
+
+
+def test_t27_reextract_replaces_flags_and_keeps_history(
+    database: SessionFactories, tmp_path: Path, tokenizer: Tokenizer
+) -> None:
+    transport = _FlakyTransport()
+    pipeline, qdrant, _ = _build_pipeline(database, tmp_path, tokenizer, transport)
+    cv_id = _IDS[0]
+    try:
+        first = pipeline.ingest_text(
+            cv_id,
+            str(_rows()[0]["anon_text"]),
+            flags=["anonymization_degraded"],
+        )
+        assert "extraction_fallback" in first.flags
+        initial = _runs(database, cv_id)
+
+        again = pipeline.reextract_cv(cv_id)
+        assert again.flags == [
+            "anonymization_degraded",
+            "extraction_failed",
+            "extraction_fallback",
+        ]
+        assert len(_runs(database, cv_id)) == 2
+
+        transport.down = False
+        recovered = pipeline.reextract_cv(cv_id)
+        assert recovered.status == "indexed"
+        assert recovered.flags == ["anonymization_degraded"]
+        history = _runs(database, cv_id)
+        assert history[:1] == initial
+        assert [run[2] for run in history] == [False, False, True]
+
+        transport.down = True
+        failed = pipeline.reextract_cv(cv_id)
+        assert (failed.status, failed.error) == ("failed", "reextraction_failed")
+        assert failed.flags == _flags(database, cv_id) == ["anonymization_degraded"]
+        assert _runs(database, cv_id) == history
+    finally:
+        qdrant.close()
+
+
+def test_t27_reextract_fallback_selects_batches_and_resumes(
+    database: SessionFactories, tmp_path: Path, tokenizer: Tokenizer
+) -> None:
+    from scripts import ingest_public as cli
+
+    transport = _FlakyTransport()
+    pipeline, qdrant, _ = _build_pipeline(database, tmp_path, tokenizer, transport)
+    data_root = tmp_path / "data"
+    rows = _rows()[:2]
+    missing = {**_rows()[0], "cv_id": "cv_66666666"}
+    try:
+        _write_bundle(data_root, rows)
+        ingest_public_dataset("d1", data_root, pipeline=pipeline)
+        state = _index_state(qdrant, tmp_path)
+        other_root = tmp_path / "other"
+        _write_bundle(other_root, [*rows, missing])
+        transport.down = False
+        transport.broken = {_IDS[0]}
+        calls = len(transport.calls)
+
+        def run() -> Any:
+            return cli.reextract_public_fallbacks(
+                "d1", other_root, pipeline=pipeline, batch_size=1
+            )
+
+        first = run()
+        assert (first.selected, first.recovered, first.failed) == (2, 0, 1)
+        assert (first.pending, first.skipped) == (1, 1)
+        # CV vừa lỗi xếp sau nên lô kế tiếp xử lý CV còn lại.
+        second = run()
+        assert (second.selected, second.recovered, second.failed) == (2, 1, 0)
+        assert [group.model for group in second.llm] == ["fixture-llm"]
+        third = run()
+        assert (third.selected, third.failed, third.pending) == (1, 1, 0)
+        transport.broken = set()
+        assert run().recovered == 1
+        done = run()
+        assert (done.selected, done.recovered, done.failed) == (0, 0, 0)
+        assert len(transport.calls) == calls + 4
+        assert all(missing["cv_id"] not in call for call in transport.calls)
+        assert _index_state(qdrant, tmp_path) == state
+        assert all(not _flags(database, cv_id) for cv_id in _IDS)
+    finally:
+        qdrant.close()
+
+
+def test_t27_reextract_fallback_selects_invalid_latest_run(
+    database: SessionFactories, tmp_path: Path, tokenizer: Tokenizer
+) -> None:
+    from scripts import ingest_public as cli
+
+    transport = _RecordingTransport()
+    pipeline, qdrant, _ = _build_pipeline(database, tmp_path, tokenizer, transport)
+    data_root = tmp_path / "data"
+    _write_bundle(data_root, _rows()[:2])
+    try:
+        ingest_public_dataset("d1", data_root, pipeline=pipeline)
+        with database.app_sessions.begin() as session:
+            session.add(
+                DBExtractedCV(
+                    cv_id=_IDS[1],
+                    data={},
+                    model="fixture-llm",
+                    prompt_version="extract_cv@1",
+                    valid=False,
+                )
+            )
+        report = cli.reextract_public_fallbacks("d1", data_root, pipeline=pipeline)
+        assert (report.selected, report.recovered) == (1, 1)
+        assert [len(_runs(database, cv_id)) for cv_id in _IDS] == [1, 3]
+    finally:
+        qdrant.close()
+
+
+@pytest.mark.parametrize("down", [True, False])
+def test_t27_reextract_fallback_cli_exit_status_and_no_text(
+    database: SessionFactories,
+    tmp_path: Path,
+    tokenizer: Tokenizer,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    caplog: pytest.LogCaptureFixture,
+    down: bool,
+) -> None:
+    from scripts import ingest_public as cli
+
+    transport = _FlakyTransport()
+    pipeline, qdrant, _ = _build_pipeline(database, tmp_path, tokenizer, transport)
+    _write_bundle(tmp_path / "data", _rows()[:1])
+    try:
+        ingest_public_dataset("d1", tmp_path / "data", pipeline=pipeline)
+        transport.down = down
+        monkeypatch.setattr(cli, "QdrantClient", lambda **_: qdrant)
+        monkeypatch.setattr(cli, "OllamaEmbedder", lambda **_: _Embedding())
+        monkeypatch.setattr(cli, "OllamaTransport", lambda _url: transport)
+        capsys.readouterr()
+        result = cli.main(
+            [
+                *_cli_args(database, tmp_path),
+                "--reextract-fallback",
+                "--batch-size",
+                "5",
+            ]
+        )
+        output = capsys.readouterr()
+        assert result == int(down)
+        assert (
+            f"d1: total=1 selected=1 recovered={int(not down)} "
+            f"failed={int(down)} pending=0 skipped=0" in output.out
+        )
+        everything = output.out + output.err + caplog.text
+        for leaked in ("SECRET-RAW-ERROR", "PostgreSQL", "Backend development"):
+            assert leaked not in everything
+    finally:
+        qdrant.close()
+
+
+@pytest.mark.parametrize(
+    ("extra", "code"),
+    [
+        (["--verify"], "reextract_fallback_conflicts_with_verify"),
+        (["--ollama-url", "http://example.test:11434"], "ollama_must_be_local_http"),
+        (["--batch-size", "0"], "invalid_batch_size"),
+    ],
+)
+def test_t27_reextract_fallback_rejects_arguments(
+    database: SessionFactories,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    extra: list[str],
+    code: str,
+) -> None:
+    from scripts import ingest_public as cli
+
+    args = [*_cli_args(database, tmp_path), "--reextract-fallback", *extra]
+    assert cli.main(args) == 2
+    assert capsys.readouterr().err.strip() == code
