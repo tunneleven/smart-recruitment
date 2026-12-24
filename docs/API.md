@@ -129,14 +129,23 @@ Lỗi: `jd_not_found`, `screening_not_found`, `candidate_not_found` (404); `jd_n
 |---|---|---|---|
 | POST | `/qa` | `{"question", "session_id"}` → QAAnswer | F7.1–F7.6 |
 
+`question` bắt buộc, không rỗng, tối đa `QA_MAX_QUESTION_CHARS` (500) ký tự; `session_id` tùy chọn (1–100 ký tự). Trả `200` cho cả ba `status`: `answered`, `not_found`, `refused`.
+
 ```json
 {"status": "answered",
- "answer": "Có 2 ứng viên phù hợp.",
- "claims": [{"text": "cv_3f2a9c1b có khoảng 4 năm Python và dùng Docker trong dự án thanh toán.",
+ "answer": "Tìm thấy 1 ứng viên có bằng chứng trong CV.",
+ "claims": [{"text": "cv_3f2a9c1b dùng Docker trong dự án thanh toán.",
              "quote": "Triển khai dịch vụ thanh toán bằng Python, đóng gói Docker",
              "sources": [{"cv_id": "cv_3f2a9c1b", "chunk_id": "cv_3f2a9c1b#2"}]}],
- "candidates": ["cv_3f2a9c1b", "cv_77d0e412"], "refusal_reason": null, "prompt_version": "qa@1"}
+ "candidates": ["cv_3f2a9c1b"], "refusal_reason": null, "prompt_version": "qa@1"}
 ```
+
+- `answer` và `candidates` do hệ thống đặt từ các ý còn lại sau F7.4; câu chữ tự do của model không được trả ra.
+- `quote` là đoạn nguyên văn đã xác minh trong chunk nguồn, hoặc `null`.
+- `not_found` khi không có đoạn nào qua bộ lọc hoặc không còn ý nào hợp lệ. `refused` (F7.5) có `refusal_reason` và `claims`, `candidates` rỗng.
+- Hỏi đáp luôn dùng model local, kể cả khi `LLM_MODE=api`.
+
+Lỗi: `validation_error` (422); `index_unavailable`, `embedding_unavailable`, `reranker_unavailable`, `llm_unavailable` (503). Lỗi LLM ở bước phân tích câu hỏi không báo lỗi: dùng nguyên câu hỏi, không lọc.
 
 ## 7. Từ điển kỹ năng — UC11
 

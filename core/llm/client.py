@@ -311,6 +311,7 @@ def complete_json(
     expected_prompt_hashes: Mapping[str, str] | None = None,
     run_id: str | None = None,
     cv_id: str | None = None,
+    block: str | None = None,
 ) -> LLMResult[T]:
     """F2.2, F10.2–F10.3 — Điền prompt, gọi JSON và chỉ retry lỗi đầu ra.
 
@@ -355,7 +356,7 @@ def complete_json(
     retries = settings.llm_max_retries if max_retries is None else max_retries
     if retries < 0:
         raise ValueError("max_retries phải không âm")
-    prompt = load_prompt(prompt_id, expected_hashes=expected_prompt_hashes)
+    prompt = load_prompt(prompt_id, expected_hashes=expected_prompt_hashes, block=block)
     messages = prompt.render(variables)
     json_schema = schema.model_json_schema()
     hint = ""
