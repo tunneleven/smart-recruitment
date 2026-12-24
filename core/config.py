@@ -25,6 +25,10 @@ EVAL_CLAIM_SAMPLE = 50
 EVAL_BOOTSTRAP_RESAMPLES = 10_000
 EVAL_CONFIDENCE = 0.95
 EVAL_SIGNIFICANCE_LEVEL = 0.05
+# F9.8 — số cặp sai lớn nhất được xuất; ngưỡng "nhãn 3 ngoài top", "nhãn 0 trong top".
+EVAL_ERROR_TOP = 20
+EVAL_ERROR_HIGH_TOP = 10
+EVAL_ERROR_LOW_TOP = 5
 
 
 class Settings(BaseSettings):
