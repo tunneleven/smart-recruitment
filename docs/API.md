@@ -108,7 +108,11 @@ Lỗi: `jd_too_short` (422), `jd_too_long` (422), `jd_version_locked` (409), `no
 }
 ```
 
-Lỗi: `jd_not_locked` (409), `no_indexed_cvs` (409), `api_mode_not_allowed` (403), `llm_unavailable` (503, chỉ với method có LLM), `too_many_candidates` (422, compare).
+`POST /screenings` trả `202 {"job_id", "status": "queued"}`; khi job `done`, `result_ref` là `run_id`. `N`, `k`, `filters` bỏ được (mặc định `TOP_N`, `min(TOP_K, N)`, không lọc). `GET /screenings/{run_id}` trả mọi kết quả nếu không có `limit`; `GET` chỉ thấy lượt đã xong.
+
+`GET /screenings/{run_id}/candidates/{cv_id}` → `200`: các trường của MatchResult, cộng `excluded_requirements: [{"req_id", "requirement", "excluded_reason"}]`, `highlights: [{"start", "end", "req_id"}]` (offset trên `anon_text`) và `note` (`"Phương pháp này không chấm từng yêu cầu"` với `tfidf`, `dense`; còn lại `null`). `requirements` chỉ chứa bằng chứng đã xác minh.
+
+Lỗi: `jd_not_found`, `screening_not_found`, `candidate_not_found` (404); `jd_not_locked`, `no_indexed_cvs` (409); `api_mode_not_allowed` (403); `no_requirements`, `invalid_parameters`, `validation_error` (422); `llm_unavailable` (method có LLM), `embedding_unavailable`, `reranker_unavailable`, `index_unavailable`, `jobs_unavailable` (503); `too_many_candidates` (422, compare). Lỗi xảy ra trong job chỉ hiện là `status=failed`, `error=job_failed`.
 
 ## 6. Hỏi đáp — UC08
 

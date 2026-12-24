@@ -59,6 +59,18 @@ class Settings(BaseSettings):
     llm_max_retries: int = 2
     llm_rerank_permutations: int = 1
 
+    # F5.4, F5.5 — trọng số danh sách RRF và số chunk giữ cho mỗi (CV, yêu cầu).
+    rrf_bm25_weight: float = 1.0
+    rrf_dense_weight: float = 1.0
+    best_chunks_per_requirement: int = 3
+    # F5.6 — kích thước lô cross-encoder.
+    rerank_batch_size: int = 16
+    # F5.7 — CV đủ ngắn thì gửi cả CV; nếu không, chặn phần CV để vừa ngữ cảnh model.
+    llm_full_cv_max_tokens: int = 1500
+    llm_rerank_max_cv_tokens: int = 2000
+    # NFR-7 — N lớn nhất của một lượt sàng lọc.
+    screening_max_n: int = 50
+
     judge_model_a: str | None = None
     judge_model_b: str | None = None
     judge_model_c: str | None = None

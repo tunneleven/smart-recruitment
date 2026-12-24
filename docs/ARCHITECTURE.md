@@ -327,6 +327,10 @@ qua model local `bge-m3` của Ollama, với `tokenizer.json` của cùng model 
 | `RRF_K` | 60 | F5.4 |
 | `TOP_N` | 20 | F5.5 |
 | `TOP_K` | 10 | |
+| `RRF_BM25_WEIGHT`, `RRF_DENSE_WEIGHT` | 1.0, 1.0 | F5.4 |
+| `BEST_CHUNKS_PER_REQUIREMENT`, `RERANK_BATCH_SIZE` | 3, 16 | F5.5, F5.6 |
+| `LLM_FULL_CV_MAX_TOKENS`, `LLM_RERANK_MAX_CV_TOKENS` | 1500, 2000 | F5.7 |
+| `SCREENING_MAX_N` | 50 | NFR-7 |
 | `CITATION_FUZZ_THRESHOLD` | 90 | F6.2 |
 | `MUST_HAVE_PENALTY` | 0.7 | F5.8 |
 | `LLM_MAX_RETRIES` | 2 | F2.2 |

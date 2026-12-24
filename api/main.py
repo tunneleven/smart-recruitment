@@ -11,7 +11,15 @@ from qdrant_client import QdrantClient
 
 from api.errors import install_error_handlers
 from api.jobs import Jobs
-from api.routers import cvs, jds, labeling, skills, skills_normalize, system
+from api.routers import (
+    cvs,
+    jds,
+    labeling,
+    screenings,
+    skills,
+    skills_normalize,
+    system,
+)
 from core.config import Settings, load_settings
 from core.db.session import SessionFactories, create_session_factories
 from core.ingestion.bm25_index import BM25Index
@@ -110,6 +118,7 @@ def create_app(
     api.include_router(cvs.router, prefix="/api/v1")
     api.include_router(jds.router, prefix="/api/v1")
     api.include_router(labeling.router, prefix="/api/v1")
+    api.include_router(screenings.router, prefix="/api/v1")
     return api
 
 
