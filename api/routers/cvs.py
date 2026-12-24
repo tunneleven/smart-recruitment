@@ -11,6 +11,7 @@ from api.jobs import Progress
 from core.db.models import CandidateCV
 from core.db.models import ExtractedCV as ExtractedCVRow
 from core.db.session import SessionFactories, latest_extracted_cv
+from core.ingestion.delete import CVNotFoundError, DeleteReport
 from core.ingestion.pipeline import IngestionPipeline
 from core.ingestion.sections import split_sections
 from core.schemas import Envelope, ExtractedCV, ResultMeta
@@ -83,7 +84,13 @@ async def upload_cvs(
     def run(progress: Progress) -> str:
         total = len(cv_ids)
         for index, cv_id in enumerate(cv_ids, start=1):
-            pipeline.ingest_cv(cv_id)
+            try:
+                pipeline.ingest_cv(cv_id)
+            except KeyError:
+                # CV bị xóa (F1.11) khi còn chờ trong hàng đợi; CV khác vẫn chạy.
+                with _db(request).app_sessions() as session:
+                    if session.get(CandidateCV, cv_id) is not None:
+                        raise
             progress(index / total if total else 1)
         return "cvs"
 
@@ -237,3 +244,18 @@ def get_cv(request: Request, cv_id: str) -> dict[str, object]:
             "sections": sections,
             "created_at": row.created_at.isoformat(),
         }
+
+
+@router.delete("/{cv_id}")
+def delete_cv(request: Request, cv_id: str) -> DeleteReport:
+    """F1.11 — Xóa toàn bộ dữ liệu của một CV; lỗi giữa chừng thì gọi lại được."""
+    try:
+        return _pipeline(request).delete_cv(cv_id)
+    except CVNotFoundError:
+        raise APIError(404, "cv_not_found", "Không tìm thấy CV.") from None
+    except APIError:
+        raise
+    except Exception:  # noqa: BLE001 — lỗi kho có thể chứa đường dẫn hoặc nội dung.
+        raise APIError(
+            503, "delete_failed", "Chưa xóa xong dữ liệu CV; hãy thử lại."
+        ) from None

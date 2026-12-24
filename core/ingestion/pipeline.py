@@ -26,6 +26,7 @@ from core.ingestion.anonymize import NER, anonymize
 from core.ingestion.bm25_index import BM25Index
 from core.ingestion.chunk import Chunk, split_chunks
 from core.ingestion.dedup import DedupIndex, fingerprint
+from core.ingestion.delete import DeleteReport, delete_cv
 from core.ingestion.normalize import Language, normalize_text
 from core.ingestion.ocr_check import check_ocr
 from core.ingestion.parse import ParseError, parse_cv
@@ -260,6 +261,17 @@ class IngestionPipeline:
             settings=self.settings,
             source=source,
         )
+
+    def delete_cv(self, cv_id: str) -> DeleteReport:
+        """F1.11 — Xóa dưới cùng khóa theo CV với ingestion và trích xuất lại."""
+        with self._lock_for(cv_id):
+            return delete_cv(
+                cv_id,
+                db=self.db,
+                raw_dir=self.raw_dir,
+                bm25_index=self.bm25_index,
+                vector_index=self.vector_index,
+            )
 
     def pending_upload_ids(self, results: Sequence[CVUploadResult]) -> list[str]:
         """T23 — ID cần xử lý sau upload, gồm cả lượt tải lại của CV chưa xong.

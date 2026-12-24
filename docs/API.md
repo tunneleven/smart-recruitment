@@ -46,6 +46,15 @@ FastAPI tự sinh OpenAPI ở `/docs` và `/openapi.json`; file này là hợp �
 }
 ```
 
+`DELETE /cvs/{cv_id}` → `200`, số bản ghi đã xóa trong lượt gọi này:
+
+```json
+{"cv_id": "cv_3f2a9c1b", "files": 1, "chunks": 6, "vectors": 6, "bm25_docs": 6,
+ "results": 2, "labels": 0, "pii_rows": 4}
+```
+
+Lỗi: `404 cv_not_found`, `503 delete_failed` (một kho lỗi giữa chừng; gọi lại để xóa nốt), `503 ingestion_unavailable`.
+
 `GET /cvs/{cv_id}/extracted/meta` → `200`
 
 ```json
