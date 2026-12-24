@@ -20,6 +20,7 @@ from api.routers.system import (
 )
 from core.db.models import CandidateCV
 from core.db.session import SessionFactories
+from core.explain.compare import CompareError, compare_candidates
 from core.explain.summary import summarize_candidate
 from core.explain.table import build_table
 from core.ingestion.pipeline import IngestionPipeline
@@ -50,6 +51,14 @@ _ERRORS = {
     "reranker_unavailable": (503, "Model cross-encoder không sẵn sàng."),
     "index_unavailable": (503, "Chỉ mục CV không sẵn sàng."),
     "invalid_parameters": (422, "Cần 1 ≤ k ≤ N và N trong giới hạn cho phép."),
+}
+
+
+_COMPARE_ERRORS = {
+    "too_many_candidates": (422, "Chỉ so sánh tối đa 3 ứng viên."),
+    "invalid_parameters": (422, "Cần 2 đến 3 ứng viên khác nhau."),
+    "screening_not_found": (404, "Không tìm thấy lượt sàng lọc."),
+    "candidate_not_found": (404, "Ứng viên không thuộc lượt sàng lọc này."),
 }
 
 
@@ -166,6 +175,27 @@ def get_screening(
     if run.runs is not None:
         body["runs"] = run.runs
     return body
+
+
+@router.get("/{run_id}/compare")
+def compare(
+    run_id: str,
+    cv_ids: str,
+    request: Request,
+    db: Annotated[SessionFactories, Depends(get_db)],
+) -> dict[str, Any]:
+    """F6.6 — So sánh 2–3 ứng viên; `cv_ids` cách nhau bằng dấu phẩy."""
+    try:
+        table = compare_candidates(
+            run_id,
+            [item.strip() for item in cv_ids.split(",") if item.strip()],
+            sessions=db.app_sessions,
+            quote_max_chars=get_settings(request).compare_quote_max_chars,
+        )
+    except CompareError as error:
+        status, message = _COMPARE_ERRORS[error.code]
+        raise APIError(status, error.code, message) from None
+    return table.model_dump(mode="json")
 
 
 def _anon_text(db: SessionFactories, cv_id: str) -> str:

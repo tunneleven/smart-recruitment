@@ -331,6 +331,7 @@ qua model local `bge-m3` của Ollama, với `tokenizer.json` của cùng model 
 | `BEST_CHUNKS_PER_REQUIREMENT`, `RERANK_BATCH_SIZE` | 3, 16 | F5.5, F5.6 |
 | `LLM_FULL_CV_MAX_TOKENS`, `LLM_RERANK_MAX_CV_TOKENS` | 1500, 2000 | F5.7 |
 | `SCREENING_MAX_N` | 50 | NFR-7 |
+| `COMPARE_QUOTE_MAX_CHARS` | 160 | F6.6 |
 | `FEEDBACK_NOTE_MAX_CHARS` | 2000 | F10.4 |
 | `SUMMARY_LANGUAGE`, `SUMMARY_MAX_CHARS` | `tiếng Việt`, 600 | F6.4 |
 | `CITATION_FUZZ_THRESHOLD` | 90 | F6.2 |

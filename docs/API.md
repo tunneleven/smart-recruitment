@@ -131,11 +131,24 @@ Lỗi: `jd_too_short` (422), `jd_too_long` (422), `jd_version_locked` (409), `no
 
 Gọi đồng bộ model local (có thể lâu hơn 10 giây, đặt timeout phía client cho phù hợp). Kết quả được lưu, gọi lại không gọi LLM. `summary`, `model`, `prompt_version` là `null` khi LLM lỗi, đầu ra không hợp lệ, hoặc lượt không chấm từng yêu cầu (`tfidf`, `dense`, `hybrid_ce`, CV `llm_failed`); giao diện ẩn ô tóm tắt. Không có ứng viên: `404 candidate_not_found`.
 
+`GET /screenings/{run_id}/compare?cv_ids=a,b[,c]` → `200`
+
+```json
+{"run_id": "run_20261223_001", "method": "hybrid_ce_llm",
+ "candidates": [{"cv_id": "a", "rank": 1, "final_score": 0.72, "flags": [],
+                 "matched_skills": ["python"], "missing_skills": ["kubernetes"], "summary": null}],
+ "rows": [{"req_id": "r1", "requirement": "...", "priority": "must", "weight": 3,
+           "cells": [{"cv_id": "a", "score": 3, "status": "met", "quote": "..."}]}],
+ "note": null}
+```
+
+`candidates` và `cells` theo thứ tự `cv_ids`. `quote` là trích dẫn đã xác minh đầu tiên, cắt ở `COMPARE_QUOTE_MAX_CHARS` ký tự (thêm `…`), hoặc `null`. Với `tfidf`, `dense`: `rows: []` và `note` như ở chi tiết ứng viên. Lỗi: `too_many_candidates` (422, hơn 3), `invalid_parameters` (422, ít hơn 2 hoặc trùng), `screening_not_found`, `candidate_not_found` (404, CV không thuộc lượt).
+
 `POST /screenings/{run_id}/feedback` nhận `{"cv_id": "cv_0a1b2c01", "agree": true, "note": null}` (`note` bỏ được, tối đa `FEEDBACK_NOTE_MAX_CHARS` ký tự) → `200 {"run_id", "cv_id", "agree", "note", "created_at"}`. Gửi lại cho cùng ứng viên thì ghi đè cả `agree` và `note`. Lỗi: `candidate_not_found` (404), `note_too_long` (422), `feedback_not_saved` (503). Ghi chú không được log, không xuất CSV, không đưa vào LLM.
 
 `GET /screenings/{run_id}/export?detail=candidates|requirements` → `200 text/csv; charset=utf-8` (có BOM, `Content-Disposition: attachment`), gồm mọi ứng viên của lượt (`404 screening_not_found`). Mặc định `candidates`: `rank, cv_id, final_score, flags, matched_skills, missing_skills, summary`. `requirements`: `rank, cv_id, req_id, requirement, priority, weight, score, status, evidence, reason, flags`. Nhiều giá trị trong một ô nối bằng `;` (`evidence` bằng ` | `). `summary` trống nếu chưa gọi endpoint tóm tắt cho CV đó. Ô bắt đầu bằng `=`, `+`, `-`, `@`, tab hoặc xuống dòng được thêm dấu `'` ở đầu.
 
-Lỗi: `jd_not_found`, `screening_not_found`, `candidate_not_found` (404); `jd_not_locked`, `no_indexed_cvs` (409); `api_mode_not_allowed` (403); `no_requirements`, `invalid_parameters`, `validation_error` (422); `llm_unavailable` (method có LLM), `embedding_unavailable`, `reranker_unavailable`, `index_unavailable`, `jobs_unavailable` (503); `too_many_candidates` (422, compare). Lỗi xảy ra trong job chỉ hiện là `status=failed`, `error=job_failed`.
+Lỗi: `jd_not_found`, `screening_not_found`, `candidate_not_found` (404); `jd_not_locked`, `no_indexed_cvs` (409); `api_mode_not_allowed` (403); `no_requirements`, `invalid_parameters`, `validation_error` (422); `llm_unavailable` (method có LLM), `embedding_unavailable`, `reranker_unavailable`, `index_unavailable`, `jobs_unavailable` (503); Lỗi xảy ra trong job chỉ hiện là `status=failed`, `error=job_failed`.
 
 ## 6. Hỏi đáp — UC08
 
