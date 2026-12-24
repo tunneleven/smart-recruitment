@@ -53,3 +53,14 @@ def log_llm_call(
         logger.info("llm_call", **fields)
     else:
         logger.warning("llm_call", error=error, **fields)
+
+
+def log_extraction_items(*, cv_id: str, dropped: int) -> None:
+    """F2.1, F10.3 — Chỉ ghi số phần tử bị bỏ vì không có nguồn trong CV."""
+    logger = structlog.wrap_logger(
+        structlog.PrintLogger(), processors=[structlog.processors.JSONRenderer()]
+    )
+    fields: dict[str, object] = {"step": "extract", "dropped_items": dropped}
+    if _CV_ID.fullmatch(cv_id):
+        fields["cv_id"] = cv_id
+    logger.info("extraction_items", **fields)

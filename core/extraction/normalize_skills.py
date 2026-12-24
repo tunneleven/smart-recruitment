@@ -17,6 +17,8 @@ _FUZZY_THRESHOLD = 92.0
 _EMBEDDING_THRESHOLD = 0.85
 _MIN_APPROX_LENGTH = 4
 _JS_SUFFIX = re.compile(r"(?<=\w)[\s.]*js$")
+# Mức độ thành thạo ghi kèm tên ("Excel nâng cao") không phải một phần tên kỹ năng.
+_LEVEL = re.compile(r"\s+(?:nâng cao|cơ bản|thành thạo|advanced|basic|intermediate)$")
 _LOG = logging.getLogger(__name__)
 
 
@@ -150,6 +152,8 @@ def normalize_skills(
         normalized = _folded(key)
         # Tên/bí danh viết đúng ưu tiên hơn dạng đã bỏ hậu tố JS.
         match = literals.get(key) or folded.get(normalized)
+        if match is None:
+            match = literals.get(_LEVEL.sub("", key))
         ambiguous = key in literal_groups or normalized in folded_groups
         if match is None and not short and not ambiguous:
             hit = process.extractOne(

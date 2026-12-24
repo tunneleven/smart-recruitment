@@ -6,7 +6,12 @@ from unicodedata import normalize
 import pytest
 from pydantic import BaseModel
 
-from core.explain.verify import ChunkSpan, apply_verification, verify_quote
+from core.explain.verify import (
+    ChunkSpan,
+    _find_same_words,
+    apply_verification,
+    verify_quote,
+)
 from core.schemas import MatchResult, RerankLLMOutput
 
 _FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
@@ -178,3 +183,17 @@ def test_f6_2_apply_verification_filters_and_downgrades() -> None:
     assert already_missing == original.requirements[2]
     assert original.flags == ["llm_incomplete"] and original.requirements[1].score == 2
     assert apply_verification(updated, source, chunks) == updated
+
+
+def test_f6_2_stray_punctuation_returns_the_exact_source_span() -> None:
+    source = "- Tối thiểu 3 năm lập trình Python.\n- Thành thạo C++ trên Linux."
+    result = verify_quote("Tối thiểu : 3 năm lập trình Python", source)
+    assert result.verified and result.score >= 90
+    assert source[result.start : result.end] == "Tối thiểu 3 năm lập trình Python"
+    # Đổi số, thêm từ hoặc đổi ký hiệu có nghĩa thì vẫn không được chấp nhận.
+    for quote in (
+        "Tối thiểu : 5 năm lập trình Python",
+        "Tối thiểu : 3 năm lập trình Python Django",
+    ):
+        assert not verify_quote(quote, source).verified
+    assert _find_same_words("thành thạo c trên linux", source.casefold()) is None

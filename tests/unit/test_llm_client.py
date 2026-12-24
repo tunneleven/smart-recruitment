@@ -69,11 +69,11 @@ def test_f2_2_retry_and_f10_3_logs(capsys: pytest.CaptureFixture[str]) -> None:
     )
     result = _run(fake, cv_id="cv_00000001", run_id="run_20260101_1")
     assert result.data == Answer(score=3)
-    assert (result.model, result.prompt_version) == ("fixture-actual", "extract_cv@1")
+    assert (result.model, result.prompt_version) == ("fixture-actual", "extract_cv@2")
     assert (result.usage.tokens_in, result.usage.tokens_out) == (12, 5)
     assert (
         result.prompt_hash
-        == sha256((PROMPTS / "extract_cv_v1.md").read_bytes()).hexdigest()
+        == sha256((PROMPTS / "extract_cv_v2.md").read_bytes()).hexdigest()
     )
     first, retry = fake.calls
     assert first.system == retry.system
@@ -91,7 +91,7 @@ def test_f2_2_retry_and_f10_3_logs(capsys: pytest.CaptureFixture[str]) -> None:
         assert event["event"] == "llm_call" and event["step"] == "llm"
         assert (
             event["prompt_id"] == "extract_cv"
-            and event["prompt_version"] == "extract_cv@1"
+            and event["prompt_version"] == "extract_cv@2"
         )
         assert event["cv_id"] == "cv_00000001" and event["run_id"] == "run_20260101_1"
         assert event["tokens_in"] == 12 and event["tokens_out"] == 5
@@ -276,7 +276,7 @@ def test_f10_2_runtime_tamper_and_version_switch(
 ) -> None:
     v1 = PROMPTS / "extract_cv_v1.md"
     original = v1.read_bytes()
-    files = {v1: original}
+    files = {v1: original, PROMPTS / "ACTIVE.yaml": b"extract_cv: 1\n"}
     read_bytes = Path.read_bytes
 
     def read(path: Path) -> bytes:

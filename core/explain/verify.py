@@ -17,6 +17,7 @@ _BULLET_SPACES = str.maketrans(dict.fromkeys("\uf0b7•‣◦▪▫●○∙⁃"
 _LINE_BULLET = re.compile(r"(?m)^[-*+][ \t]+")
 _NONSPACE = re.compile(r"\S+")
 _WORD = re.compile(r"[^\W_]+")
+_LOOSE_PUNCTUATION = ",;:.–—-"
 _Normalized = tuple[str, list[tuple[int, int]]]
 
 
@@ -72,6 +73,30 @@ def _same_content(quote: str, candidate: str) -> bool:
     )
 
 
+def _loose_tokens(text: str) -> list[tuple[str, int, int]]:
+    """Từ và vị trí, bỏ dấu câu rời ở hai đầu; giữ ký hiệu có nghĩa như C++, C#."""
+    tokens = []
+    for match in _NONSPACE.finditer(text):
+        word = match[0].strip(_LOOSE_PUNCTUATION)
+        if word:
+            start = match.start() + match[0].index(word)
+            tokens.append((word, start, start + len(word)))
+    return tokens
+
+
+def _find_same_words(needle: str, haystack: str) -> tuple[int, int] | None:
+    """Khoảng nguồn có đúng các từ của quote, cùng thứ tự, chỉ khác dấu câu rời."""
+    wanted = [word for word, _, _ in _loose_tokens(needle)]
+    tokens = _loose_tokens(haystack)
+    if not wanted:
+        return None
+    for index in range(len(tokens) - len(wanted) + 1):
+        window = tokens[index : index + len(wanted)]
+        if [word for word, _, _ in window] == wanted:
+            return window[0][1], window[-1][2]
+    return None
+
+
 def _verify(needle: str, source: _Normalized, threshold: float) -> VerifyResult:
     haystack, offsets = source
     if len(needle) < _MIN_QUOTE_LENGTH or not haystack:
@@ -80,6 +105,9 @@ def _verify(needle: str, source: _Normalized, threshold: float) -> VerifyResult:
     start = haystack.find(needle)
     if start >= 0:
         end, score = start + len(needle), 100.0
+    elif (same := _find_same_words(needle, haystack)) is not None:
+        start, end = same
+        score = fuzz.ratio(needle, haystack[start:end])
     else:
         alignment = fuzz.partial_ratio_alignment(needle, haystack)
         if alignment is None:

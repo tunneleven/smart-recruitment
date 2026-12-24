@@ -159,3 +159,9 @@ def test_f2_3_router_dependencies_and_filtered_errors() -> None:
         )
         assert invalid.status_code == 422
         assert "synthetic private value" not in invalid.text
+
+
+def test_f2_3_level_after_a_known_skill_is_ignored() -> None:
+    names = ["Excel nâng cao", "python Advanced", "Nâng cao", "Kê khai thuế cơ bản"]
+    matches = normalize_skills(names, taxonomy=_seed())
+    assert [item.skill_id for item in matches] == ["excel", "python", None, None]

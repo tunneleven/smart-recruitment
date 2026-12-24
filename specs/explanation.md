@@ -19,7 +19,7 @@ Cho recruiter thấy vì sao một CV có điểm đó, bằng các trích dẫn
 
 ### F6.2 — Xác minh trích dẫn (P1)
 - **Hàm:** `verify_quote(quote: str, source_text: str, threshold=90) -> VerifyResult {verified, score, start, end}`.
-- **Cách làm:** chuẩn hóa cả hai chuỗi (NFC, chữ thường, gộp khoảng trắng, bỏ ký tự gạch đầu dòng); `rapidfuzz.fuzz.partial_ratio_alignment(quote, source)`; `verified = score ≥ CITATION_FUZZ_THRESHOLD (90)`; `start/end` là offset trên `anon_text` gốc (ánh xạ ngược từ chuỗi đã chuẩn hóa). Quote < 8 ký tự → `verified=false` (quá ngắn để làm bằng chứng). Ưu tiên tìm trong chunk được dẫn (`chunk_id`), không thấy mới tìm trên toàn `anon_text`.
+- **Cách làm:** chuẩn hóa cả hai chuỗi (NFC, chữ thường, gộp khoảng trắng, bỏ ký tự gạch đầu dòng); `rapidfuzz.fuzz.partial_ratio_alignment(quote, source)`; `verified = score ≥ CITATION_FUZZ_THRESHOLD (90)`; `start/end` là offset trên `anon_text` gốc (ánh xạ ngược từ chuỗi đã chuẩn hóa). Quote < 8 ký tự → `verified=false` (quá ngắn để làm bằng chứng). Quote có đúng các từ của nguồn, cùng thứ tự, chỉ khác dấu câu rời (`, ; : . -`) thì lấy đúng khoảng đó rồi so với ngưỡng. Ưu tiên tìm trong chunk được dẫn (`chunk_id`), không thấy mới tìm trên toàn `anon_text`.
 - **Áp vào điểm:** với mỗi yêu cầu, bỏ evidence không xác minh được; nếu không còn evidence nào mà `score > 0` → `score = 0`, `status = missing`, cờ `unverified_evidence` trên yêu cầu và trên MatchResult.
 - **AC:**
   - AC6.2.1 Quote trùng nguyên văn → `verified=true`, `anon_text[start:end]` chứa quote.

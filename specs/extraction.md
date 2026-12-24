@@ -4,7 +4,7 @@
 - **Use case:** UC02
 - **Phụ trách:** Hưng
 - **Thư mục code:** `core/extraction/`
-- **Phụ thuộc:** `core/llm`, M3 (từ điển), prompt `prompts/extract_cv_v1.md`, schema `schemas/extracted_cv.schema.json`
+- **Phụ thuộc:** `core/llm`, M3 (từ điển), prompt `prompts/extract_cv_v2.md`, schema `schemas/extracted_cv.schema.json`
 
 ## 1. Mục đích
 
@@ -22,8 +22,9 @@ def extract_cv(cv_id: str, anon_text: str, sections: list[Section]) -> Extractio
 ### F2.1 — Trích xuất JSON bằng LLM (P1)
 - **Đầu vào:** `anon_text` (CV dài hơn ngữ cảnh model thì gửi theo mục, mỗi lượt một nhóm mục, rồi gộp).
 - **Đầu ra:** `ExtractedCV` đúng `schemas/extracted_cv.schema.json`.
-- **Prompt:** `P-EXTRACT` (`prompts/extract_cv_v1.md`), nhiệt độ 0, JSON mode.
+- **Prompt:** `P-EXTRACT` (`prompts/extract_cv_v2.md`), nhiệt độ 0, JSON mode.
 - **Quy tắc:** mọi phần tử trong `skills`, `experiences`, `education`, `certifications`, `languages`, `projects` có `evidence` là chuỗi trích nguyên văn từ CV; không suy ra kỹ năng không được nêu; `start`/`end` dạng `YYYY-MM` hoặc `YYYY`, `end = "present"` nếu đang làm.
+- **Kiểm nguồn từng phần tử:** evidence không nguyên văn, hoặc evidence của kỹ năng không chứa tên kỹ năng, được thay bằng đoạn nguyên văn trong CV có nhắc kỹ năng đó (các mục khác: đoạn khớp theo `verify_quote`). Không tìm được thì bỏ riêng phần tử đó, không bỏ cả CV. Trường tùy chọn sai kiểu thành null; `total_years` của model luôn bị bỏ qua. Kỹ năng chỉ có trong `skills_used` được thêm vào `skills` nếu CV nhắc nguyên văn. Log ghi số phần tử bị bỏ. Chỉ gọi lại khi JSON sai cấu trúc hoặc không kỹ năng nào có trong CV.
 - **AC:**
   - AC2.1.1 Với `cv_synth_01_vi`, FakeLLM trả fixture `expected/extracted_cv_01.json`, kết quả qua validate schema.
   - AC2.1.2 (slow, model thật) Với 3 CV fixture, recall kỹ năng ≥ 80% so với `expected/extracted_cv_0*.json`; kết quả ghi vào báo cáo, không chặn CI.
@@ -40,7 +41,7 @@ def extract_cv(cv_id: str, anon_text: str, sections: list[Section]) -> Extractio
 ### F2.3 — Chuẩn hóa kỹ năng (P1, dùng chung với F4.3)
 - **Đầu vào:** danh sách tên kỹ năng thô. **Đầu ra:** mỗi tên → `{skill_id | null, confidence, match_type}`.
 - **Thứ tự khớp:** (1) `exact` theo tên chuẩn, không phân biệt hoa thường → 1,0; (2) `synonym` theo alias → 1,0; (3) `fuzzy` rapidfuzz `token_sort_ratio ≥ 92` → điểm/100; (4) `embedding` cosine với tên + alias của từ điển ≥ 0,85 → cosine; không khớp → `null`, ghi vào log chuẩn hóa (cho F3.4).
-- **Lưu ý:** chuẩn hóa trước khi so: bỏ dấu chấm cuối, "js" hậu tố (`ReactJS` → `react`), khoảng trắng; không fuzzy với tên ngắn ≤ 3 ký tự (tránh "C" ↔ "R").
+- **Lưu ý:** chuẩn hóa trước khi so: bỏ dấu chấm cuối, "js" hậu tố (`ReactJS` → `react`), khoảng trắng, mức độ ghi sau tên (`Excel nâng cao` → `excel`); không fuzzy với tên ngắn ≤ 3 ký tự (tránh "C" ↔ "R").
 - **AC:**
   - AC2.3.1 `["ReactJS", "React.js", "react"]` → cả 3 `skill_id=react`.
   - AC2.3.2 `"ML"` → `machine_learning` qua `synonym`.

@@ -102,9 +102,11 @@ def _skill_ids(
     taxonomy: SkillTaxonomy,
     embedder: Embedder | None,
 ) -> tuple[str | None, list[str]]:
-    if requirement.type != "skill":
+    if requirement.type not in ("skill", "experience"):
         return None, []
     names = _skill_mentions(requirement.text, taxonomy)
+    if not names and requirement.type == "experience":
+        return None, []
     if not names:
         names = [requirement.text]
     matches = normalize_skills(
@@ -170,6 +172,8 @@ def analyze_jd(
         verified.append(
             {
                 **raw.model_dump(),
+                # "3 năm Python": model hay gán experience, nhưng có kỹ năng cụ thể.
+                "type": "skill" if skill_id is not None else raw.type,
                 "source_quote": text[quote.start : quote.end],
                 "skill_id": skill_id,
                 "alt_skill_ids": alt_skill_ids,

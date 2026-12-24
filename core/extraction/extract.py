@@ -4,15 +4,33 @@ import re
 from collections.abc import Iterator, Sequence
 from typing import Literal, TypeVar
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import (
+    BaseModel,
+    Field,
+    ValidationError,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
 
 from core.config import Settings
+from core.explain.verify import verify_quote
 from core.extraction.fallback_min import fallback_min, skill_mention_pattern
 from core.extraction.normalize_skills import SkillEmbeddingError, normalize_skills
 from core.ingestion.sections import Section, split_sections
 from core.llm.client import CompletionTransport, LLMError, Source, complete_json
+from core.logging import log_extraction_items
 from core.models.embedding import Embedder
-from core.schemas import ExtractedCV, _CVExperience, _CVSkill, _ExtractedItem
+from core.schemas import (
+    ExtractedCV,
+    _CVCertification,
+    _CVEducation,
+    _CVExperience,
+    _CVLanguage,
+    _CVProject,
+    _CVSkill,
+    _ExtractedItem,
+)
 from core.skills.taxonomy import SkillTaxonomy
 
 _PROMPT = "extract_cv"
@@ -86,7 +104,117 @@ def _parts(anon_text: str, sections: Sequence[Section], limit: int) -> Iterator[
         yield pending
 
 
-def _grounded_schema(cv_id: str, part: str) -> type[ExtractedCV]:
+def _line_evidence(raw: str, part: str) -> str | None:
+    """Đoạn nguyên văn quanh lần nhắc đầu tiên của kỹ năng, dài 8–200 ký tự."""
+    mention = skill_mention_pattern(raw).search(part) if raw.strip() else None
+    if mention is None or len(mention.group()) > _EVIDENCE_MAX:
+        return None
+    start = part.rfind("\n", 0, mention.start()) + 1
+    end = part.find("\n", mention.end())
+    end = len(part) if end < 0 else end
+    if end - start > _EVIDENCE_MAX:
+        start = max(start, mention.end() - _EVIDENCE_MAX)
+        end = min(end, start + _EVIDENCE_MAX)
+    evidence = part[start:end].strip()
+    if len(evidence) < _EVIDENCE_MIN:  # Dòng quá ngắn: lấy thêm ngữ cảnh liền kề.
+        evidence = part[max(0, start - 40) : end + 40].strip()
+    return evidence if len(evidence) >= _EVIDENCE_MIN else None
+
+
+def _short_quote(quote: str) -> str:
+    """Đoạn trích quá dài: giữ dòng đầu, tối đa 200 ký tự, vẫn nguyên văn."""
+    if len(quote) <= _EVIDENCE_MAX:
+        return quote
+    first = quote.strip().split("\n", 1)[0]
+    return (first if len(first) >= _EVIDENCE_MIN else quote.strip())[:_EVIDENCE_MAX]
+
+
+def _parse_item(model: type[_Item], value: object) -> _Item | None:
+    """Bỏ trường tùy chọn sai kiểu; phần tử sai trường bắt buộc trả None."""
+    if not isinstance(value, dict):
+        return None
+    try:
+        return model.model_validate(value)
+    except ValidationError as error:
+        wrong = {str(item["loc"][0]) for item in error.errors() if item["loc"]}
+    if any(
+        name in model.model_fields and model.model_fields[name].is_required()
+        for name in wrong
+    ):
+        return None
+    try:
+        return model.model_validate({k: v for k, v in value.items() if k not in wrong})
+    except ValidationError:
+        return None
+
+
+def _ground_item(item: _Item, part: str, threshold: int) -> _Item | None:
+    """Giữ, thay evidence bằng nguyên văn trong CV, hoặc bỏ riêng phần tử này."""
+    evidence = item.evidence
+    if len(evidence) > _EVIDENCE_MAX and evidence in part:
+        item.evidence = evidence = _short_quote(evidence)
+    verbatim = (
+        _EVIDENCE_MIN <= len(evidence) <= _EVIDENCE_MAX
+        and bool(evidence.strip())
+        and evidence in part
+    )
+    if isinstance(item, _CVSkill):
+        if verbatim and skill_mention_pattern(item.raw).search(evidence):
+            return item if item.raw.strip() else None
+        found = _line_evidence(item.raw, part)
+        if found is None:
+            return None
+        item.evidence = found
+    elif not verbatim:
+        quote = verify_quote(evidence, part, threshold)
+        if not quote.verified or quote.start is None or quote.end is None:
+            return None
+        found = _short_quote(part[quote.start : quote.end])
+        if not _EVIDENCE_MIN <= len(found) <= _EVIDENCE_MAX or not found.strip():
+            return None
+        item.evidence = found
+    if isinstance(item, _CVExperience):
+        if item.start == "present" or _bad_month(item.start):
+            item.start = None
+        if _bad_month(item.end):
+            item.end = None
+    return item
+
+
+def _bad_month(date: str | None) -> bool:
+    return date is not None and "-" in date and not 1 <= int(date[-2:]) <= 12
+
+
+_ITEM_MODELS: dict[str, type[_ExtractedItem]] = {
+    "skills": _CVSkill,
+    "experiences": _CVExperience,
+    "education": _CVEducation,
+    "certifications": _CVCertification,
+    "languages": _CVLanguage,
+    "projects": _CVProject,
+}
+
+
+def _add_used_skills(data: ExtractedCV, part: str) -> None:
+    """Thêm kỹ năng model chỉ ghi trong skills_used nếu CV có nhắc nguyên văn."""
+    known = {item.raw.casefold().strip() for item in data.skills}
+    used = [item.skills_used for item in data.experiences]
+    used += [item.skills_used for item in data.projects]
+    for names in used:
+        for raw in names or []:
+            key = raw.casefold().strip()
+            evidence = None if key in known else _line_evidence(raw, part)
+            if evidence is not None:
+                known.add(key)
+                data.skills.append(_CVSkill(raw=raw, evidence=evidence))
+
+
+def _grounded_schema(
+    cv_id: str,
+    part: str,
+    threshold: int,
+    dropped: dict[str, int] | None = None,
+) -> type[ExtractedCV]:
     # Validator theo từng lượt để complete_json xử lý chung parse, retry và lỗi an toàn.
     class GroundedCV(ExtractedCV):
         @field_validator("cv_id")
@@ -96,55 +224,41 @@ def _grounded_schema(cv_id: str, part: str) -> type[ExtractedCV]:
                 raise ValueError("cv_id không khớp")
             return value
 
+        @model_validator(mode="before")
+        @classmethod
+        def _ignore_years(cls, value: object) -> object:
+            # Hệ thống tự tính số năm (F2.4), không dùng giá trị của model.
+            if not isinstance(value, dict):
+                return value
+            return {
+                key: item
+                for key, item in value.items()
+                if key not in ("total_years", "years_by_skill")
+            }
+
         @field_validator("headline")
         @classmethod
         def _check_headline(cls, value: str | None) -> str | None:
-            if value is not None and (not value.strip() or value not in part):
-                raise ValueError("headline không có nguyên văn trong đoạn CV")
-            return value
+            return value if value and value.strip() and value in part else None
 
-        @field_validator(
-            "skills",
-            "experiences",
-            "education",
-            "certifications",
-            "languages",
-            "projects",
-        )
+        @field_validator(*_ITEM_MODELS, mode="before")
         @classmethod
-        def _check_evidence(cls, items: list[_Item]) -> list[_Item]:
-            for item in items:
-                evidence = item.evidence
-                if (
-                    not _EVIDENCE_MIN <= len(evidence) <= _EVIDENCE_MAX
-                    or not evidence.strip()
-                    or evidence not in part
-                ):
-                    raise ValueError(
-                        "evidence không phải trích dẫn nguyên văn trong đoạn CV"
-                    )
-            return items
-
-        @field_validator("skills")
-        @classmethod
-        def _check_skill_raw(cls, items: list[_CVSkill]) -> list[_CVSkill]:
-            for item in items:
-                if not item.raw.strip() or not skill_mention_pattern(item.raw).search(
-                    item.evidence
-                ):
-                    raise ValueError("tên kỹ năng không có trong evidence")
-            return items
-
-        @field_validator("experiences")
-        @classmethod
-        def _check_dates(cls, items: list[_CVExperience]) -> list[_CVExperience]:
-            for item in items:
-                if item.start == "present" or any(
-                    date is not None and "-" in date and not 1 <= int(date[-2:]) <= 12
-                    for date in (item.start, item.end)
-                ):
-                    raise ValueError("mốc kinh nghiệm không hợp lệ")
-            return items
+        def _ground_items(cls, value: object, info: ValidationInfo) -> object:
+            if not isinstance(value, list) or info.field_name is None:
+                return value
+            model = _ITEM_MODELS[info.field_name]
+            parsed = (_parse_item(model, item) for item in value)
+            kept = [
+                grounded
+                for item in parsed
+                if item is not None
+                and (grounded := _ground_item(item, part, threshold)) is not None
+            ]
+            if dropped is not None:
+                dropped[info.field_name] = len(value) - len(kept)
+            if value and not kept and info.field_name == "skills":
+                raise ValueError("không kỹ năng nào có nguyên văn trong đoạn CV")
+            return kept
 
     return GroundedCV
 
@@ -198,13 +312,17 @@ def extract_cv(
     if source not in ("upload", "public_dataset", "synthetic"):
         raise ValueError("source CV không hợp lệ")
     parts: list[ExtractedCV] = []
+    total_dropped = 0
     provenance: tuple[str, str, str] | None = None
     try:
         for part in _parts(anon_text, sections, max_part_bytes):
+            dropped: dict[str, int] = {}
             result = complete_json(
                 _PROMPT,
                 {"cv_id": cv_id, "cv_text": part},
-                _grounded_schema(cv_id, part),
+                _grounded_schema(
+                    cv_id, part, settings.citation_fuzz_threshold, dropped
+                ),
                 settings=settings,
                 source=source,
                 transport=transport,
@@ -216,6 +334,8 @@ def extract_cv(
             if provenance is not None and provenance != current:
                 raise LLMError("extraction_provenance_changed")
             provenance = current
+            _add_used_skills(result.data, part)
+            total_dropped += sum(dropped.values())
             parts.append(result.data)
     except LLMError:
         return ExtractionResult(
@@ -226,6 +346,7 @@ def extract_cv(
         )
 
     assert provenance is not None
+    log_extraction_items(cv_id=cv_id, dropped=total_dropped)
     data = _merge(cv_id, parts)
     names = [item.raw for item in data.skills]
     flags: list[str] = []

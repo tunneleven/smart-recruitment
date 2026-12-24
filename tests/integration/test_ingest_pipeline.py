@@ -389,7 +389,7 @@ def test_post_cvs_and_gets_uploaded_cv_and_extraction_metadata(
             assert candidate["sections"]
             detail = client.get(f"/api/v1/cvs/{cv_id}/extracted")
             assert detail.status_code == 200
-            assert detail.json()["meta"]["prompt_version"] == "extract_cv@1"
+            assert detail.json()["meta"]["prompt_version"] == "extract_cv@2"
             assert detail.json()["meta"]["model"] == "fixture-llm"
             assert "prompt_version" not in detail.json()["data"]
             listed = client.get("/api/v1/cvs", params={"status": "indexed"}).json()
@@ -412,16 +412,13 @@ def test_ac10_2_3_persists_v1_and_v2_extraction_metadata(
     pipeline, qdrant, _ = _pipeline(database, tmp_path, tokenizer, transport=transport)
     app = _app(pipeline, database, settings)
     cv_id = "cv_1234abcd"
+    original_read = prompts._read
+    active = b"extract_cv: 1\n"
     try:
-        first = pipeline.ingest_text(
-            cv_id, "Skills:\nPython, Docker\n", source="public_dataset"
-        )
-        assert first.status == "indexed"
-        original_read = prompts._read
 
         def read_versioned(path: str) -> bytes:
             if path == "ACTIVE.yaml":
-                return b"extract_cv: 2\n"
+                return active
             if path == "extract_cv_v2.md":
                 return original_read("extract_cv_v1.md").replace(
                     b"version: 1", b"version: 2", 1
@@ -429,6 +426,11 @@ def test_ac10_2_3_persists_v1_and_v2_extraction_metadata(
             return original_read(path)
 
         monkeypatch.setattr(prompts, "_read", read_versioned)
+        first = pipeline.ingest_text(
+            cv_id, "Skills:\nPython, Docker\n", source="public_dataset"
+        )
+        assert first.status == "indexed"
+        active = b"extract_cv: 2\n"
         rerun = pipeline.reextract_cv(cv_id)
         assert rerun.status == "indexed"
         with database.app_sessions() as session:

@@ -129,6 +129,25 @@ def endpoint_digest(base_url: str) -> str | None:
     return sha256(normalized.encode("utf-8")).hexdigest()
 
 
+def _close_object(text: str) -> str:
+    """F2.2 — Thêm đúng một dấu } cuối khi model dừng trước lúc đóng đối tượng.
+
+    Không sửa gì khác; schema vẫn phải thấy đủ trường bắt buộc.
+    """
+    try:
+        json.loads(text)
+    except json.JSONDecodeError:
+        closed = text.rstrip() + "}"
+        try:
+            json.loads(closed)
+        except (json.JSONDecodeError, RecursionError):
+            return text
+        return closed
+    except RecursionError:
+        return text
+    return text
+
+
 class OllamaTransport:
     """F2.2 — Ollama `/api/chat` ở JSON mode, validate schema ở client."""
 
@@ -364,7 +383,9 @@ def complete_json(
             try:
                 text = response.content.strip()
                 fence = _FENCE.fullmatch(text)
-                data = schema.model_validate_json(fence[1] if fence else text)
+                data = schema.model_validate_json(
+                    _close_object(fence[1] if fence else text)
+                )
             except ValidationError as error:
                 error_code, detail = _retry_hint(error, json_schema)
                 hint = f"\n\nLần trước lỗi: {detail}. Trả lại JSON đúng schema."

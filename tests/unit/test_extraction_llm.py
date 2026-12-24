@@ -120,7 +120,7 @@ def test_ac2_1_1_and_ac2_1_3_fixture_schema_and_anon_prompt(
     gold, anon_text, private = _fixture("01_vi")
     result, fake = _extract_fake(anon_text, gold.model_dump_json())
     assert result.valid and result.method == "llm" and not result.flags
-    assert (result.model, result.prompt_version) == ("fake-llm", "extract_cv@1")
+    assert (result.model, result.prompt_version) == ("fake-llm", "extract_cv@2")
     assert result.prompt_hash == load_prompt(_PROMPT).prompt_hash
     assert result.data.cv_id == gold.cv_id
     assert [item.skill_id for item in result.data.skills] == [
@@ -175,10 +175,9 @@ def test_ac2_2_2_and_ac2_6a_exhaustion_gives_grounded_fallback() -> None:
     ("wrong", "field"),
     [
         (_response("Python", "Skills: Python.", cv_id="cv_ffffffff"), "cv_id"),
-        (_response("Python", "Fabricated quote"), "skills"),
         (_response("Java", "Skills: Python."), "skills"),
     ],
-    ids=["id", "quote", "raw"],
+    ids=["id", "raw"],
 )
 def test_f2_2_grounding_failure_retries_with_correct_field(
     wrong: str, field: str
@@ -206,7 +205,7 @@ def test_f2_1_long_cv_bounded_original_slices_and_no_synthetic_merge() -> None:
         first + second,
         [
             _response("Python", "Python developer", headline="Python developer"),
-            _response("Docker", "Python developer"),
+            _response("Kotlin", "Python developer"),
             _response("Docker", "Docker engineer", headline="Docker engineer"),
         ],
         max_part_bytes=30,
@@ -254,6 +253,110 @@ def test_f2_3_cv_unknown_skill_is_not_logged(
     assert result.valid and result.data.skills[0].skill_id is None
     capture = capsys.readouterr()
     assert skill not in caplog.text + capture.out + capture.err
+
+
+def _one_call(text: str, **fields: Any) -> ExtractedCV:
+    result, fake = _extract_fake(text, _response("Python", text, **fields))
+    assert result.valid and result.method == "llm" and len(fake.calls) == 1
+    return result.data
+
+
+def test_f2_1_wrong_skill_evidence_is_replaced_by_cv_line() -> None:
+    text = "Developer using React.\nSkills: React, Redux, Git\nTools\nVim\n"
+    summary = "Developer using React."
+    names = ("React", "Redux", "Git", "Vim", "Kubernetes", "Redu")
+    data = _one_call(
+        text, skills=[{"raw": name, "evidence": summary} for name in names]
+    )
+    evidence = {item.raw: item.evidence for item in data.skills}
+    # Kỹ năng không có trong CV (kể cả một phần của từ) bị bỏ riêng.
+    assert list(evidence) == ["React", "Redux", "Git", "Vim"]
+    assert evidence["React"] == summary
+    assert evidence["Redux"] == evidence["Git"] == "Skills: React, Redux, Git"
+    assert "Vim" in evidence["Vim"]
+    assert all(quote in text and 8 <= len(quote) <= 200 for quote in evidence.values())
+
+
+def test_f2_1_long_line_evidence_is_bounded_and_verbatim() -> None:
+    text = "alpha " * 60 + "Python " + "omega " * 60
+    data = _one_call(text, skills=[{"raw": "Python", "evidence": "Fabricated quote"}])
+    quote = data.skills[0].evidence
+    assert quote in text and "Python" in quote and 8 <= len(quote) <= 200
+
+
+def test_f2_1_bad_items_are_dropped_or_repaired_one_by_one() -> None:
+    line = "Backend Developer at Example, 06/2022 to present"
+    text = f"Skills: Python.\n{line}\nEnglish: native speaker\n"
+    data = _one_call(
+        text,
+        headline="Invented headline",
+        skills=[
+            {"raw": "Python", "evidence": "Skills: Python.", "level": "nâng cao"},
+            {"raw": "Python"},
+            "not an object",
+        ],
+        experiences=[
+            {"title": "Dev", "evidence": line, "start": "2022-13", "end": "present"},
+            {"title": "Dev", "evidence": line.upper(), "start": "06/2022"},
+            {"title": "Fake", "evidence": "Ten years leading a space programme"},
+        ],
+        education=[{"degree": "unknown", "evidence": "Skills: Python."}],
+        languages=[{"name": "English", "evidence": "English: native speaker"}],
+    )
+    assert data.headline is None
+    assert [(item.raw, item.level) for item in data.skills] == [("Python", None)]
+    assert [(e.evidence, e.start, e.end) for e in data.experiences] == [
+        (line, None, "present"),
+        (line, None, None),
+    ]
+    assert data.education == [] and len(data.languages) == 1
+
+
+def test_f2_1_skills_used_in_jobs_and_projects_are_added_when_grounded() -> None:
+    job = "Backend Developer at Example"
+    text = f"Skills: Python.\n{job}\n- Built tools with Flask and MySQL.\n" + "x " * 99
+    data = _one_call(
+        text,
+        skills=[{"raw": "Python", "evidence": "Skills: Python."}],
+        total_years="7",
+        experiences=[
+            {
+                "title": "Dev",
+                "evidence": text[text.index(job) :].rstrip(),  # Dài hơn 200 ký tự.
+                "skills_used": ["python", "Flask", "Kubernetes"],
+            }
+        ],
+        projects=[
+            {"name": "Tools", "evidence": job, "skills_used": ["MySQL", "Flask"]}
+        ],
+    )
+    assert data.total_years is None and data.experiences[0].evidence == job
+    assert [item.raw for item in data.skills] == ["Python", "Flask", "MySQL"]
+    assert all(item.evidence in text for item in data.skills)
+
+
+def test_f2_1_logs_only_the_number_of_dropped_items(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _one_call(
+        "Skills: Python.",
+        skills=[
+            {"raw": "Python", "evidence": "Skills: Python."},
+            {"raw": "SecretTool", "evidence": "Skills: Python."},
+        ],
+    )
+    out = capsys.readouterr().out
+    assert '"dropped_items": 1' in out and "SecretTool" not in out
+
+
+@pytest.mark.parametrize(
+    ("cut", "calls"), [(1, 1), (2, 2)], ids=["final brace", "deeper cut"]
+)
+def test_f2_2_only_a_missing_final_brace_is_closed(cut: int, calls: int) -> None:
+    text = "Skills: Python."
+    full = _response("Python", text)
+    result, fake = _extract_fake(text, [full[:-cut] + "\n\t\t", full])
+    assert result.valid and len(fake.calls) == calls
 
 
 @pytest.mark.slow

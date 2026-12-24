@@ -4,7 +4,7 @@
 - **Use case:** UC03, UC04
 - **Phụ trách:** Tú (F4.2, F4.5), Cảnh (F4.1, F4.4 phần UI/API), Hưng (F4.3 qua F2.3)
 - **Thư mục code:** `core/jd/`
-- **Phụ thuộc:** `core/llm`, M3, prompt `prompts/jd_analysis_v1.md`, schema `schemas/jd_requirements.schema.json`
+- **Phụ thuộc:** `core/llm`, M3, prompt `prompts/jd_analysis_v2.md`, schema `schemas/jd_requirements.schema.json`
 
 ## 1. Mục đích
 
@@ -30,7 +30,7 @@ def build_queries(jd_id: str, version: int) -> list[Query]: ...   # F4.5
 
 ### F4.2 — Tách yêu cầu bằng LLM (P1)
 - **Đầu vào:** JD text. **Đầu ra:** `JDRequirement[]` đúng `schemas/jd_requirements.schema.json`.
-- **Prompt:** `P-JD` (`prompts/jd_analysis_v1.md`), nhiệt độ 0, JSON mode, retry như F2.2.
+- **Prompt:** `P-JD` (`prompts/jd_analysis_v2.md`), nhiệt độ 0, JSON mode, retry như F2.2.
 - **Quy tắc nguyên tử:** mỗi yêu cầu một kỹ năng hoặc một điều kiện. "3+ năm React hoặc Vue" → một yêu cầu `type=skill`, `text` giữ nguyên, `skill_id=react`, `alt_skill_ids=[vue]`. "Thành thạo Python, Django" → hai yêu cầu. `type ∈ {skill, experience, education, language, certification, other}`; `priority ∈ {must, nice}`: từ "bắt buộc", "yêu cầu", "must", "required" → `must`; "ưu tiên", "là lợi thế", "nice to have", "preferred", "plus" → `nice`; không rõ → `must` cho mục "Yêu cầu", `nice` cho mục "Ưu tiên". `weight` mặc định: must = 3, nice = 1. `source_quote` là câu gốc trong JD.
 - **AC:**
   - AC4.2.1a FakeLLM trả `expected/jd_backend_requirements.json` → kết quả validate schema và có đủ 9 yêu cầu `r1`–`r9`, kể cả `r9` ("Ưu tiên ứng viên nam", `type=other`). Không kiểm `excluded_reason` ở bước này.

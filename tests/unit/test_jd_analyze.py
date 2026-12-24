@@ -268,7 +268,7 @@ def test_f4_2_api_allows_explicit_fake_transport_injection(
         analyzed = client.post(f"/api/v1/jds/{created.json()['jd_id']}/analyze")
 
     assert analyzed.status_code == 200
-    assert analyzed.json()["meta"]["prompt_version"] == "jd_analysis@1"
+    assert analyzed.json()["meta"]["prompt_version"] == "jd_analysis@2"
     assert "prompt_version" not in analyzed.json()["data"]
     assert (
         next(
@@ -279,6 +279,25 @@ def test_f4_2_api_allows_explicit_fake_transport_injection(
         == "gender"
     )
     assert fake.calls
+
+
+def test_f4_2_experience_with_a_named_skill_becomes_a_skill(
+    db: SessionFactories,
+) -> None:
+    raw = _raw_expected()
+    item = next(row for row in raw["requirements"] if "Python" in row["text"])
+    item["type"] = "experience"
+    result = analyze_jd(
+        _seed_jd(db),
+        sessions=db.app_sessions,
+        taxonomy=_taxonomy(db),
+        settings=_settings(),
+        transport=FakeLLM({"jd_analysis": json.dumps(raw, ensure_ascii=False)}),
+    )
+    found = next(
+        row for row in result.data.requirements if row.req_id == item["req_id"]
+    )
+    assert (found.type, found.skill_id, found.min_years) == ("skill", "python", 3)
 
 
 @pytest.mark.slow
