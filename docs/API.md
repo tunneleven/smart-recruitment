@@ -104,6 +104,8 @@ Lỗi: `jd_too_short` (422), `jd_too_long` (422), `jd_version_locked` (409), `no
  "filters": {"min_total_years": null, "lang": null, "skill_ids_any": []}}
 ```
 
+Đầu ra LLM được cache theo từng CV (F5.10): chạy lại cùng CV, JD version, model và prompt thì không gọi LLM và `tokens` là 0; truy xuất, bộ lọc và điểm cuối vẫn tính lại.
+
 `method ∈ {tfidf, dense, hybrid_ce, hybrid_ce_llm, hybrid_ce_llm_api, all}`. Với `all`, kết quả `GET /screenings/{run_id}` có `{"runs": {"tfidf": run_id_a, ...}}`.
 
 `GET /screenings/{run_id}` → `200`

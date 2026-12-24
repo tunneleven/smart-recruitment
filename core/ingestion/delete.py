@@ -13,6 +13,7 @@ from core.db.models import (
     ExtractedCV,
     Feedback,
     Label,
+    LLMCacheEntry,
     MatchResult,
     RequirementScore,
 )
@@ -99,6 +100,7 @@ def delete_cv(
 
         # Thứ tự theo khóa ngoại: con trước, cha sau.
         purge(Feedback.cv_id)
+        purge(LLMCacheEntry.cv_id)
         purge(RequirementScore.cv_id)
         report.results = purge(MatchResult.cv_id)
         report.labels = purge(Label.cv_id)

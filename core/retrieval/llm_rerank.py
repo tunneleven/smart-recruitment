@@ -7,7 +7,7 @@ và yêu cầu model không chấm không bao giờ được tự cho điểm.
 
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, Literal
 
@@ -23,6 +23,8 @@ from core.llm.client import (
     TokenUsage,
     complete_json,
 )
+from core.llm.prompts import load_prompt
+from core.retrieval.cache import LLMCache, cache_key
 
 PROMPT_ID = "rerank"
 _PROMPTS = Path(__file__).resolve().parents[2] / "prompts"
@@ -255,6 +257,8 @@ def rerank_llm(
     paid_transport: AccountedTransport | None = None,
     run_id: str | None = None,
     expected_prompt_hashes: dict[str, str] | None = None,
+    cache: LLMCache | None = None,
+    cache_scope: Mapping[str, Any] | None = None,
 ) -> LLMRerank:
     """F5.7 — Chấm mọi yêu cầu không bị loại của một CV; lỗi hẳn ném `LLMError`."""
     scoring = [item for item in requirements if item.excluded_reason is None]
@@ -292,15 +296,37 @@ def rerank_llm(
             ensure_ascii=False,
         ),
     )
+    variables = {
+        "rubric": rubric_text(),
+        "fewshot": _fewshot(),
+        "requirements_json": requirements_json,
+        "top_chunks_of_cv": cv_text,
+    }
+    schema = _reply_schema(req_ids, chunk_ids)
+    key = None
+    if cache is not None:
+        prompt = load_prompt(PROMPT_ID, expected_hashes=expected_prompt_hashes)
+        messages = prompt.render(variables)
+        api = settings.llm_mode == "api"
+        key = cache_key(
+            PROMPT_ID,
+            cv_id,
+            dict(cache_scope or {}),
+            settings.llm_mode,
+            settings.llm_api_model if api else settings.llm_model,
+            prompt.prompt_version,
+            prompt.prompt_hash,
+            messages.system,
+            messages.user,
+            schema.model_json_schema(),
+        )
+        if (stored := cache.get(key)) is not None:
+            # Không tốn lượt gọi nào nên usage để trống.
+            return LLMRerank(**stored, usage=TokenUsage())
     result = complete_json(
         PROMPT_ID,
-        {
-            "rubric": rubric_text(),
-            "fewshot": _fewshot(),
-            "requirements_json": requirements_json,
-            "top_chunks_of_cv": cv_text,
-        },
-        _reply_schema(req_ids, chunk_ids),
+        variables,
+        schema,
         settings=settings,
         source=source,
         transport=transport,
@@ -310,7 +336,7 @@ def rerank_llm(
         cv_id=cv_id,
     )
     scores = _parse(result.data.requirements, req_ids, set(chunk_ids))
-    return LLMRerank(
+    reranked = LLMRerank(
         requirements=[
             scores.get(req_id)
             or LLMScore(
@@ -328,3 +354,7 @@ def rerank_llm(
         prompt_hash=result.prompt_hash,
         usage=result.usage,
     )
+    # Đầu ra thiếu yêu cầu không được giữ lại: lượt sau còn cơ hội chấm đủ.
+    if cache is not None and key is not None and not reranked.incomplete:
+        cache.put(key, cv_id, reranked.model_dump(mode="json", exclude={"usage"}))
+    return reranked

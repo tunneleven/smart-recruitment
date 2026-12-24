@@ -250,7 +250,8 @@ erDiagram
 | MatchResult | run_id, cv_id, rank, final_score, stage_scores, flags[], summary | `schemas/match_result.schema.json` |
 | RequirementScore | run_id, cv_id, req_id, score, status, evidence[], verified, reason | Nằm trong MatchResult.requirements khi trả API |
 | Label | cv_id, jd_id, annotator, grade, note, is_final, split | `schemas/label.schema.json` |
-| Feedback | run_id, cv_id, agree, note, created_at | |
+| Feedback | run_id, cv_id, agree, note, created_at | Một bản ghi cho mỗi (run_id, cv_id) |
+| LLMCacheEntry | key, cv_id, data, created_at | F5.10: đầu ra LLM theo CV; key là hash của đầu vào, model, prompt; xóa cùng CV |
 
 Khóa ID: `cv_` + 8 ký tự hex đầu của SHA-256 nội dung file gốc (tránh trùng tuyệt đối); `jd_` + số tăng; `req_` = `r1`, `r2`… trong một jd_version; `chunk_id` = `<cv_id>#<số thứ tự>`; `run_id` = `run_<yyyymmdd>_<số>`.
 

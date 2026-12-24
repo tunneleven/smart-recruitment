@@ -308,6 +308,16 @@ class RequirementScore(Base):
     reason: Mapped[str | None] = mapped_column(Text)
 
 
+class LLMCacheEntry(Base):
+    """F5.10 — Đầu ra LLM của một CV; khóa là hash đầu vào, model và prompt."""
+
+    __tablename__ = "llm_cache"
+    key: Mapped[str] = mapped_column(primary_key=True)
+    cv_id: Mapped[str] = mapped_column(ForeignKey("candidate_cv.cv_id"), index=True)
+    data: Mapped[dict[str, Any]] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(_UTCDateTime(), default=_utc_now)
+
+
 class Label(Base):
     """F8.2–F8.7 — Nhãn CV–JD, kèm nguồn gốc nếu dùng giám khảo."""
 
