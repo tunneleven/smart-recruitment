@@ -40,6 +40,9 @@ services:
     command: [streamlit, run, app/Home.py, --server.address=0.0.0.0, --server.headless=true, --browser.gatherUsageStats=false]
     environment:
       API_BASE_URL: http://api:8000/api/v1
+    volumes:
+      # Trang Đánh giá chỉ đọc bảng kết quả.
+      - ./reports:/app/reports:ro
     ports:
       - "127.0.0.1:8501:8501"
     depends_on:
