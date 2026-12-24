@@ -382,6 +382,8 @@ def test_ac7_4_3_answer_has_no_cv_id_outside_the_context(env) -> None:
 def test_f7_4_miscopied_cv_id_in_text_is_corrected() -> None:
     answer = _check(_claim(text="cv_0a1b2c1 làm React."))
     assert answer.claims[0].text == f"{CV1} làm React."
+    cut = _check(_claim(text=f"{CV1} (cv_0a1b2c0) làm React."))
+    assert cut.claims[0].text == f"{CV1} ({CV1}) làm React."
 
 
 def test_f7_4_tolerant_items_and_verified_quotes() -> None:

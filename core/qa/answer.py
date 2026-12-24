@@ -111,14 +111,14 @@ def _source(item: object, context: dict[str, ContextChunk]) -> ContextChunk | No
 
 def _own_ids(text: str, cited: set[str], known: set[str]) -> str | None:
     """AC7.4.3 — Chỉ cho nhắc CV được trích; sửa mã chép sai, còn lại bỏ ý."""
-    for found in set(_CV_ID.findall(text)):
-        if found in cited:
-            continue
+    fixed: dict[str, str] = {}
+    for found in set(_CV_ID.findall(text)) - cited:
         near = [cv for cv in cited if Levenshtein.distance(found, cv) <= 2]
         if found in known or len(near) != 1:
             return None
-        text = text.replace(found, near[0])
-    return text
+        fixed[found] = near[0]
+    # Thay theo cả mã: mã cụt không được sửa lan vào mã đúng bên cạnh.
+    return _CV_ID.sub(lambda match: fixed.get(match[0], match[0]), text)
 
 
 def _find_quote(
