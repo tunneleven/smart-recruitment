@@ -12,6 +12,7 @@ class Query(BaseModel):
     """F5.2, F5.3 — Truy vấn của một yêu cầu; HyDE chưa có (B06)."""
 
     req_id: str
+    text: str
     text_query: str
     weight: int
 
@@ -38,6 +39,11 @@ def build_queries(
         unique = {term.casefold(): term for term in reversed(terms)}
         ordered = [term for term in terms if unique.pop(term.casefold(), None)]
         queries.append(
-            Query(req_id=item.req_id, text_query=" ".join(ordered), weight=item.weight)
+            Query(
+                req_id=item.req_id,
+                text=item.text,
+                text_query=" ".join(ordered),
+                weight=item.weight,
+            )
         )
     return queries
