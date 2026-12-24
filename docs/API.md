@@ -64,6 +64,17 @@ Lỗi: `404 cv_not_found`, `503 delete_failed` (một kho lỗi giữa chừng; 
 
 `status`, `source` là của CV; `valid`, `model`, `prompt_version` là của lượt trích xuất mới nhất (`created_at` giảm dần, rồi ID giảm dần). Không trả nội dung CV hay dữ liệu trích xuất. Tính hợp lệ lấy từ `valid`, không suy ra từ `model` hoặc `prompt_version`. Lỗi: `404 cv_not_found`, `404 extraction_not_found`.
 
+`GET /cvs/{cv_id}/contact` (header bắt buộc `X-Confirm: yes`) → `200`, kèm `Cache-Control: no-store`
+
+```json
+{"cv_id": "cv_3f2a9c1b",
+ "contact": {"name": ["..."], "email": ["..."], "phone": ["..."], "address": ["..."], "url": ["..."]}}
+```
+
+Chỉ giải mã PIIMap của đúng CV này và chỉ các loại dùng để liên hệ (`name`, `email`, `phone`, `address`, `url`); loại không có thì không xuất hiện. `[SENSITIVE]`, `[DOB]`, `[ID]`, `[PERSON]` không bao giờ được giải mã qua API. Mỗi lượt truy cập CV có thật ghi một dòng log `pii_access actor=recruiter cv_id=... ts=...`, không ghi giá trị (demo một người dùng nên `actor` cố định).
+
+Lỗi: `400 confirmation_required`, `404 cv_not_found`, `404 contact_not_found` (không có gì được lưu), `503 contact_unavailable` (sai khóa hoặc kho PII lỗi), `503 database_unavailable`.
+
 `GET /cvs/{cv_id}` → `200`
 
 ```json
