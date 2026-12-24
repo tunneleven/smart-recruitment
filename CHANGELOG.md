@@ -67,3 +67,4 @@
 - F2.6: fallback bằng rule ưu tiên mục Kỹ năng và ước lượng `total_years` (`fallback_min@2`).
 - F3.3, F3.4: đồ thị quan hệ kỹ năng và gợi ý kỹ năng mới (`GET /skills/suggestions`).
 - F7.5: chặn câu hỏi nhạy cảm trước khi gọi LLM.
+- F5.6: `RERANK_URL` cho phép chạy cross-encoder bằng llama-server của nhóm, không cần `torch`.

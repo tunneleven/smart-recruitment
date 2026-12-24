@@ -16,6 +16,7 @@ _DEFAULTS = {
     "llm_api_model": None,
     "embed_model": "BAAI/bge-m3",
     "rerank_model": "BAAI/bge-reranker-v2-m3",
+    "rerank_url": None,
     "vector_db": "qdrant",
     "qdrant_url": "http://localhost:6333",
     "db_url": "sqlite:///data/app.db",

@@ -1,10 +1,12 @@
 """T47 — Cross-encoder rerank (M-C)."""
 
+import json
 from collections.abc import Sequence
 
+import httpx
 import pytest
 
-from core.models.reranker import TransformersCrossEncoder
+from core.models.reranker import LlamaServerCrossEncoder, TransformersCrossEncoder
 from core.retrieval.aggregate import CVCandidate
 from core.retrieval.cross_encoder import rerank_cross_encoder
 from core.retrieval.queries import Query
@@ -81,3 +83,40 @@ def test_f5_6_real_model_prefers_the_relevant_chunk() -> None:
         ]
     )
     assert 0 <= unrelated < relevant <= 1
+
+
+def _server(reply) -> LlamaServerCrossEncoder:
+    client = httpx.Client(transport=httpx.MockTransport(reply))
+    return LlamaServerCrossEncoder("http://localhost:11436/", client=client)
+
+
+def test_f5_6_server_scores_return_in_pair_order() -> None:
+    logits = {"a": 0.0, "b": 100.0, "c": -100.0}
+    requests: list[dict] = []
+
+    def reply(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        requests.append(body)
+        rows = [
+            {"index": index, "relevance_score": logits[text]}
+            for index, text in enumerate(body["documents"])
+        ]
+        # Server trả theo điểm giảm dần, không theo thứ tự gửi.
+        rows.sort(key=lambda row: -row["relevance_score"])
+        return httpx.Response(200, json={"results": rows})
+
+    scores = _server(reply).predict([("q1", "c"), ("q2", "a"), ("q1", "b")])
+
+    assert scores == pytest.approx([0.0, 0.5, 1.0], abs=1e-9)
+    assert [row["documents"] for row in requests] == [["c", "b"], ["a"]]
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [[], [{"index": 1, "relevance_score": 1}], [{"index": 0}], "secret"],
+)
+def test_f5_6_server_bad_reply_is_rejected_without_leaking(rows: object) -> None:
+    model = _server(lambda request: httpx.Response(200, json={"results": rows}))
+    with pytest.raises(ValueError, match="reranker") as caught:
+        model.predict([("q", "secret")])
+    assert "secret" not in str(caught.value)

@@ -316,6 +316,7 @@ qua model local `bge-m3` của Ollama, với `tokenizer.json` của cùng model 
 | `LLM_API_MODEL` | rỗng | Model khi `LLM_MODE=api` |
 | `EMBED_MODEL` | `BAAI/bge-m3` | |
 | `RERANK_MODEL` | `BAAI/bge-reranker-v2-m3` | |
+| `RERANK_URL` | (trống) | llama-server của nhóm chạy bản GGUF của `RERANK_MODEL` với `--reranking`; chỉ nhận văn bản đã ẩn danh. Trống thì dùng `torch`/`transformers` nếu đã cài. |
 | `VECTOR_DB` | `qdrant` | `qdrant` hoặc `chroma` |
 | `DB_URL` | `sqlite:///data/app.db` | |
 | `PII_DB_URL` | `sqlite:///data/pii/pii.db` | CSDL riêng cho PIIMap |

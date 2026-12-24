@@ -37,6 +37,8 @@ class Settings(BaseSettings):
     llm_api_key: SecretStr | None = Field(default=None, repr=False, exclude=True)
     embed_model: str = "BAAI/bge-m3"
     rerank_model: str = "BAAI/bge-reranker-v2-m3"
+    # F5.6 — llama-server chạy model trên; trống thì dùng torch/transformers nếu có.
+    rerank_url: str | None = None
     vector_db: Literal["qdrant", "chroma"] = "qdrant"
     qdrant_url: str = "http://localhost:6333"
     db_url: str = "sqlite:///data/app.db"

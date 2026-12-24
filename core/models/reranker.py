@@ -1,10 +1,14 @@
-"""F5.6 — Cross-encoder chạy trên máy, chỉ nạp thư viện nặng khi dùng."""
+"""F5.6 — Cross-encoder: qua llama-server của nhóm, hoặc thư viện trên máy."""
 
 from collections.abc import Sequence
 from importlib import import_module
 from importlib.util import find_spec
+from math import exp, isfinite
 from threading import Lock
 from typing import Any, Protocol
+
+import httpx
+from pydantic import BaseModel, ValidationError
 
 _MAX_LENGTH = 1024
 
@@ -15,6 +19,71 @@ class CrossEncoder(Protocol):
     def predict(self, pairs: Sequence[tuple[str, str]]) -> list[float]:
         """F5.6 — Chấm một lô cặp."""
         ...
+
+
+class _RerankItem(BaseModel):
+    index: int
+    relevance_score: float
+
+
+class _RerankResponse(BaseModel):
+    results: list[_RerankItem]
+
+
+class LlamaServerCrossEncoder:
+    """F5.6 — Gọi `/v1/rerank` của llama-server do nhóm tự chạy (GGUF của model)."""
+
+    def __init__(
+        self,
+        base_url: str,
+        *,
+        timeout: float = 120.0,
+        client: httpx.Client | None = None,
+    ) -> None:
+        self._endpoint = f"{base_url.rstrip('/')}/v1/rerank"
+        self._timeout = timeout
+        self._client = client
+
+    def predict(self, pairs: Sequence[tuple[str, str]]) -> list[float]:
+        """F5.6 — Gom theo yêu cầu; server trả logit nên lấy sigmoid tại đây."""
+        groups: dict[str, list[int]] = {}
+        for position, (query, _) in enumerate(pairs):
+            groups.setdefault(query, []).append(position)
+        scores: dict[int, float] = {}
+        client = self._client or httpx.Client(timeout=self._timeout, trust_env=False)
+        try:
+            for query, positions in groups.items():
+                response = client.post(
+                    self._endpoint,
+                    json={
+                        "query": query,
+                        "documents": [pairs[position][1] for position in positions],
+                    },
+                    follow_redirects=False,
+                )
+                response.raise_for_status()
+                try:
+                    items = _RerankResponse.model_validate_json(
+                        response.content
+                    ).results
+                except ValidationError:
+                    # Không kèm phản hồi: có thể chứa văn bản CV.
+                    raise ValueError("phản hồi reranker không hợp lệ") from None
+                if sorted(item.index for item in items) != list(range(len(positions))):
+                    raise ValueError("số điểm reranker trả về không khớp đầu vào")
+                for item in items:
+                    if not isfinite(item.relevance_score):
+                        raise ValueError("điểm reranker không hợp lệ")
+                    scores[positions[item.index]] = _sigmoid(item.relevance_score)
+        finally:
+            if self._client is None:
+                client.close()
+        return [scores[position] for position in range(len(pairs))]
+
+
+def _sigmoid(value: float) -> float:
+    bounded = max(-60.0, min(60.0, value))
+    return 1 / (1 + exp(-bounded))
 
 
 def local_reranker_installed() -> bool:

@@ -20,7 +20,11 @@ from core.db.session import SessionFactories
 from core.explain.table import build_table
 from core.ingestion.pipeline import IngestionPipeline
 from core.jd.versioning import JDRequirementInput, get_version
-from core.models.reranker import TransformersCrossEncoder, local_reranker_installed
+from core.models.reranker import (
+    LlamaServerCrossEncoder,
+    TransformersCrossEncoder,
+    local_reranker_installed,
+)
 from core.retrieval.screening import (
     ALL_METHODS,
     ScreeningDeps,
@@ -74,7 +78,9 @@ def get_screening_deps(request: Request) -> ScreeningDeps:
     if not isinstance(pipeline, IngestionPipeline):
         pipeline = None
     reranker = getattr(state, "reranker", None)
-    if reranker is None and local_reranker_installed():
+    if reranker is None and settings.rerank_url:
+        reranker = state.reranker = LlamaServerCrossEncoder(settings.rerank_url)
+    elif reranker is None and local_reranker_installed():
         reranker = state.reranker = TransformersCrossEncoder(settings.rerank_model)
     return ScreeningDeps(
         sessions=get_db(request).app_sessions,
