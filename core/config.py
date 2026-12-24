@@ -21,6 +21,10 @@ EVAL_STABILITY_CVS = 20
 EVAL_STABILITY_REPEATS = 3
 # F9.4 — số giải thích lấy mẫu cho giám khảo chấm claim correctness.
 EVAL_CLAIM_SAMPLE = 50
+# F9.6 — bootstrap theo JD cho khoảng tin cậy và kiểm định paired.
+EVAL_BOOTSTRAP_RESAMPLES = 10_000
+EVAL_CONFIDENCE = 0.95
+EVAL_SIGNIFICANCE_LEVEL = 0.05
 
 
 class Settings(BaseSettings):
