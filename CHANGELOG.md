@@ -78,3 +78,9 @@
 - F5.7: `LLM_RERANK_PERMUTATIONS` > 1 đổi thứ tự yêu cầu và lấy trung bình điểm.
 - T60–T64: giao diện Sàng lọc, Kết quả, Hỏi đáp, Gán nhãn, Đánh giá, Quản trị; chế độ mẫu `MOCK=1`.
 - F8.6: D1 chỉ tách theo JD, CV dùng chung (`d1_split_v3.json`, giữ cách chia JD của v2); val từ 123 lên 1.497 cặp, test từ 143 lên 1.645 cặp.
+- T53 (F9.1, F5.7): `eval.run` chạy M-C, M-D qua `run_screening` với JD đã chốt, đo Recall@N; thêm cấu hình và `eval.stability`.
+- T54 (F9.3, F9.4): báo cáo giây, token, chi phí mỗi CV và độ trung thực trích dẫn; `eval.claim_review` lấy mẫu giải thích.
+- T72 (F9.6): khoảng tin cậy bootstrap theo JD và kiểm định paired trong `eval.report`.
+- T71 (F9.8): `eval.errors` xuất các cặp xếp sai lớn nhất kèm số phản hồi.
+- T70 (F9.5): kiểm tra phản thực tế đổi tên trên kho tạm.
+- F9.1–F9.8: API `/api/v1/eval`.
