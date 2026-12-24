@@ -2,9 +2,10 @@
 
 import re
 from datetime import UTC, datetime
-from typing import Annotated, Literal
+from typing import Annotated, Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, StringConstraints
+from pydantic.config import JsonDict
 from sqlalchemy import delete
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -12,7 +13,12 @@ from core.config import Settings
 from core.db.models import JDAnalysis, JDRequirement, JobDescription
 from core.explain.verify import verify_quote
 from core.extraction.normalize_skills import normalize_skills, skill_labels
-from core.llm.client import CompletionTransport, LLMResult, complete_json
+from core.llm.client import (
+    OLLAMA_FORMAT_KEY,
+    CompletionTransport,
+    LLMResult,
+    complete_json,
+)
 from core.models.embedding import Embedder
 from core.schemas import JDRequirements
 from core.skills.taxonomy import SkillTaxonomy
@@ -21,6 +27,41 @@ Priority = Literal["must", "nice"]
 RequirementType = Literal[
     "skill", "experience", "education", "language", "certification", "other"
 ]
+
+
+# Schema rút gọn mà Ollama biên dịch được: giữ model đúng cấu trúc danh sách và chặn
+# danh sách dài vô ích khi JD có nhiều đoạn giới thiệu công ty.
+_MAX_REQUIREMENTS = 25
+_OLLAMA_FORMAT: JsonDict = {
+    "type": "object",
+    "properties": {
+        "requirements": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": _MAX_REQUIREMENTS,
+            "items": {
+                "type": "object",
+                "properties": {
+                    "req_id": {"type": "string"},
+                    "type": {"type": "string", "enum": [*get_args(RequirementType)]},
+                    "text": {"type": "string"},
+                    "source_quote": {"type": "string"},
+                    "min_years": {"type": ["number", "null"]},
+                    "priority": {"type": "string", "enum": [*get_args(Priority)]},
+                },
+                "required": [
+                    "req_id",
+                    "type",
+                    "text",
+                    "source_quote",
+                    "min_years",
+                    "priority",
+                ],
+            },
+        }
+    },
+    "required": ["requirements"],
+}
 
 
 class RawJDRequirement(BaseModel):
@@ -38,7 +79,11 @@ class RawJDRequirement(BaseModel):
 class RawJDAnalysis(BaseModel):
     """F4.2 — JSON nguyên bản từ P-JD trước kiểm tra bằng chứng."""
 
-    model_config = ConfigDict(extra="forbid", strict=True)
+    model_config = ConfigDict(
+        extra="forbid",
+        strict=True,
+        json_schema_extra={OLLAMA_FORMAT_KEY: _OLLAMA_FORMAT},
+    )
     requirements: list[RawJDRequirement] = Field(min_length=1)
 
 

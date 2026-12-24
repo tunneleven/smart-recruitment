@@ -6,7 +6,7 @@ models:
   embedding: BAAI/bge-m3
   cross_encoder: BAAI/bge-reranker-v2-m3
   llm: "qwen3:4b"
-prompt_versions: {jd_analysis: 2, rerank: 1}
+prompt_versions: {jd_analysis: 3, rerank: 1}
 params:
   top_n: 20
   top_n_llm: 20

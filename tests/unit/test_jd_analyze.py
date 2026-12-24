@@ -16,9 +16,9 @@ from core.config import Settings
 from core.db.models import Base, JDAnalysis, JDRequirement
 from core.db.session import SessionFactories, create_session_factories
 from core.extraction.normalize_skills import normalize_skills
-from core.jd.analyze import JDAnalysisError, RawJDAnalysis, analyze_jd
+from core.jd.analyze import JDAnalysisError, RawJDAnalysis, RawJDRequirement, analyze_jd
 from core.jd.create import create_jd
-from core.llm.client import LLMResult, TokenUsage
+from core.llm.client import OLLAMA_FORMAT_KEY, LLMResult, TokenUsage
 from core.skills.taxonomy import SkillTaxonomy
 from tests.fakes.llm import FakeLLM
 
@@ -268,7 +268,7 @@ def test_f4_2_api_allows_explicit_fake_transport_injection(
         analyzed = client.post(f"/api/v1/jds/{created.json()['jd_id']}/analyze")
 
     assert analyzed.status_code == 200
-    assert analyzed.json()["meta"]["prompt_version"] == "jd_analysis@2"
+    assert analyzed.json()["meta"]["prompt_version"] == "jd_analysis@3"
     assert "prompt_version" not in analyzed.json()["data"]
     assert (
         next(
@@ -298,6 +298,51 @@ def test_f4_2_experience_with_a_named_skill_becomes_a_skill(
         row for row in result.data.requirements if row.req_id == item["req_id"]
     )
     assert (found.type, found.skill_id, found.min_years) == ("skill", "python", 3)
+
+
+def test_f4_2_model_output_is_held_to_a_bounded_list() -> None:
+    schema = RawJDAnalysis.model_json_schema()[OLLAMA_FORMAT_KEY]
+    rows = schema["properties"]["requirements"]
+    assert schema["required"] == ["requirements"] and rows["maxItems"] == 25
+    assert set(rows["items"]["required"]) == set(RawJDRequirement.model_fields)
+
+
+@pytest.mark.slow
+def test_f4_2_real_model_finds_requirements_behind_company_text(
+    db: SessionFactories,
+) -> None:
+    from core.llm.client import OllamaTransport
+
+    settings = Settings(_env_file=None, pii_key="synthetic-fixture")
+    boilerplate = (
+        "We offer flexible work, healthcare including dental and vision, paid time "
+        "off, parental leave, mentoring and a 401(k) plan. Our group has 90,000 team "
+        "members in over 40 countries and a strong 60-year heritage. "
+    )
+    text = (
+        "Life at Example Group\n" + boilerplate * 8 + "\nMust Haves:\n"
+        "4+ years of software engineering experience\n"
+        "3+ years of experience with Python\nExperience with Docker\n"
+        "EEOC\nExample Group is an Equal Opportunity Employer. Applicants are "
+        "considered without regard to race, age, religion or marital status."
+    )
+    result = analyze_jd(
+        create_jd("Engineer", text, sessions=db.app_sessions).jd_id,
+        sessions=db.app_sessions,
+        taxonomy=_taxonomy(db),
+        settings=settings,
+        transport=OllamaTransport(settings.ollama_url),
+    )
+    found = " | ".join(row.text.casefold() for row in result.data.requirements)
+    assert {"python", "docker"} <= {row.skill_id for row in result.data.requirements}
+    for word in (
+        "healthcare",
+        "paid time",
+        "equal opportunity",
+        "religion",
+        "heritage",
+    ):
+        assert word not in found
 
 
 @pytest.mark.slow

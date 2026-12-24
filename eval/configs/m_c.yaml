@@ -5,7 +5,7 @@ method: hybrid_ce
 models:
   embedding: BAAI/bge-m3
   cross_encoder: BAAI/bge-reranker-v2-m3
-prompt_versions: {jd_analysis: 2, rerank: 1}
+prompt_versions: {jd_analysis: 3, rerank: 1}
 params:
   top_n: 20
   retrieve_top_chunks: 100

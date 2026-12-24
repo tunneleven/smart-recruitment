@@ -1,6 +1,6 @@
 # Version prompt đang dùng. Đổi ở đây, không sửa file prompt cũ.
 extract_cv: 3
-jd_analysis: 2
+jd_analysis: 3
 rerank: 1
 qa: 1
 qa_rewrite: 1

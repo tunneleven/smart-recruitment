@@ -585,7 +585,7 @@ def _route(
             "judge_api_key": None,
         }
     if head == "prompts":
-        return 200, {"active": {"extract_cv": 3, "jd_analysis": 2, "rerank": 1}}
+        return 200, {"active": {"extract_cv": 3, "jd_analysis": 3, "rerank": 1}}
     if head == "jobs":
         return 200, _get_job(parts[1])
     if head == "cvs":
@@ -646,7 +646,7 @@ def _route(
             return 200, {
                 "data": _jd_payload(parts[1], 0),
                 "meta": {
-                    "prompt_version": "jd_analysis@2",
+                    "prompt_version": "jd_analysis@3",
                     "model": "mo-hinh-mau",
                     "created_at": "2026-12-23T10:00:00+00:00",
                 },

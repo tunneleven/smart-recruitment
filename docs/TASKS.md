@@ -369,7 +369,7 @@ Tổng: 85 mục: 65 task agent trong giai đoạn 0–6 (T26 thuộc phần VI)
 - [ ] **T41 — Tách yêu cầu JD và chuẩn hóa kỹ năng JD** `[model thật: AC4.2.3]`
   - **Mục tiêu:** P-JD qua `complete_json`; bỏ yêu cầu có `source_quote` không tìm thấy; gán `weight` mặc định (must 3, nice 1); chuẩn hóa `skill_id`, `alt_skill_ids`; endpoint `POST /jds/{id}/analyze`.
   - **File:** `core/jd/analyze.py`, `tests/unit/test_jd_analyze.py`
-  - **Thực hiện:** F4.2, F4.3, `prompts/jd_analysis_v2.md`
+  - **Thực hiện:** F4.2, F4.3, `prompts/jd_analysis_v3.md`
   - **Phụ thuộc:** T40, T21, T46 (dùng `verify_quote`)
   - **Nghiệm thu:** AC10.2.3 phần JD (bản ghi `JDAnalysis` và `meta.prompt_version` của `/jds/{id}/analyze`), AC4.2.1a (đủ 9 yêu cầu, validate schema), AC4.2.2, AC4.3.1; AC4.2.3 với model thật (`slow`). Việc loại `r9` kiểm ở T42.
   - **Kiểm tra:** `pytest tests/unit/test_jd_analyze.py -q`
@@ -677,7 +677,7 @@ Cần để mọi use case UC01–UC15 dùng được qua giao diện; làm trư
 
 Chỉ làm sau khi có bảng so sánh (Cổng 5), trừ khi được yêu cầu khác.
 
-- [ ] **B06 — HyDE** — F4.5 (phần HyDE, khối `[HYDE_*]` trong `prompts/jd_analysis_v2.md`) · `core/retrieval/queries.py` · phụ thuộc T44 · AC4.5.1, AC4.5.2 · `pytest tests/unit/test_queries_hyde.py -q`
+- [ ] **B06 — HyDE** — F4.5 (phần HyDE, khối `[HYDE_*]` trong `prompts/jd_analysis_v3.md`) · `core/retrieval/queries.py` · phụ thuộc T44 · AC4.5.1, AC4.5.2 · `pytest tests/unit/test_queries_hyde.py -q`
 - [ ] **B13 — Đánh giá trích xuất kỹ năng** — F9.7 (so LLM với rule) · `eval/extraction_eval.py` · phụ thuộc T22, B03, D04 · AC9.7.1; bảng P/R/F1 theo ngôn ngữ cho LLM và cho fallback đầy đủ · `pytest tests/unit/test_extraction_eval.py -q`
 - [ ] **B14 — Ablation** — F9.9 (bỏ BM25, HyDE, từ điển, xác minh trích dẫn) · `eval/ablation.py` · phụ thuộc T53, B06 · AC9.9.1 · `pytest tests/unit/test_ablation.py -q`
 - [ ] **B11 — Mở rộng EXT-OCR và EXT-NLI** `[quyết định: duyệt]` — **⏸ chờ trưởng nhóm duyệt; agent không tự nhận task này.** Chưa có trong tài liệu thiết kế · `core/ingestion/ocr.py`, `eval/ocr_robustness.py`, `core/explain/nli.py` · phụ thuộc T23, T50 · AC-OCR.1, AC-OCR.2 (`specs/ingestion.md`), tỷ lệ `weak_reason` (`specs/explanation.md`) · `pytest tests/unit/test_ocr.py -q`
@@ -710,7 +710,7 @@ Agent ghi vào đây AC `slow` chưa chạy được (xem quy tắc ở đầu f
 | Task | AC | Lý do chưa chạy | Đã chạy (ngày, máy) |
 |---|---|---|---|
 | T22 | AC2.1.2 | Trên CPU chạm timeout 90 giây; đã đạt trên GPU với `extract_cv@3`: recall 100% trên cả 3 fixture. | 24/12/2026, Radeon 780M, qwen3:4b (đạt) |
-| T41 | AC4.2.3 | Trên CPU chạm timeout 90 giây; đã đạt trên GPU với `jd_analysis@2`. | 24/12/2026, Radeon 780M, qwen3:4b (đạt) |
+| T41 | AC4.2.3 | Trên CPU chạm timeout 90 giây; đã đạt trên GPU với `jd_analysis@3`. | 24/12/2026, Radeon 780M, qwen3:4b (đạt) |
 | T44 | AC5.3.1 | Đạt với `bge-m3` thật. | 24/12/2026, Radeon 780M (đạt) |
 | T47 | F5.6 | Điểm khớp README của BAAI (sai số < 0,2 logit) khi llama-server bật `add_sep_token`. | 24/12/2026, Radeon 780M, llama.cpp b13689 (đạt) |
 | T48 | AC5.7.5 | Đạt với `rerank@1`. | 24/12/2026, Radeon 780M, qwen3:4b (đạt) |
