@@ -19,6 +19,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 # F5.7, `docs/EVALUATION.md` §4 — đo độ ổn định: số CV và số lần chạy lại.
 EVAL_STABILITY_CVS = 20
 EVAL_STABILITY_REPEATS = 3
+# F9.4 — số giải thích lấy mẫu cho giám khảo chấm claim correctness.
+EVAL_CLAIM_SAMPLE = 50
 
 
 class Settings(BaseSettings):
@@ -99,6 +101,9 @@ class Settings(BaseSettings):
     judge_api_key: SecretStr | None = Field(default=None, repr=False, exclude=True)
     generator_model: str | None = None
     llm_budget_usd: Decimal | None = None
+    # F9.3 — bảng giá để ước tính chi phí M-D' (USD mỗi triệu token); local = 0.
+    llm_api_price_in_per_mtok: Decimal | None = None
+    llm_api_price_out_per_mtok: Decimal | None = None
 
     @field_validator("pii_key")
     @classmethod

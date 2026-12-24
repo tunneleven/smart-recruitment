@@ -252,6 +252,19 @@ def test_f9_1_hybrid_run_writes_all_files_for_labeled_cvs(env, method: str) -> N
         assert text not in (artifact.path / "env.json").read_text("utf-8")
 
 
+def test_f9_4_counts_quotes_before_verification_filters_them(env) -> None:
+    artifact = run_method(env, "hybrid_ce_llm")
+
+    [event] = [
+        row for row in rows(artifact.path, "log.jsonl") if row["event"] == "jd_ranked"
+    ]
+    # Mỗi CV hai trích dẫn; chỉ "Python backend" có thật, và chỉ trong CV đầu.
+    assert (event["quotes_offered"], event["quotes_verified"]) == (6, 1)
+    assert (event["tokens_in"], event["tokens_out"]) == (300, 60)
+    stored = (artifact.path / "results.jsonl").read_text("utf-8")
+    assert "Kubernetes" not in stored
+
+
 def test_f9_2_recall_uses_the_whole_store_not_only_labeled_cvs(env) -> None:
     artifact = run_method(env, "hybrid_ce", top_n=3)
 

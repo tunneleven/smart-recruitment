@@ -255,4 +255,11 @@ def rank_hybrid(
         "recall_corpus_size": len(corpus),
         "recall_corpus_sha256": canonical_sha256(corpus),
     }
+    price_in = settings.llm_api_price_in_per_mtok
+    price_out = settings.llm_api_price_out_per_mtok
+    if method == "hybrid_ce_llm_api" and price_in is not None and price_out is not None:
+        environment["price_per_mtok"] = {
+            "in": float(price_in),
+            "out": float(price_out),
+        }
     return HybridRanking(results, events, pre_rerank, N, environment)

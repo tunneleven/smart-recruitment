@@ -58,6 +58,8 @@ _DEFAULTS = {
     "judge_model_c": None,
     "generator_model": None,
     "llm_budget_usd": None,
+    "llm_api_price_in_per_mtok": None,
+    "llm_api_price_out_per_mtok": None,
 }
 
 

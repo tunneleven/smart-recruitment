@@ -16,6 +16,8 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from core.schemas import MatchResult, RunConfig, Split
+from eval.cost import COST_COLUMNS, cost_rows, cost_samples
+from eval.faithfulness import citation_faithfulness
 from eval.metrics import RankingMetrics, evaluate_rankings
 
 _CIRCULARITY_WARNING = (
@@ -127,6 +129,15 @@ class _StrictEnvironment(_RunEnvironment):
     snapshot: _Snapshot
 
 
+class _PreRerank(BaseModel):
+    """F9.2 — Top N trước rerank trên kho đầy đủ của M-C, M-D."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    n: Annotated[int, Field(ge=1)]
+    rankings: dict[str, list[str]]
+
+
 class _RunReport:
     """F9.2 — Chỉ giữ dữ liệu đã validate cần để tính một dòng báo cáo."""
 
@@ -139,6 +150,7 @@ class _RunReport:
         rows: Mapping[str, Sequence[MatchResult]],
         metrics: RankingMetrics,
         metadata: object,
+        recall_n: int | None = None,
     ) -> None:
         self.path = path
         self.config = config
@@ -146,6 +158,7 @@ class _RunReport:
         self.rows = rows
         self.metrics = metrics
         self.metadata = metadata
+        self.recall_n = recall_n
 
 
 def _load_json(path: Path) -> object:
@@ -193,6 +206,16 @@ def _load_results(path: Path, config: RunConfig) -> dict[str, list[MatchResult]]
     }
 
 
+def _load_pre_rerank(path: Path) -> tuple[dict[str, list[str]], int] | None:
+    if not path.is_file():
+        return None
+    try:
+        value = _PreRerank.model_validate(_load_json(path))
+    except ValidationError:
+        raise ValueError("pre_rerank.json không hợp lệ") from None
+    return value.rankings, value.n
+
+
 def _read_run(path: Path) -> _RunReport:
     config = _load_config(path / "config.yaml")
     metadata = _load_json(path / "env.json")
@@ -201,11 +224,14 @@ def _read_run(path: Path) -> _RunReport:
     except ValidationError:
         raise ValueError("env.json thiếu qrels hợp lệ") from None
     rows = _load_results(path / "results.jsonl", config)
+    pre = _load_pre_rerank(path / "pre_rerank.json")
     metrics = evaluate_rankings(
         environment.qrels,
         {jd_id: [row.cv_id for row in ranked] for jd_id, ranked in rows.items()},
         dataset=config.dataset,
         ndcg_k=10,
+        pre_rerank=pre[0] if pre else None,
+        recall_n=pre[1] if pre else None,
     )
     return _RunReport(
         path=path,
@@ -214,6 +240,7 @@ def _read_run(path: Path) -> _RunReport:
         rows=rows,
         metrics=metrics,
         metadata=metadata,
+        recall_n=pre[1] if pre else None,
     )
 
 
@@ -318,6 +345,14 @@ def _metric_cell(value: float | None) -> str:
 def _row(run: _RunReport) -> dict[str, str]:
     metrics = run.metrics
     no_llm = run.config.method in {"tfidf", "dense", "hybrid_ce"}
+    costs = cost_samples(run.path, run.config.method).summary()
+
+    def cost_cell(name: str) -> str:
+        if name in costs:
+            return _metric_cell(costs[name][1])
+        # Phương pháp không dùng LLM không tốn token, kể cả run cũ không có log.
+        return _metric_cell(0.0 if no_llm and name != "seconds" else None)
+
     return {
         "Dataset": _DATASET_NAMES[run.config.dataset],
         "Phương pháp": _METHOD_NAMES[run.config.method],
@@ -325,13 +360,46 @@ def _row(run: _RunReport) -> dict[str, str]:
         "P@10": _metric_cell(metrics.precision_at[10]),
         "nDCG@10": _metric_cell(metrics.ndcg),
         "MRR": _metric_cell(metrics.mrr),
-        "Recall@N": "—",
-        "Faithfulness": "—",
+        "Recall@N": _metric_cell(metrics.recall),
+        "Faithfulness": _metric_cell(citation_faithfulness(run.path).value),
         "Δrank": "—",
-        "Giây/CV": "—",
-        "Token/CV": "0.0000 [—, —]" if no_llm else "—",
-        "Chi phí/CV": "0.0000 [—, —]" if no_llm else "—",
+        "Giây/CV": cost_cell("seconds"),
+        "Token/CV": cost_cell("tokens"),
+        "Chi phí/CV": cost_cell("cost_usd"),
     }
+
+
+def _notes(runs: Sequence[_RunReport]) -> list[str]:
+    """F9.2 — Run tương ứng từng dòng, N của Recall@N và số CV LLM lỗi."""
+    lines = ["## Các run", ""]
+    for run in runs:
+        label = (
+            f"{_DATASET_NAMES[run.config.dataset]}, "
+            f"{_METHOD_NAMES[run.config.method]}: `{run.config.name}` "
+            f"(split {run.config.split}, {len(run.qrels)} JD)"
+        )
+        parts = [label]
+        if run.recall_n is not None:
+            parts.append(f"Recall@N với N={run.recall_n} trên kho đầy đủ")
+        failed = sum("llm_failed" in row.flags for r in run.rows.values() for row in r)
+        if failed:
+            total = sum(map(len, run.rows.values()))
+            parts.append(f"LLM lỗi {failed}/{total} CV (xếp cuối)")
+        lines.append("- " + "; ".join(parts) + ".")
+    return [*lines, ""]
+
+
+def _cost_table(runs: Sequence[_RunReport]) -> list[dict[str, str]]:
+    return [
+        row
+        for run in runs
+        for row in cost_rows(
+            _DATASET_NAMES[run.config.dataset],
+            _METHOD_NAMES[run.config.method],
+            run.config.name,
+            cost_samples(run.path, run.config.method),
+        )
+    ]
 
 
 def _markdown_table(
@@ -414,6 +482,20 @@ def generate_report(
             "",
         )
     )
+    costs = _cost_table(runs)
+    markdown.extend(_notes(runs))
+    markdown.extend(
+        (
+            "## Chi phí và độ trễ theo tầng (trung vị và p90 theo JD)",
+            "",
+            *_markdown_table(costs, COST_COLUMNS),
+            "",
+        )
+    )
+    with (output / "cost.csv").open("w", encoding="utf-8", newline="") as destination:
+        writer = csv.DictWriter(destination, COST_COLUMNS, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(costs)
     markdown_path = output / "comparison.md"
     csv_path = output / "comparison.csv"
     markdown_path.write_text("\n".join(markdown), encoding="utf-8")
