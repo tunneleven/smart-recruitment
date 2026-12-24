@@ -190,3 +190,73 @@ def test_ac5_7_5_injected_instruction_does_not_give_full_marks() -> None:
         source="synthetic",
     )
     assert any(row.score < 3 for row in result.requirements)
+
+
+def _pass_reply(scores: dict[str, int]) -> str:
+    return json.dumps(
+        {
+            "requirements": [
+                {
+                    "req_id": req_id,
+                    "score": score,
+                    "evidence": [{"chunk_id": f"{_CV}#1", "quote": f"q{score}"}],
+                    "reason": f"điểm {score}",
+                }
+                for req_id, score in scores.items()
+            ]
+        },
+        ensure_ascii=False,
+    )
+
+
+def test_f5_7_permutations_change_order_and_average_scores() -> None:
+    llm = FakeLLM(
+        {
+            "rerank": [
+                _pass_reply({"r1": 3, "r2": 2, "r3": 1, "r4": 0}),
+                _pass_reply({"r1": 1, "r2": 3, "r3": 1, "r5": 2}),
+            ]
+        },
+        tokens_in=10,
+        tokens_out=2,
+    )
+
+    result = _run(llm, llm_rerank_permutations=2)
+
+    assert len(llm.calls) == 2
+    sent = [
+        [row["req_id"] for row in json.loads(_between(call.user))] for call in llm.calls
+    ]
+    assert sent[1] == sent[0][::-1]
+    rows = {row.req_id: row for row in result.requirements}
+    assert [row.req_id for row in result.requirements] == sent[0]
+    # (3+1)/2, (2+3)/2 làm tròn lên, (1+1)/2; yêu cầu một lượt bỏ sót không tính 0.
+    assert [rows[key].score for key in ("r1", "r2", "r3", "r4", "r5")] == [
+        2,
+        3,
+        1,
+        0,
+        2,
+    ]
+    assert rows["r2"].status == "met" and rows["r2"].reason == "điểm 3"
+    assert [item.quote for item in rows["r1"].evidence] == ["q3", "q1"]
+    assert not rows["r4"].incomplete
+    assert rows["r6"].incomplete and rows["r6"].score == 0
+    assert (result.usage.tokens_in, result.usage.tokens_out) == (20, 4)
+
+
+def test_f5_7_more_permutations_rotate_the_requirements() -> None:
+    llm = _llm(_expected_reply())
+    _run(llm, llm_rerank_permutations=4)
+    orders = {call.user for call in llm.calls}
+    assert len(llm.calls) == 4 and len(orders) == 4
+
+
+def test_f5_7_one_failed_pass_fails_the_cv() -> None:
+    llm = FakeLLM({"rerank": [json.dumps(_expected_reply()), "rác"]})
+    with pytest.raises(LLMError):
+        _run(llm, llm_rerank_permutations=2)
+
+
+def _between(user: str) -> str:
+    return user.split("<requirements>")[1].split("</requirements>")[0].strip()

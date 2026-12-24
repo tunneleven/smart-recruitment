@@ -198,3 +198,14 @@ def test_f5_11_reextraction_wins_over_stale_index_payload(env) -> None:
 def test_f5_11_there_is_no_sensitive_filter(field: str) -> None:
     with pytest.raises(ValidationError):
         Filters.model_validate({field: "x"})
+
+
+def test_f5_10_each_permutation_is_cached(env) -> None:
+    env.deps.settings = env.settings.model_copy(update={"llm_rerank_permutations": 2})
+    first = _run(env, cv_ids=[CV1])
+    assert _calls(env) == 2
+
+    again = _run(env, cv_ids=[CV1])
+
+    assert _calls(env) == 2
+    assert _scores(again) == _scores(first)

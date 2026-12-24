@@ -331,6 +331,7 @@ qua model local `bge-m3` của Ollama, với `tokenizer.json` của cùng model 
 | `RRF_BM25_WEIGHT`, `RRF_DENSE_WEIGHT` | 1.0, 1.0 | F5.4 |
 | `BEST_CHUNKS_PER_REQUIREMENT`, `RERANK_BATCH_SIZE` | 3, 16 | F5.5, F5.6 |
 | `LLM_FULL_CV_MAX_TOKENS`, `LLM_RERANK_MAX_CV_TOKENS` | 1500, 2000 | F5.7 |
+| `LLM_RERANK_PERMUTATIONS` | 1 (1–6) | F5.7: số lượt chấm mỗi CV với thứ tự yêu cầu khác nhau, lấy trung bình (làm tròn .5 lên); số lượt gọi nhân tương ứng |
 | `SCREENING_MAX_N` | 50 | NFR-7 |
 | `COMPARE_QUOTE_MAX_CHARS` | 160 | F6.6 |
 | `FEEDBACK_NOTE_MAX_CHARS` | 2000 | F10.4 |

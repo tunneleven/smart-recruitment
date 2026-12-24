@@ -57,7 +57,7 @@ class Settings(BaseSettings):
     citation_fuzz_threshold: int = 90
     must_have_penalty: float = 0.7
     llm_max_retries: int = 2
-    llm_rerank_permutations: int = 1
+    llm_rerank_permutations: int = Field(default=1, ge=1, le=6)
 
     # F5.4, F5.5 — trọng số danh sách RRF và số chunk giữ cho mỗi (CV, yêu cầu).
     rrf_bm25_weight: float = 1.0

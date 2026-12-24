@@ -558,6 +558,7 @@ def _params(settings: Settings) -> dict[str, Any]:
         "best_chunks_per_requirement",
         "llm_full_cv_max_tokens",
         "llm_rerank_max_cv_tokens",
+        "llm_rerank_permutations",
         "must_have_penalty",
         "citation_fuzz_threshold",
     }
