@@ -127,9 +127,15 @@ def verify_prompt_hashes(expected: Mapping[str, str]) -> None:
 
 
 def load_prompt(
-    prompt_id: str, *, expected_hashes: Mapping[str, str] | None = None
+    prompt_id: str,
+    *,
+    expected_hashes: Mapping[str, str] | None = None,
+    block: str | None = None,
 ) -> PromptTemplate:
-    """F10.2 — Nạp bản active và chỉ lấy các khối SYSTEM/USER chuẩn."""
+    """F10.2 — Nạp bản active và chỉ lấy các khối SYSTEM/USER chuẩn.
+
+    `block="PARSE"` lấy cặp `[PARSE_SYSTEM]`/`[PARSE_USER]` thay cho cặp chuẩn.
+    """
     if not _ID.fullmatch(prompt_id):
         raise PromptError("ID prompt không hợp lệ")
     active = _yaml(_decode(_read("ACTIVE.yaml")))
@@ -163,10 +169,12 @@ def load_prompt(
         for marker in _SECTION.finditer(body)
         if marker[1] or not any(start < marker.start() < end for start, end in guides)
     ]
+    prefix = f"{block}_" if block else ""
+    wanted = {f"{prefix}SYSTEM": "SYSTEM", f"{prefix}USER": "USER"}
     blocks: dict[str, str] = {}
     for index, marker in enumerate(markers):
-        role = marker[1]
-        if role in ("SYSTEM", "USER"):
+        role = wanted.get(marker[1])
+        if role is not None:
             if role in blocks:
                 raise PromptError(f"Khối prompt bị lặp: {key}")
             stop = markers[index + 1].start() if index + 1 < len(markers) else len(body)

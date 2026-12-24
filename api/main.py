@@ -15,6 +15,7 @@ from api.routers import (
     cvs,
     jds,
     labeling,
+    qa,
     screenings,
     skills,
     skills_normalize,
@@ -119,6 +120,7 @@ def create_app(
     api.include_router(jds.router, prefix="/api/v1")
     api.include_router(labeling.router, prefix="/api/v1")
     api.include_router(screenings.router, prefix="/api/v1")
+    api.include_router(qa.router, prefix="/api/v1")
     return api
 
 
