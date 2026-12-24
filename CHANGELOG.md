@@ -90,3 +90,4 @@
 - T60, T63: yêu cầu `streamlit>=1.69`; API và giao diện dùng chung thư mục `reports/`; trang Đánh giá chạy được với API thật.
 - T43: `scripts/prepare_jds.py` làm tiếp các JD còn lại khi model trả kết quả hỏng cho một JD; cuối lượt báo `jds_failed`.
 - T41 (F4.2): prompt `jd_analysis@3` nhắc lại phần cần lấy sau JD, và Ollama bị ràng buộc theo schema danh sách (tối đa 25 yêu cầu); JD nhiều đoạn giới thiệu công ty không còn hết giờ hay lấy phúc lợi làm yêu cầu.
+- F4.2: Không còn bỏ sót yêu cầu JD khi model rút gọn trích dẫn bằng dấu ba chấm hoặc chỉ trích tên kỹ năng ngắn (`Git`, `C#`).

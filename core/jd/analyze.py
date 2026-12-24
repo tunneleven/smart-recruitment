@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from core.config import Settings
 from core.db.models import JDAnalysis, JDRequirement, JobDescription
-from core.explain.verify import verify_quote
+from core.explain.verify import MIN_QUOTE_LENGTH, verify_quote
 from core.extraction.normalize_skills import normalize_skills, skill_labels
 from core.llm.client import (
     OLLAMA_FORMAT_KEY,
@@ -118,6 +118,49 @@ class JDAnalysisError(ValueError):
         super().__init__(code)
 
 
+_ELLIPSIS = re.compile(r"\s*(?:\.{3,}|…)\s*")
+
+
+def _expand_elided_quote(quote: str, text: str) -> str:
+    """F4.2 — "Tối thiểu ... Python" → đoạn nguyên văn trên một dòng của JD.
+
+    Model hay rút gọn trích dẫn bằng dấu ba chấm. Chỉ mở rộng khi mọi phần đều có
+    nguyên văn, đúng thứ tự, trong đúng một dòng; nếu không thì giữ nguyên để
+    `verify_quote` loại như thường.
+    """
+    parts = [part for part in _ELLIPSIS.split(quote.strip()) if part]
+    if len(parts) < 2:
+        return quote
+    pattern = re.compile(
+        r"(?<!\w)" + r".*?".join(re.escape(part) for part in parts) + r"(?!\w)",
+        re.IGNORECASE,
+    )
+    found = [match[0] for line in text.splitlines() if (match := pattern.search(line))]
+    return found[0] if len(found) == 1 else quote
+
+
+def _find_source_quote(quote: str, text: str, threshold: float) -> str | None:
+    """F4.2 — Đoạn nguyên văn của JD ứng với trích dẫn, None nếu không xác minh được.
+
+    `verify_quote` loại mọi trích dẫn dưới 8 ký tự vì quá ngắn để làm bằng chứng
+    trong CV. Ở JD, "Git" hay "C#" là cách nêu yêu cầu hợp lệ, nên trích dẫn ngắn
+    được nhận khi khớp trọn từ; tên một, hai ký tự ("Go", "R") phải đúng cả hoa thường.
+    """
+    match = verify_quote(_expand_elided_quote(quote, text), text, threshold)
+    if match.verified and match.start is not None and match.end is not None:
+        return text[match.start : match.end]
+    short = quote.strip()
+    if 0 < len(short) < MIN_QUOTE_LENGTH and any(char.isalnum() for char in short):
+        exact = re.search(
+            r"(?<!\w)" + re.escape(short) + r"(?![\w+#])",
+            text,
+            re.IGNORECASE if len(short) > 2 else 0,
+        )
+        if exact is not None:
+            return exact[0]
+    return None
+
+
 def _skill_mentions(text: str, taxonomy: SkillTaxonomy) -> list[str]:
     mentions: list[tuple[int, int, str]] = []
     for skill in taxonomy.list_skills():
@@ -202,8 +245,10 @@ def analyze_jd(
     verified: list[dict[str, object]] = []
     warnings: list[dict[str, str]] = []
     for raw in result.data.requirements:
-        quote = verify_quote(raw.source_quote, text, settings.citation_fuzz_threshold)
-        if not quote.verified or quote.start is None or quote.end is None:
+        source_quote = _find_source_quote(
+            raw.source_quote, text, settings.citation_fuzz_threshold
+        )
+        if source_quote is None:
             warnings.append(
                 {
                     "req_id": raw.req_id,
@@ -219,7 +264,7 @@ def analyze_jd(
                 **raw.model_dump(),
                 # "3 năm Python": model hay gán experience, nhưng có kỹ năng cụ thể.
                 "type": "skill" if skill_id is not None else raw.type,
-                "source_quote": text[quote.start : quote.end],
+                "source_quote": source_quote,
                 "skill_id": skill_id,
                 "alt_skill_ids": alt_skill_ids,
                 "weight": weight,

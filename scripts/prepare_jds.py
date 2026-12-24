@@ -33,7 +33,7 @@ from core.skills.taxonomy import DEFAULT_SKILLS_PATH, SkillTaxonomy
 from labeling.split import latest_split_path
 
 # Tăng khi đổi logic phân tích/xác minh/chuẩn hóa làm kết quả cũ không còn đúng.
-_PROVENANCE_REVISION = 1
+_PROVENANCE_REVISION = 2
 DATA_ROOT = Path(__file__).resolve().parents[1] / "data"
 _LANG = Literal["vi", "en", "mixed"]
 _JD_ID_LINE = re.compile(r'"jd_id"\s*:\s*"([A-Za-z0-9_-]+)"')

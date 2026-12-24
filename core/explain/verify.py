@@ -12,7 +12,7 @@ from core.ingestion.normalize import normalize_text
 from core.schemas import MatchResult, NonNegativeInt
 
 _DEFAULT_THRESHOLD = 90
-_MIN_QUOTE_LENGTH = 8
+MIN_QUOTE_LENGTH = 8
 _BULLET_SPACES = str.maketrans(dict.fromkeys("\uf0b7•‣◦▪▫●○∙⁃", " "))
 _LINE_BULLET = re.compile(r"(?m)^[-*+][ \t]+")
 _NONSPACE = re.compile(r"\S+")
@@ -99,7 +99,7 @@ def _find_same_words(needle: str, haystack: str) -> tuple[int, int] | None:
 
 def _verify(needle: str, source: _Normalized, threshold: float) -> VerifyResult:
     haystack, offsets = source
-    if len(needle) < _MIN_QUOTE_LENGTH or not haystack:
+    if len(needle) < MIN_QUOTE_LENGTH or not haystack:
         return VerifyResult(verified=False, score=0)
 
     start = haystack.find(needle)
@@ -142,7 +142,7 @@ def verify_quote(
     quote: str, source_text: str, threshold: float = _DEFAULT_THRESHOLD
 ) -> VerifyResult:
     """F6.2 — Khớp trích dẫn và trả offset nửa mở trên chính văn bản nguồn."""
-    if len(quote.strip()) < _MIN_QUOTE_LENGTH:
+    if len(quote.strip()) < MIN_QUOTE_LENGTH:
         return VerifyResult(verified=False, score=0)
     return _verify(_normalize(quote)[0], _normalize(source_text), threshold)
 
@@ -164,7 +164,7 @@ def apply_verification(
     for row in result.requirements:
         evidence = []
         for item in row.evidence:
-            if len(item.quote.strip()) < _MIN_QUOTE_LENGTH:
+            if len(item.quote.strip()) < MIN_QUOTE_LENGTH:
                 continue
             needle = _normalize(item.quote)[0]
             span = (

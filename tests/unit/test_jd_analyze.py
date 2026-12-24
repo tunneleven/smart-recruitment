@@ -16,7 +16,14 @@ from core.config import Settings
 from core.db.models import Base, JDAnalysis, JDRequirement
 from core.db.session import SessionFactories, create_session_factories
 from core.extraction.normalize_skills import normalize_skills
-from core.jd.analyze import JDAnalysisError, RawJDAnalysis, RawJDRequirement, analyze_jd
+from core.jd.analyze import (
+    JDAnalysisError,
+    RawJDAnalysis,
+    RawJDRequirement,
+    _expand_elided_quote,
+    _find_source_quote,
+    analyze_jd,
+)
 from core.jd.create import create_jd
 from core.llm.client import OLLAMA_FORMAT_KEY, LLMResult, TokenUsage
 from core.skills.taxonomy import SkillTaxonomy
@@ -401,3 +408,64 @@ def test_ac4_2_3_real_model_extracts_two_synthetic_fixtures(tmp_path: Path) -> N
             assert len(found & expected_items) / len(expected_items) >= 0.8
     finally:
         factories.dispose()
+
+
+def test_f4_2_elided_quote_keeps_requirement_with_exact_source_text(
+    db: SessionFactories,
+) -> None:
+    raw = _raw_expected()
+    raw["requirements"][0]["source_quote"] = "Tối thiểu ... Python"
+
+    result = analyze_jd(
+        _seed_jd(db),
+        sessions=db.app_sessions,
+        taxonomy=_taxonomy(db),
+        settings=_settings(),
+        transport=FakeLLM({"jd_analysis": json.dumps(raw, ensure_ascii=False)}),
+    )
+
+    first = result.data.requirements[0]
+    assert first.req_id == "r1"
+    assert first.source_quote == "Tối thiểu 3 năm kinh nghiệm lập trình Python"
+
+
+@pytest.mark.parametrize(
+    ("quote", "text"),
+    [
+        # Hai dòng cùng khớp: không đoán.
+        ("At least ... Java", "At least 3 years of Java\nAt least 1 year of Java"),
+        # Các phần nằm ở hai dòng khác nhau.
+        ("At least ... Kotlin", "At least 3 years of Java\nSome Kotlin"),
+        # Một phần không có trong JD; "Java" không được khớp vào "JavaScript".
+        ("At least ... Rust", "At least 3 years of Java"),
+        ("At least ... Java", "At least 3 years of JavaScript"),
+        # Chỉ một phần, không có gì để nối.
+        ("At least 3 years...", "At least 3 years of Java"),
+    ],
+)
+def test_f4_2_elided_quote_is_not_guessed(quote: str, text: str) -> None:
+    assert _expand_elided_quote(quote, text) == quote
+
+
+def test_f4_2_elided_quote_accepts_unicode_ellipsis_and_trailing_period() -> None:
+    text = "- At least 2 years of experience with React.\n- Docker."
+    assert (
+        _expand_elided_quote("at least … with React.", text)
+        == "At least 2 years of experience with React."
+    )
+
+
+@pytest.mark.parametrize("quote", ["Git", "C#", "C++", "R", "SSO"])
+def test_f4_2_short_skill_name_is_a_valid_jd_quote(quote: str) -> None:
+    text = "Tools: Git, C#, C++, R and SSO."
+    assert _find_source_quote(quote, text, 90) == quote
+
+
+@pytest.mark.parametrize("quote", ["C", "Go", "Java", "Rust", "", ",", "..."])
+def test_f4_2_short_quote_needs_an_exact_whole_word(quote: str) -> None:
+    text = "You will go far with C#, C++ and JavaScript, ... or so."
+    assert _find_source_quote(quote, text, 90) is None
+
+
+def test_f4_2_short_quote_returns_the_spelling_used_in_the_jd() -> None:
+    assert _find_source_quote("GIT", "Tools: Git, Docker.", 90) == "Git"
