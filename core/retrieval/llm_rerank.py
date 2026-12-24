@@ -7,7 +7,7 @@ và yêu cầu model không chấm không bao giờ được tự cho điểm.
 
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, Literal
 
@@ -23,6 +23,8 @@ from core.llm.client import (
     TokenUsage,
     complete_json,
 )
+from core.llm.prompts import load_prompt
+from core.retrieval.cache import LLMCache, cache_key
 
 PROMPT_ID = "rerank"
 _PROMPTS = Path(__file__).resolve().parents[2] / "prompts"
@@ -242,33 +244,75 @@ def _reply_schema(req_ids: list[str], chunk_ids: list[str]) -> type[_Reply]:
     return RerankReply
 
 
-def rerank_llm(
+def _orders(
+    items: list[JDRequirementInput], count: int
+) -> list[list[JDRequirementInput]]:
+    """F5.7 — Thứ tự yêu cầu của từng lượt: gốc, đảo ngược, rồi xoay vòng."""
+    orders = [items, items[::-1]]
+    for shift in range(1, count - 1):
+        cut = shift % len(items)
+        orders.append(items[cut:] + items[:cut])
+    return orders[:count]
+
+
+def _average(req_id: str, passes: list[LLMRerank]) -> LLMScore:
+    """F5.7 — Trung bình điểm các lượt có chấm yêu cầu này; lượt bỏ sót không tính 0."""
+    rows = [
+        row
+        for one in passes
+        for row in one.requirements
+        if row.req_id == req_id and not row.incomplete
+    ]
+    if not rows:
+        return _not_scored(req_id)
+    # TODO(spec): điểm là số nguyên nhưng trung bình có thể lẻ; làm tròn .5 lên để
+    # bất đồng giữa hai lượt không tự gây phạt thiếu yêu cầu bắt buộc.
+    score = (2 * sum(row.score for row in rows) + len(rows)) // (2 * len(rows))
+    evidence = {
+        (item.chunk_id, item.quote): item for row in rows for item in row.evidence
+    }
+    reason = next((row.reason for row in rows if row.score == score), rows[0].reason)
+    return LLMScore(
+        req_id=req_id,
+        score=score,
+        status=_STATUS[score],
+        evidence=list(evidence.values()),
+        reason=reason,
+    )
+
+
+def _total(values: list[int | None]) -> int | None:
+    known = [value for value in values if value is not None]
+    return sum(known) if known else None
+
+
+def _not_scored(req_id: str) -> LLMScore:
+    return LLMScore(
+        req_id=req_id,
+        score=0,
+        status="missing",
+        evidence=[],
+        reason=_NOT_SCORED,
+        incomplete=True,
+    )
+
+
+def _rerank_once(
     cv_id: str,
     anon_text: str,
-    chunks: Sequence[CVChunkText],
-    requirements: Sequence[JDRequirementInput],
-    best_chunks: dict[str, list[str]],
+    selected: Sequence[CVChunkText],
+    scoring: Sequence[JDRequirementInput],
     *,
     settings: Settings,
     source: Source,
-    transport: CompletionTransport | None = None,
-    paid_transport: AccountedTransport | None = None,
-    run_id: str | None = None,
-    expected_prompt_hashes: dict[str, str] | None = None,
+    transport: CompletionTransport | None,
+    paid_transport: AccountedTransport | None,
+    run_id: str | None,
+    expected_prompt_hashes: dict[str, str] | None,
+    cache: LLMCache | None,
+    cache_scope: Mapping[str, Any] | None,
 ) -> LLMRerank:
-    """F5.7 — Chấm mọi yêu cầu không bị loại của một CV; lỗi hẳn ném `LLMError`."""
-    scoring = [item for item in requirements if item.excluded_reason is None]
-    if not scoring:
-        raise ValueError("Không có yêu cầu để chấm")
-    selected = select_chunks(
-        anon_text,
-        chunks,
-        best_chunks,
-        full_cv_max_tokens=settings.llm_full_cv_max_tokens,
-        max_cv_tokens=settings.llm_rerank_max_cv_tokens,
-    )
-    if not selected:
-        raise ValueError("CV không có chunk")
+    """F5.7, F5.10 — Một lượt gọi (hoặc đọc cache) theo đúng thứ tự `scoring`."""
     req_ids = [item.req_id for item in scoring]
     chunk_ids = [chunk.chunk_id for chunk in selected]
     # Thẻ đóng trong CV không được thoát khỏi vùng dữ liệu <cv>.
@@ -292,15 +336,37 @@ def rerank_llm(
             ensure_ascii=False,
         ),
     )
+    variables = {
+        "rubric": rubric_text(),
+        "fewshot": _fewshot(),
+        "requirements_json": requirements_json,
+        "top_chunks_of_cv": cv_text,
+    }
+    schema = _reply_schema(req_ids, chunk_ids)
+    key = None
+    if cache is not None:
+        prompt = load_prompt(PROMPT_ID, expected_hashes=expected_prompt_hashes)
+        messages = prompt.render(variables)
+        api = settings.llm_mode == "api"
+        key = cache_key(
+            PROMPT_ID,
+            cv_id,
+            dict(cache_scope or {}),
+            settings.llm_mode,
+            settings.llm_api_model if api else settings.llm_model,
+            prompt.prompt_version,
+            prompt.prompt_hash,
+            messages.system,
+            messages.user,
+            schema.model_json_schema(),
+        )
+        if (stored := cache.get(key)) is not None:
+            # Không tốn lượt gọi nào nên usage để trống.
+            return LLMRerank(**stored, usage=TokenUsage())
     result = complete_json(
         PROMPT_ID,
-        {
-            "rubric": rubric_text(),
-            "fewshot": _fewshot(),
-            "requirements_json": requirements_json,
-            "top_chunks_of_cv": cv_text,
-        },
-        _reply_schema(req_ids, chunk_ids),
+        variables,
+        schema,
         settings=settings,
         source=source,
         transport=transport,
@@ -310,21 +376,77 @@ def rerank_llm(
         cv_id=cv_id,
     )
     scores = _parse(result.data.requirements, req_ids, set(chunk_ids))
-    return LLMRerank(
-        requirements=[
-            scores.get(req_id)
-            or LLMScore(
-                req_id=req_id,
-                score=0,
-                status="missing",
-                evidence=[],
-                reason=_NOT_SCORED,
-                incomplete=True,
-            )
-            for req_id in req_ids
-        ],
+    reranked = LLMRerank(
+        requirements=[scores.get(item) or _not_scored(item) for item in req_ids],
         model=result.model,
         prompt_version=result.prompt_version,
         prompt_hash=result.prompt_hash,
         usage=result.usage,
+    )
+    # Đầu ra thiếu yêu cầu không được giữ lại: lượt sau còn cơ hội chấm đủ.
+    if cache is not None and key is not None and not reranked.incomplete:
+        cache.put(key, cv_id, reranked.model_dump(mode="json", exclude={"usage"}))
+    return reranked
+
+
+def rerank_llm(
+    cv_id: str,
+    anon_text: str,
+    chunks: Sequence[CVChunkText],
+    requirements: Sequence[JDRequirementInput],
+    best_chunks: dict[str, list[str]],
+    *,
+    settings: Settings,
+    source: Source,
+    transport: CompletionTransport | None = None,
+    paid_transport: AccountedTransport | None = None,
+    run_id: str | None = None,
+    expected_prompt_hashes: dict[str, str] | None = None,
+    cache: LLMCache | None = None,
+    cache_scope: Mapping[str, Any] | None = None,
+) -> LLMRerank:
+    """F5.7 — Chấm mọi yêu cầu không bị loại của một CV; lỗi hẳn ném `LLMError`.
+
+    `LLM_RERANK_PERMUTATIONS` > 1: mỗi lượt đổi thứ tự yêu cầu rồi lấy trung bình;
+    một lượt lỗi hẳn thì cả CV coi là lỗi.
+    """
+    scoring = [item for item in requirements if item.excluded_reason is None]
+    if not scoring:
+        raise ValueError("Không có yêu cầu để chấm")
+    selected = select_chunks(
+        anon_text,
+        chunks,
+        best_chunks,
+        full_cv_max_tokens=settings.llm_full_cv_max_tokens,
+        max_cv_tokens=settings.llm_rerank_max_cv_tokens,
+    )
+    if not selected:
+        raise ValueError("CV không có chunk")
+    passes = [
+        _rerank_once(
+            cv_id,
+            anon_text,
+            selected,
+            order,
+            settings=settings,
+            source=source,
+            transport=transport,
+            paid_transport=paid_transport,
+            run_id=run_id,
+            expected_prompt_hashes=expected_prompt_hashes,
+            cache=cache,
+            cache_scope=cache_scope,
+        )
+        for order in _orders(scoring, settings.llm_rerank_permutations)
+    ]
+    if len(passes) == 1:
+        return passes[0]
+    return passes[-1].model_copy(
+        update={
+            "requirements": [_average(item.req_id, passes) for item in scoring],
+            "usage": TokenUsage(
+                tokens_in=_total([one.usage.tokens_in for one in passes]),
+                tokens_out=_total([one.usage.tokens_out for one in passes]),
+            ),
+        }
     )

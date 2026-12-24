@@ -250,7 +250,8 @@ erDiagram
 | MatchResult | run_id, cv_id, rank, final_score, stage_scores, flags[], summary | `schemas/match_result.schema.json` |
 | RequirementScore | run_id, cv_id, req_id, score, status, evidence[], verified, reason | Nằm trong MatchResult.requirements khi trả API |
 | Label | cv_id, jd_id, annotator, grade, note, is_final, split | `schemas/label.schema.json` |
-| Feedback | run_id, cv_id, agree, note, created_at | |
+| Feedback | run_id, cv_id, agree, note, created_at | Một bản ghi cho mỗi (run_id, cv_id) |
+| LLMCacheEntry | key, cv_id, data, created_at | F5.10: đầu ra LLM theo CV; key là hash của đầu vào, model, prompt; xóa cùng CV |
 
 Khóa ID: `cv_` + 8 ký tự hex đầu của SHA-256 nội dung file gốc (tránh trùng tuyệt đối); `jd_` + số tăng; `req_` = `r1`, `r2`… trong một jd_version; `chunk_id` = `<cv_id>#<số thứ tự>`; `run_id` = `run_<yyyymmdd>_<số>`.
 
@@ -331,12 +332,16 @@ qua model local `bge-m3` của Ollama, với `tokenizer.json` của cùng model 
 | `RRF_BM25_WEIGHT`, `RRF_DENSE_WEIGHT` | 1.0, 1.0 | F5.4 |
 | `BEST_CHUNKS_PER_REQUIREMENT`, `RERANK_BATCH_SIZE` | 3, 16 | F5.5, F5.6 |
 | `LLM_FULL_CV_MAX_TOKENS`, `LLM_RERANK_MAX_CV_TOKENS` | 1500, 2000 | F5.7 |
+| `LLM_RERANK_PERMUTATIONS` | 1 (1–6) | F5.7: số lượt chấm mỗi CV với thứ tự yêu cầu khác nhau, lấy trung bình (làm tròn .5 lên); số lượt gọi nhân tương ứng |
 | `SCREENING_MAX_N` | 50 | NFR-7 |
 | `QA_TOP_CHUNKS`, `QA_MAX_CHUNKS_PER_CV` | 10, 3 | F7.2 |
 | `QA_RERANK_CANDIDATES` | 50 | F7.2 |
 | `QA_MAX_CONTEXT_TOKENS` | 2000 | F7.3 |
 | `QA_MAX_QUESTION_CHARS` | 500 | F7.1 |
 | `QA_HISTORY_TURNS`, `QA_MAX_SESSIONS` | 5, 100 | F7.6 |
+| `COMPARE_QUOTE_MAX_CHARS` | 160 | F6.6 |
+| `FEEDBACK_NOTE_MAX_CHARS` | 2000 | F10.4 |
+| `SUMMARY_LANGUAGE`, `SUMMARY_MAX_CHARS` | `tiếng Việt`, 600 | F6.4 |
 | `CITATION_FUZZ_THRESHOLD` | 90 | F6.2 |
 | `MUST_HAVE_PENALTY` | 0.7 | F5.8 |
 | `LLM_MAX_RETRIES` | 2 | F2.2 |

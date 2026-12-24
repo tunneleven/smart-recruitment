@@ -20,6 +20,7 @@ from core.db.models import (
     JDRequirement,
     JobDescription,
     Label,
+    LLMCacheEntry,
     MatchResult,
     RequirementScore,
     ScreeningRun,
@@ -51,6 +52,7 @@ APP_TABLES = {
     "requirement_score",
     "label",
     "feedback",
+    "llm_cache",
 }
 
 
@@ -164,6 +166,7 @@ def _seed(db: SessionFactories) -> None:
                     verified=True,
                 ),
                 Feedback(run_id=RUN_ID, cv_id=CV_ID, agree=True),
+                LLMCacheEntry(key="fixture", cv_id=CV_ID, data={}),
             ]
         )
     with db.pii_sessions.begin() as session:
@@ -197,7 +200,7 @@ def _assert_round_trip(db: SessionFactories) -> None:
         "created_at",
     }
     with db.app_sessions() as session:
-        assert len(Base.metadata.tables) == 12
+        assert len(Base.metadata.tables) == 13
         for table in Base.metadata.sorted_tables:
             assert len(session.execute(table.select()).all()) == (
                 2 if table.name == "job_description" else 1
@@ -430,7 +433,7 @@ def test_disk_migrations(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
         with db.app_sessions() as session:
             assert (
                 session.scalar(text("SELECT version_num FROM alembic_version"))
-                == "0004_app_screening"
+                == "0005_app_results"
             )
             assert session.get_one(CandidateCV, CV_ID).anon_text == "Python"
         with db.pii_sessions() as session:

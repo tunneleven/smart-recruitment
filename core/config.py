@@ -68,7 +68,7 @@ class Settings(BaseSettings):
     citation_fuzz_threshold: int = 90
     must_have_penalty: float = 0.7
     llm_max_retries: int = 2
-    llm_rerank_permutations: int = 1
+    llm_rerank_permutations: int = Field(default=1, ge=1, le=6)
 
     # F5.4, F5.5 — trọng số danh sách RRF và số chunk giữ cho mỗi (CV, yêu cầu).
     rrf_bm25_weight: float = 1.0
@@ -79,6 +79,13 @@ class Settings(BaseSettings):
     # F5.7 — CV đủ ngắn thì gửi cả CV; nếu không, chặn phần CV để vừa ngữ cảnh model.
     llm_full_cv_max_tokens: int = 1500
     llm_rerank_max_cv_tokens: int = 2000
+    # F6.4 — ngôn ngữ và độ dài tối đa của tóm tắt.
+    summary_language: str = "tiếng Việt"
+    summary_max_chars: int = 600
+    # F6.6 — độ dài trích dẫn trong bảng so sánh.
+    compare_quote_max_chars: int = 160
+    # F10.4 — độ dài tối đa của ghi chú phản hồi.
+    feedback_note_max_chars: int = 2000
     # NFR-7 — N lớn nhất của một lượt sàng lọc.
     screening_max_n: int = 50
 

@@ -7,6 +7,7 @@
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from hashlib import sha256
 from time import perf_counter
 from typing import Any, Literal
 
@@ -39,7 +40,9 @@ from core.llm.client import (
 from core.llm.prompts import load_prompt
 from core.models.reranker import CrossEncoder
 from core.retrieval.aggregate import FusedChunk, aggregate
+from core.retrieval.cache import LLMCache
 from core.retrieval.cross_encoder import CrossEncoded, rerank_cross_encoder
+from core.retrieval.filters import passes
 from core.retrieval.fusion import rrf
 from core.retrieval.llm_rerank import PROMPT_ID, CVChunkText, LLMRerank, rerank_llm
 from core.retrieval.queries import build_queries
@@ -78,6 +81,8 @@ class ScreeningDeps:
     reranker: CrossEncoder | None = None
     llm_transport: CompletionTransport | None = None
     paid_transport: AccountedTransport | None = None
+    # F5.10: tắt khi cần đo lại chính model (độ ổn định).
+    use_cache: bool = True
 
 
 class ScreeningRun(BaseModel):
@@ -107,6 +112,7 @@ class _CV:
     total_years: float | None
     skill_ids: frozenset[str]
     chunks: tuple[CVChunkText, ...]
+    extraction_id: int | None
 
 
 @dataclass(frozen=True)
@@ -152,14 +158,7 @@ def _load_cvs(
         skills = frozenset(
             item["skill_id"] for item in data.get("skills", []) if item.get("skill_id")
         )
-        # F5.11: total_years=null được giữ lại và gắn cờ years_unknown.
-        if (
-            filters.min_total_years is not None
-            and years is not None
-            and years < filters.min_total_years
-        ):
-            continue
-        if filters.skill_ids_any and skills.isdisjoint(filters.skill_ids_any):
+        if not passes(filters, years, skills):
             continue
         chunks = session.scalars(
             select(CVChunk)
@@ -183,6 +182,7 @@ def _load_cvs(
                     )
                     for chunk in chunks
                 ),
+                extraction_id=latest.id if latest else None,
             )
         )
     return cvs
@@ -325,12 +325,13 @@ def _retrieve(
             limit=settings.retrieve_top_chunks,
             cv_ids=ids,
         )
+        # F5.11 đã lọc `ids` theo CSDL; payload Qdrant không đổi khi trích xuất lại
+        # nên lọc thêm ở đó sẽ dùng dữ liệu cũ.
         semantic = dense_search(
             deps.vector,
             query.text_query,
             limit=settings.retrieve_top_chunks,
             cv_ids=ids,
-            filters=prepared.filters,
         )
         # Chỉ mục có thể còn chunk cũ không còn trong CSDL: bỏ trước khi gộp.
         fused[query.req_id] = [
@@ -460,6 +461,7 @@ def _hybrid(
     models["llm"] = llm_model
     timings["llm"] = timings["explain"] = 0.0
     top = encoded[: settings.top_n_llm]
+    cache = LLMCache(deps.sessions) if deps.use_cache else None
     results = []
     for index, row in enumerate(top, 1):
         cv = cvs[row.cv_id]
@@ -482,6 +484,14 @@ def _hybrid(
                     paid_transport=None if local else deps.paid_transport,
                     run_id=run_id,
                     expected_prompt_hashes=hashes,
+                    cache=cache,
+                    cache_scope={
+                        "jd_id": prepared.jd_id,
+                        "jd_version": prepared.jd_version,
+                        "method": method,
+                        "extraction_id": cv.extraction_id,
+                        "anon_text": sha256(cv.anon_text.encode()).hexdigest(),
+                    },
                 )
             )
         except LLMError:
@@ -548,6 +558,7 @@ def _params(settings: Settings) -> dict[str, Any]:
         "best_chunks_per_requirement",
         "llm_full_cv_max_tokens",
         "llm_rerank_max_cv_tokens",
+        "llm_rerank_permutations",
         "must_have_penalty",
         "citation_fuzz_threshold",
     }

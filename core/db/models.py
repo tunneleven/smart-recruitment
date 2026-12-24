@@ -266,6 +266,8 @@ class MatchResult(Base):
     )
     flags: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")
     summary: Mapped[str | None] = mapped_column(Text)
+    # F10.2: model và prompt_version đã sinh tóm tắt.
+    summary_meta: Mapped[dict[str, str] | None] = mapped_column(JSON(none_as_null=True))
     # T49: ảnh chụp MatchResult theo schema công khai.
     details: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
 
@@ -304,6 +306,16 @@ class RequirementScore(Base):
     )
     verified: Mapped[bool]
     reason: Mapped[str | None] = mapped_column(Text)
+
+
+class LLMCacheEntry(Base):
+    """F5.10 — Đầu ra LLM của một CV; khóa là hash đầu vào, model và prompt."""
+
+    __tablename__ = "llm_cache"
+    key: Mapped[str] = mapped_column(primary_key=True)
+    cv_id: Mapped[str] = mapped_column(ForeignKey("candidate_cv.cv_id"), index=True)
+    data: Mapped[dict[str, Any]] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(_UTCDateTime(), default=_utc_now)
 
 
 class Label(Base):
@@ -349,13 +361,15 @@ class Label(Base):
 
 
 class Feedback(Base):
-    """F10.5 — Phản hồi về kết quả của một ứng viên."""
+    """F10.4 — Phản hồi về kết quả của một ứng viên."""
 
     __tablename__ = "feedback"
     __table_args__ = (
         ForeignKeyConstraint(
             ["run_id", "cv_id"], ["match_result.run_id", "match_result.cv_id"]
         ),
+        # AC10.4.1: một phản hồi cho mỗi ứng viên của một lượt.
+        Index("uq_feedback_candidate", "run_id", "cv_id", unique=True),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
