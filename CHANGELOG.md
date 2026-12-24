@@ -88,3 +88,4 @@
 - T65 (F6.4–F6.6): tóm tắt theo yêu cầu, tô sáng trích dẫn đã xác minh, bảng so sánh, bộ lọc và kỹ năng liên quan trên giao diện.
 - T66: dữ liệu demo hư cấu (10 CV, 2 JD), `scripts/demo_check.py`, test hợp đồng giao diện–API, bản đồ use case.
 - T60, T63: yêu cầu `streamlit>=1.69`; API và giao diện dùng chung thư mục `reports/`; trang Đánh giá chạy được với API thật.
+- T43: `scripts/prepare_jds.py` làm tiếp các JD còn lại khi model trả kết quả hỏng cho một JD; cuối lượt báo `jds_failed`.

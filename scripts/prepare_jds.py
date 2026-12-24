@@ -27,7 +27,7 @@ from core.jd.versioning import (
     lock_jd,
     reusable_automatic_jd,
 )
-from core.llm.client import CompletionTransport, endpoint_digest
+from core.llm.client import CompletionTransport, LLMError, endpoint_digest
 from core.llm.prompts import load_prompt
 from core.skills.taxonomy import DEFAULT_SKILLS_PATH, SkillTaxonomy
 from labeling.split import latest_split_path
@@ -37,6 +37,18 @@ _PROVENANCE_REVISION = 1
 DATA_ROOT = Path(__file__).resolve().parents[1] / "data"
 _LANG = Literal["vi", "en", "mixed"]
 _JD_ID_LINE = re.compile(r'"jd_id"\s*:\s*"([A-Za-z0-9_-]+)"')
+
+
+# Lỗi do nội dung model trả về: chỉ hỏng JD đó. Lỗi khác (mất kết nối, JD đổi) thì dừng.
+_BAD_OUTPUT = frozenset(
+    {
+        "invalid_json",
+        "invalid_schema",
+        "validation_error",
+        "duplicate_req_id",
+        "no_verified_requirements",
+    }
+)
 
 
 class PreparedJD(BaseModel):
@@ -115,6 +127,9 @@ def prepare_records(
     `transport_id` ổn định cho đúng nguồn phản hồi đó. Kết quả mà model báo về
     khác model cấu hình vẫn được chốt nhưng không tái sử dụng. Tên model và
     endpoint không chứng minh trọng số model không đổi.
+
+    JD mà model trả kết quả hỏng được bỏ qua để làm tiếp; cuối lượt báo
+    `jds_failed`. JD đã chốt được tái sử dụng khi chạy lại.
     """
     route = _route(settings, transport, transport_id)
     unique: dict[str, PreparedJD] = {}
@@ -126,6 +141,7 @@ def prepare_records(
         raise PrepareJDError("no_jds_selected")
 
     versions: list[JDVersion] = []
+    failed: list[str] = []
     for record in unique.values():
         draft = create_jd(
             record.title,
@@ -145,14 +161,22 @@ def prepare_records(
             if latest is not None:
                 versions.append(latest)
                 continue
-        analysis = analyze_jd(
-            record.jd_id,
-            sessions=sessions,
-            taxonomy=taxonomy,
-            settings=settings,
-            transport=transport,
-            expected_input=(draft.title, draft.text),
-        )
+        try:
+            analysis = analyze_jd(
+                record.jd_id,
+                sessions=sessions,
+                taxonomy=taxonomy,
+                settings=settings,
+                transport=transport,
+                expected_input=(draft.title, draft.text),
+            )
+        except (LLMError, JDAnalysisError) as error:
+            code = str(error)
+            if code not in _BAD_OUTPUT:
+                raise
+            print(f"jd_failed {record.jd_id}: {code}", file=sys.stderr)
+            failed.append(record.jd_id)
+            continue
         marked = apply_sensitive_requirements(analysis.data, sessions=sessions)
         provenance: dict[str, object] | None = None
         # Model khác cấu hình, hoặc prompt/từ điển đổi giữa chừng: không tái sử dụng.
@@ -176,6 +200,8 @@ def prepare_records(
                 ),
             )
         )
+    if failed:
+        raise PrepareJDError("jds_failed")
     return versions
 
 
@@ -308,8 +334,9 @@ def main(argv: list[str] | None = None) -> int:
         JDAnalysisError,
         JDVersionError,
         SensitiveRequirementsError,
+        LLMError,
     ) as error:
-        code = error.code
+        code = str(error)
         print(f"prepare_jds: {code}", file=sys.stderr)
         return 1
     finally:

@@ -800,3 +800,48 @@ def test_t43_provenance_migration(
                 session.execute(update)
     finally:
         db.dispose()
+
+
+def test_t43_bad_model_output_does_not_stop_the_other_jds(
+    db: SessionFactories, capsys: pytest.CaptureFixture[str]
+) -> None:
+    texts = {
+        "jd_bad": "Unreadable posting for a warehouse clerk. " * 5,
+        "jd_good": "Build reliable backend services. " * 5,
+    }
+    records = [
+        PreparedJD(jd_id=key, text=text, title="Backend", lang="en")
+        for key, text in texts.items()
+    ]
+    raw = _requirement()
+    for key in ("skill_id", "alt_skill_ids", "weight", "excluded_reason"):
+        raw.pop(key)
+    good = json.dumps({"requirements": [raw]})
+
+    class Transport:
+        def complete(self, **request: Any) -> CompletionResponse:
+            bad = "warehouse" in request["user"]
+            return CompletionResponse(
+                content='{"requirements": []}' if bad else good,
+                model="fixture-requested",
+            )
+
+    def prepare(transport: Transport) -> list[str]:
+        versions = prepare_records(
+            records,
+            sessions=db.app_sessions,
+            taxonomy=SkillTaxonomy.load(_SKILLS),
+            settings=_settings(),
+            transport=transport,
+            transport_id="fixture",
+        )
+        return [item.jd_id for item in versions]
+
+    transport = Transport()
+    with pytest.raises(PrepareJDError, match="^jds_failed$"):
+        prepare(transport)
+    err = capsys.readouterr().err
+    assert "jd_failed jd_bad: invalid_schema" in err and "warehouse" not in err
+    assert get_version("jd_good", 1, sessions=db.app_sessions).jd_id == "jd_good"
+    with pytest.raises(JDVersionError):
+        get_version("jd_bad", 1, sessions=db.app_sessions)
