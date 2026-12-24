@@ -711,3 +711,7 @@ Agent ghi vào đây AC `slow` chưa chạy được (xem quy tắc ở đầu f
 |---|---|---|---|
 | T22 | AC2.1.2 | Trên CPU chạm timeout 90 giây; đã đạt trên GPU với `extract_cv@3`: recall 100% trên cả 3 fixture. | 24/12/2026, Radeon 780M, qwen3:4b (đạt) |
 | T41 | AC4.2.3 | Trên CPU chạm timeout 90 giây; đã đạt trên GPU với `jd_analysis@2`. | 24/12/2026, Radeon 780M, qwen3:4b (đạt) |
+| T44 | AC5.3.1 | Đạt với `bge-m3` thật. | 24/12/2026, Radeon 780M (đạt) |
+| T47 | F5.6 | Điểm khớp README của BAAI (sai số < 0,2 logit) khi llama-server bật `add_sep_token`. | 24/12/2026, Radeon 780M, llama.cpp b13689 (đạt) |
+| T48 | AC5.7.5 | Đạt với `rerank@1`. | 24/12/2026, Radeon 780M, qwen3:4b (đạt) |
+| T52 | F7.3 | Đạt với `qa@1`. | 24/12/2026, Radeon 780M, qwen3:4b (đạt) |

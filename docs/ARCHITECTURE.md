@@ -318,7 +318,7 @@ qua model local `bge-m3` của Ollama, với `tokenizer.json` của cùng model 
 | `LLM_API_PRICE_IN_PER_MTOK`, `LLM_API_PRICE_OUT_PER_MTOK` | rỗng | F9.3: bảng giá USD/triệu token để ước tính chi phí M-D'; rỗng thì ô chi phí là `—`. Lượt local tính 0 |
 | `EMBED_MODEL` | `BAAI/bge-m3` | |
 | `RERANK_MODEL` | `BAAI/bge-reranker-v2-m3` | |
-| `RERANK_URL` | (trống) | llama-server của nhóm chạy bản GGUF của `RERANK_MODEL` với `--reranking`; chỉ nhận văn bản đã ẩn danh. Trống thì dùng `torch`/`transformers` nếu đã cài. |
+| `RERANK_URL` | (trống) | llama-server của nhóm chạy bản GGUF của `RERANK_MODEL` với `--reranking --override-kv tokenizer.ggml.add_sep_token=bool:true` (thiếu cờ này điểm bị lệch); chỉ nhận văn bản đã ẩn danh. Trống thì dùng `torch`/`transformers` nếu đã cài. |
 | `VECTOR_DB` | `qdrant` | `qdrant` hoặc `chroma` |
 | `DB_URL` | `sqlite:///data/app.db` | |
 | `PII_DB_URL` | `sqlite:///data/pii/pii.db` | CSDL riêng cho PIIMap |

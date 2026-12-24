@@ -1,6 +1,8 @@
 """T47 — Cross-encoder rerank (M-C)."""
 
 import json
+import math
+import os
 from collections.abc import Sequence
 
 import httpx
@@ -120,3 +122,22 @@ def test_f5_6_server_bad_reply_is_rejected_without_leaking(rows: object) -> None
     with pytest.raises(ValueError, match="reranker") as caught:
         model.predict([("q", "secret")])
     assert "secret" not in str(caught.value)
+
+
+@pytest.mark.slow
+def test_f5_6_real_server_matches_published_scores() -> None:
+    url = os.environ.get("RERANK_URL")
+    if not url:
+        pytest.skip("đặt RERANK_URL tới llama-server để kiểm model thật")
+    query = "what is panda?"
+    panda = (
+        "The giant panda (Ailuropoda melanoleuca), sometimes called a panda bear or "
+        "simply panda, is a bear species endemic to China."
+    )
+    unrelated, relevant = LlamaServerCrossEncoder(url).predict(
+        [(query, "hi"), (query, panda)]
+    )
+    # Logit trong README của BAAI: -8.1875 và 5.2617. Thiếu token phân cách
+    # (`add_sep_token`) cho -7.42, nên sai số phải nhỏ hơn mức đó.
+    assert math.log(unrelated / (1 - unrelated)) == pytest.approx(-8.1875, abs=0.2)
+    assert math.log(relevant / (1 - relevant)) == pytest.approx(5.2617, abs=0.2)
