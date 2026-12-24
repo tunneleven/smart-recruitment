@@ -440,7 +440,7 @@ def _package_version(package: str) -> str | None:
         return None
 
 
-def test_already_run(
+def has_test_run(
     runs_root: Path, config: RunConfig, *, manifest_name: str = "TEST_RUNS.md"
 ) -> bool:
     """F9.1 — Đã có lượt test (mọi trạng thái) cho cùng dataset/method."""
@@ -473,7 +473,7 @@ def _reserve_test_intent(
     intent_id = uuid.uuid4().hex
     with lock_path.open("a", encoding="utf-8") as lock:
         fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
-        if test_already_run(runs_root, config, manifest_name=manifest_name):
+        if has_test_run(runs_root, config, manifest_name=manifest_name):
             raise ValueError(
                 f"Đã có final intent cho cùng dataset/method trong {manifest_name}"
             )

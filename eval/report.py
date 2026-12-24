@@ -31,6 +31,7 @@ _CIRCULARITY_WARNING = (
     "giám khảo và hệ thống có thể cùng thiên lệch. Bộ dữ liệu công khai tiếng Anh "
     "với nhãn có sẵn (D1, D2) là thước đo chính; số liệu trên D4 chỉ là bổ trợ."
 )
+_UNLABELED_NOTE = "Các cặp chưa có nhãn được coi là 0."
 _COLUMNS = (
     "Dataset",
     "Phương pháp",
@@ -372,7 +373,11 @@ def _ratio(pairs: Sequence[tuple[int, int]]) -> float:
 def _delta_rank(bias: Mapping[str, Any], run: _RunReport, resamples: int) -> str:
     """F9.5 — Δrank trung bình từ `bias.json` cùng dataset, split, phương pháp."""
     key = f"{run.config.dataset}/{run.config.split}/{run.config.method}"
-    for group in bias.get(key, {}).get("groups", []):
+    entry = bias.get(key, {})
+    # Nhiều cấu hình cùng phương pháp: chỉ điền cho đúng cấu hình đã kiểm tra.
+    if entry.get("config") != run.config.name:
+        return "—"
+    for group in entry.get("groups", []):
         if group["group"] == "all" and (values := group["delta_rank_per_cv"]):
             ci = bootstrap_ci(values, fmean, seed=run.config.seed, resamples=resamples)
             return _metric_cell(fmean(values), ci)
@@ -526,6 +531,34 @@ def _markdown_table(
     return lines
 
 
+def compare_runs(
+    run_paths: Sequence[str | Path], *, resamples: int = EVAL_BOOTSTRAP_RESAMPLES
+) -> dict[str, Any]:
+    """F9.2, F9.6 — Bảng so sánh và kiểm định của các run, không ghi file."""
+    runs = [_read_run(Path(path)) for path in run_paths]
+    tests, skipped = _paired_tests(runs, resamples)
+    return {
+        "warning": _CIRCULARITY_WARNING.removeprefix("> "),
+        "note": _UNLABELED_NOTE,
+        "runs": [
+            {
+                "name": run.config.name,
+                "dataset": run.config.dataset,
+                "split": run.config.split,
+                "method": run.config.method,
+                "jd_count": len(run.qrels),
+                "labels": "nhãn do LLM chấm"
+                if run.config.dataset == "team_vi"
+                else "nhãn của bộ dữ liệu công khai",
+            }
+            for run in runs
+        ],
+        "rows": [_row(run, resamples, {}) for run in runs],
+        "paired_tests": tests,
+        "skipped": skipped,
+    }
+
+
 def generate_report(
     run_paths: Sequence[str | Path],
     output_dir: str | Path,
@@ -595,9 +628,9 @@ def generate_report(
     markdown.extend(
         (
             (
-                "Các cặp chưa có nhãn được coi là 0. Khoảng trong ngoặc là CI95 "
-                f"bootstrap theo JD ({resamples} lần, seed của run); — nghĩa là chưa "
-                "đo được hoặc có dưới 2 JD."
+                f"{_UNLABELED_NOTE} Khoảng trong ngoặc là CI95 bootstrap theo JD "
+                f"({resamples} lần, seed của run); — nghĩa là chưa đo được hoặc có "
+                "dưới 2 JD."
             ),
             "",
         )
