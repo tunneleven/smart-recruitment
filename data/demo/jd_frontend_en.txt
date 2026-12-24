@@ -1,0 +1,14 @@
+Frontend Developer (React)
+
+About the job
+- Build the recruiter dashboard of a fictional product.
+
+Requirements
+- At least 2 years of experience with React.
+- Good knowledge of TypeScript.
+- Experience writing tests with Jest.
+
+Nice to have
+- Familiarity with Docker.
+
+Note: fictional job description for the demo.
