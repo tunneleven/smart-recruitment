@@ -18,7 +18,7 @@ from scripts.synth.generate_cvs import _atomic_write, verify_generation_meta
 _SYSTEM_MODEL = "qwen3:4b"  # Preset Q01.
 _FOREIGN_MODELS = frozenset(model for model, _ in EXPECTED_QUOTA.values())
 _FALLBACK_MODEL = "fallback_min"
-_FALLBACK_PROMPT = "fallback_min@1"
+_FALLBACK_PROMPTS = ("fallback_min@1", "fallback_min@2")  # F2.6a, F2.6.
 _CV_ID = re.compile(r"cv_[0-9a-f]{8}")
 _PROMPT_VERSION = re.compile(r"extract_cv@[1-9][0-9]{0,5}")
 
@@ -115,7 +115,7 @@ def summarize_extractions(
             or meta.prompt_version.startswith(f"{_FALLBACK_MODEL}@")
         ):
             raise ValueError("d4_extraction_provenance_inconsistent")
-        if (meta.model, meta.prompt_version) == (_FALLBACK_MODEL, _FALLBACK_PROMPT):
+        if meta.model == _FALLBACK_MODEL and meta.prompt_version in _FALLBACK_PROMPTS:
             kinds["fallback"] += 1
         elif not meta.valid:
             kinds["invalid"] += 1

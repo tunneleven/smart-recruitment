@@ -2,6 +2,7 @@
 
 import re
 from collections.abc import Iterator, Sequence
+from datetime import date
 from typing import Any, Literal, TypeVar
 
 from pydantic import (
@@ -18,6 +19,8 @@ from core.config import Settings
 from core.explain.verify import verify_quote
 from core.extraction.fallback_min import fallback_min, skill_mention_pattern
 from core.extraction.normalize_skills import SkillEmbeddingError, normalize_skills
+from core.extraction.verify_fields import mark_unverified
+from core.extraction.years import apply_years
 from core.ingestion.sections import Section, split_sections
 from core.llm.client import (
     OLLAMA_FORMAT_KEY,
@@ -393,6 +396,7 @@ def extract_cv(
     embedder: Embedder | None = None,
     max_part_bytes: int = _DEFAULT_PART_BYTES,
     run_id: str | None = None,
+    today: date | None = None,
 ) -> ExtractionResult:
     """F2.1–F2.2, F2.6a — Chỉ nhận văn bản đã ẩn danh; offset trỏ vào anon_text.
 
@@ -456,8 +460,9 @@ def extract_cv(
         if gave_up and not any(item.skills for item in parts):
             raise LLMError("no_grounded_skill")
     except LLMError:
+        rules = fallback_min(cv_id, anon_text, taxonomy=taxonomy)
         return ExtractionResult(
-            data=fallback_min(cv_id, anon_text, taxonomy=taxonomy),
+            data=mark_unverified(rules, anon_text, settings.citation_fuzz_threshold),
             valid=False,
             method="rule",
             flags=["extraction_failed", "extraction_fallback"],
@@ -479,6 +484,8 @@ def extract_cv(
             match.confidence,
             match.match_type,
         )
+    apply_years(data, taxonomy=taxonomy, today=today)
+    mark_unverified(data, anon_text, settings.citation_fuzz_threshold)
     model, version, prompt_hash = provenance
     return ExtractionResult(
         data=data,

@@ -22,10 +22,13 @@ from core.db.models import CandidateCV, CVChunk
 from core.db.models import ExtractedCV as DBExtractedCV
 from core.db.session import SessionFactories, latest_extracted_cv
 from core.extraction.extract import ExtractionResult, extract_cv
+from core.extraction.rules import RULE_MODEL, RULE_PROMPT_VERSION, extract_by_rules
+from core.extraction.verify_fields import mark_unverified
 from core.ingestion.anonymize import NER, anonymize
 from core.ingestion.bm25_index import BM25Index
 from core.ingestion.chunk import Chunk, split_chunks
 from core.ingestion.dedup import DedupIndex, fingerprint
+from core.ingestion.delete import DeleteReport, delete_cv
 from core.ingestion.normalize import Language, normalize_text
 from core.ingestion.ocr_check import check_ocr
 from core.ingestion.parse import ParseError, parse_cv
@@ -38,8 +41,6 @@ from core.models.embedding import Embedder
 from core.skills.taxonomy import SkillTaxonomy
 
 _LOG = logging.getLogger(__name__)
-_FALLBACK_MODEL = "fallback_min"
-_FALLBACK_PROMPT_VERSION = "fallback_min@1"
 _OPERATIONAL_EXTRA_FLAGS = frozenset(
     {"extraction_failed", "extraction_fallback", "skill_embedding_unavailable"}
 )
@@ -261,6 +262,17 @@ class IngestionPipeline:
             source=source,
         )
 
+    def delete_cv(self, cv_id: str) -> DeleteReport:
+        """F1.11 — Xóa dưới cùng khóa theo CV với ingestion và trích xuất lại."""
+        with self._lock_for(cv_id):
+            return delete_cv(
+                cv_id,
+                db=self.db,
+                raw_dir=self.raw_dir,
+                bm25_index=self.bm25_index,
+                vector_index=self.vector_index,
+            )
+
     def pending_upload_ids(self, results: Sequence[CVUploadResult]) -> list[str]:
         """T23 — ID cần xử lý sau upload, gồm cả lượt tải lại của CV chưa xong.
 
@@ -448,10 +460,8 @@ class IngestionPipeline:
         sections: Sequence[Section],
         source: Source,
     ) -> ExtractionResult:
-        return self._step(
-            cv_id,
-            "extract",
-            lambda: extract_cv(
+        def extract() -> ExtractionResult:
+            result = extract_cv(
                 cv_id,
                 anon_text,
                 sections,
@@ -460,8 +470,18 @@ class IngestionPipeline:
                 source=source,
                 transport=self.llm_transport,
                 embedder=self.skill_embedder,
-            ),
-        )
+            )
+            if result.method == "rule":
+                # F2.6 thay phần tối giản F2.6a mà extract_cv trả về.
+                rules = extract_by_rules(
+                    cv_id, anon_text, sections, taxonomy=self.taxonomy
+                )
+                result.data = mark_unverified(
+                    rules, anon_text, self.settings.citation_fuzz_threshold
+                )
+            return result
+
+        return self._step(cv_id, "extract", extract)
 
     def _index_anonymous(
         self,
@@ -603,9 +623,8 @@ class IngestionPipeline:
                 DBExtractedCV(
                     cv_id=cv_id,
                     data=extraction.data.model_dump(mode="json"),
-                    model=extraction.model or _FALLBACK_MODEL,
-                    prompt_version=extraction.prompt_version
-                    or _FALLBACK_PROMPT_VERSION,
+                    model=extraction.model or RULE_MODEL,
+                    prompt_version=extraction.prompt_version or RULE_PROMPT_VERSION,
                     valid=extraction.valid,
                 )
             )
@@ -659,9 +678,8 @@ class IngestionPipeline:
                     DBExtractedCV(
                         cv_id=cv_id,
                         data=extraction.data.model_dump(mode="json"),
-                        model=extraction.model or _FALLBACK_MODEL,
-                        prompt_version=extraction.prompt_version
-                        or _FALLBACK_PROMPT_VERSION,
+                        model=extraction.model or RULE_MODEL,
+                        prompt_version=extraction.prompt_version or RULE_PROMPT_VERSION,
                         valid=extraction.valid,
                     )
                 )

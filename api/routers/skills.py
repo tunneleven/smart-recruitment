@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
 
 from api.errors import APIError
+from core.skills.suggest import SkillSuggestion, suggest_skills, unmatched_skills
 from core.skills.taxonomy import (
     Skill,
     SkillCategory,
@@ -87,6 +88,29 @@ def list_skills(
     else:
         items = taxonomy.list_skills(category)
     return SkillsPage(items=items[offset : offset + limit], total=len(items))
+
+
+class SuggestionsPage(BaseModel):
+    """F3.4 — Trang đề xuất kỹ năng mới và tổng số trước phân trang."""
+
+    items: list[SkillSuggestion]
+    total: int
+
+
+@router.get("/suggestions")
+def list_suggestions(
+    request: Request,
+    taxonomy: TaxonomyDep,
+    limit: Annotated[int, Query(gt=0, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> SuggestionsPage:
+    """F3.4 — Tên kỹ năng chưa có trong từ điển, nhiều lần gặp đứng trước."""
+    db = getattr(request.app.state, "db", None)
+    if db is None:
+        raise APIError(503, "database_unavailable", "Cơ sở dữ liệu chưa sẵn sàng.")
+    with _handle_errors():
+        items = suggest_skills(unmatched_skills(db.app_sessions), taxonomy=taxonomy)
+    return SuggestionsPage(items=items[offset : offset + limit], total=len(items))
 
 
 @router.post("", status_code=201)

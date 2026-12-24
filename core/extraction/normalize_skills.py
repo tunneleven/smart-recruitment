@@ -53,6 +53,11 @@ def _folded(name: str) -> str:
     return _JS_SUFFIX.sub("", name)
 
 
+def comparison_key(name: str) -> str:
+    """F2.3, F3.4 — Dạng so sánh: bỏ hoa thường, dấu chấm cuối, mức độ, hậu tố JS."""
+    return _folded(_LEVEL.sub("", _literal(name)))
+
+
 def _unit_rows(vectors: list[list[float]], count: int, size: int) -> list[list[float]]:
     if len(vectors) != count or not size:
         raise ValueError("Số lượng hoặc chiều vector không hợp lệ")
