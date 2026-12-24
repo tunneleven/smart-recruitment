@@ -63,9 +63,9 @@ Mọi nguồn đi qua F1.5 trước khi lưu vào `data/anonymized/`. Bảng PII
 Ràng buộc chung (F8.6): **không CV nào và không JD nào xuất hiện ở hai tập.** Tài liệu thiết kế chia theo JD 60/20/20; ràng buộc theo CV được thêm để chặn rò rỉ khi một CV có cặp với nhiều JD.
 
 - **D4:** thuật toán F8.6 (gán JD theo tỷ lệ, gán CV vào tập chứa nhiều cặp của nó nhất, bỏ cặp lai, chọn seed giữ nhiều cặp nhất).
-- **D1:** CV và JD tạo thành đồ thị hai phía nối bởi các cặp. Cùng thuật toán F8.6, chạy 100 seed; báo số cặp bị bỏ. Nếu số cặp bị bỏ > 30%, chuyển sang chia theo thành phần liên thông (connected components) của đồ thị rồi gán cả thành phần vào một tập; thành phần quá lớn thì cắt bằng cách bỏ ít cạnh nhất (ghi rõ trong báo cáo).
+- **D1:** CV và JD tạo thành đồ thị hai phía nối bởi các cặp. Cùng thuật toán F8.6, chạy 100 seed; báo số cặp bị bỏ. Trong 100 seed, chọn seed bỏ ít cặp nhất mà val và test đều còn ít nhất 100 cặp (D03 cần 100 cặp val để hiệu chỉnh); điều kiện này được ưu tiên hơn giới hạn 30%, và báo cáo phải nêu tỷ lệ cặp bị bỏ. Việc chọn chỉ dùng ID, không dùng nhãn hay kết quả xếp hạng. Trưởng nhóm duyệt ngày 24/12/2026, trước khi chạy baseline, vì `d1_split_v1.json` chỉ còn 43 cặp val và 34 cặp test. Nếu không seed nào đạt: chọn seed bỏ ít cặp nhất, và khi số cặp bị bỏ > 30% thì chuyển sang chia theo thành phần liên thông (connected components) của đồ thị rồi gán cả thành phần vào một tập; thành phần quá lớn thì cắt bằng cách bỏ ít cạnh nhất (ghi rõ trong báo cáo).
 - **Few-shot cho P-RERANK** và mọi tinh chỉnh chỉ lấy từ train; chọn cấu hình trên val; test chạy một lần.
-- File chia tập `data/splits/<dataset>_split_v<N>.json` được commit (chỉ chứa ID).
+- File chia tập `data/splits/<dataset>_split_v<N>.json` được commit (chỉ chứa ID). Code đọc phiên bản `N` cao nhất; D1 dùng `d1_split_v2.json`, giữ `d1_split_v1.json` để đối chiếu.
 
 ## 6. EDA (phân tích khám phá) cần có trong báo cáo
 
@@ -90,7 +90,7 @@ data/
   labels/skills_gold.jsonl  # nhãn kỹ năng chuẩn 50 CV (F9.7): 25 từ bộ sinh, 25 do giám khảo LLM
   labels/pii_gold.jsonl     # PII biết trước của 20 CV giả lập (AC1.5.8)
   team/synth_meta.jsonl     # đặc tả của từng CV giả lập
-  splits/                   # d1_split_v1.json, d2_split_v1.json (toàn bộ là test), d4_split_v1.json
+  splits/                   # d1_split_v2.json (v1 giữ để đối chiếu), d2_split_v1.json (toàn bộ là test), d4_split_v1.json
   costs/ledger.jsonl        # sổ chi phí API cả dự án (T07)
   skills/skills.yaml
   demo/                     # 10 CV + 2 JD giả lập cho kịch bản demo

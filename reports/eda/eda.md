@@ -5,15 +5,16 @@ Chỉ thống kê tổng hợp từ dữ liệu đã chuẩn bị; không có đ
 ## 1. Số CV, JD, cặp và nhãn theo split
 
 - CV=592, JD=348, cặp=7716.
-- test: grade=0, pairs=30
-- test: grade=1, pairs=4
-- train: grade=0, pairs=2653
-- train: grade=1, pairs=1276
-- train: grade=2, pairs=1438
-- val: grade=0, pairs=35
-- val: grade=1, pairs=4
-- val: grade=2, pairs=4
-- Cặp không gán cùng split hoặc thiếu ID trong file chia: 2272.
+- test: grade=0, pairs=95
+- test: grade=1, pairs=25
+- test: grade=2, pairs=23
+- train: grade=0, pairs=2242
+- train: grade=1, pairs=1051
+- train: grade=2, pairs=1144
+- val: grade=0, pairs=77
+- val: grade=1, pairs=24
+- val: grade=2, pairs=22
+- Cặp không gán cùng split hoặc thiếu ID trong file chia: 3013.
 
 ## 2. Độ dài văn bản và ngôn ngữ
 

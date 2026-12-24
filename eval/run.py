@@ -34,7 +34,7 @@ from core.retrieval.dense import Aggregation, rank_dense
 from core.retrieval.tfidf import rank_tfidf
 from core.schemas import MatchResult, RunConfig
 from eval.report import canonical_sha256, snapshot_content_sha256
-from labeling.split import SplitResult
+from labeling.split import SplitResult, latest_split_path
 
 _ROOT = Path(__file__).resolve().parents[1]
 _CONFIG_SCHEMA = _ROOT / "schemas" / "run_config.schema.json"
@@ -236,24 +236,8 @@ def _read_selected_texts(
     return found
 
 
-def _latest_split(data_root: Path, dataset_key: str) -> Path:
-    versions: list[tuple[int, Path]] = []
-    pattern = re.compile(rf"{re.escape(dataset_key)}_split_v([1-9][0-9]*)\.json$")
-    for path in (data_root / "splits").glob(f"{dataset_key}_split_v*.json"):
-        match = pattern.fullmatch(path.name)
-        if match is not None:
-            versions.append((int(match.group(1)), path))
-    if not versions:
-        raise ValueError(f"Thiếu file split cho {dataset_key}")
-    highest = max(version_number for version_number, _ in versions)
-    matches = [path for version_number, path in versions if version_number == highest]
-    if len(matches) != 1:
-        raise ValueError(f"Có nhiều file split v{highest} cho {dataset_key}")
-    return matches[0]
-
-
 def _read_split(data_root: Path, dataset_key: str) -> SplitResult:
-    path = _latest_split(data_root, dataset_key)
+    path = latest_split_path(data_root, dataset_key)
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(payload, dict) or set(payload) != {

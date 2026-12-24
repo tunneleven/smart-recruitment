@@ -431,6 +431,30 @@ def test_t43_dataset_selector_includes_only_d2_test_jds(tmp_path: Path) -> None:
         _selected_records("d2", data_root=tmp_path, input_path=None, split="train")
 
 
+def test_t43_dataset_selector_uses_latest_d1_split(tmp_path: Path) -> None:
+    splits = tmp_path / "splits"
+    splits.mkdir()
+    for version, name in ((1, "jd_old"), (2, "jd_new")):
+        (splits / f"d1_split_v{version}.json").write_text(
+            json.dumps({"jd": {name: "val"}}), encoding="utf-8"
+        )
+    source_path = tmp_path / "anonymized" / "d1" / "jds.jsonl"
+    source_path.parent.mkdir(parents=True)
+    source_path.write_text(
+        "\n".join(
+            PreparedJD(
+                jd_id=name, text="JD text", title=name, lang="en"
+            ).model_dump_json()
+            for name in ("jd_old", "jd_new")
+        ),
+        encoding="utf-8",
+    )
+
+    selected = _selected_records("d1", data_root=tmp_path, input_path=None, split=None)
+
+    assert [record.jd_id for record in selected] == ["jd_new"]
+
+
 _JD_TEXT = "Build reliable backend services. " * 5
 _ANALYSIS = json.dumps(
     {

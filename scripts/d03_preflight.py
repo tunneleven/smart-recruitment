@@ -13,7 +13,7 @@ from typing import NoReturn
 
 from pydantic import BaseModel, Field
 
-from labeling.split import SplitResult
+from labeling.split import SplitResult, latest_split_path
 from scripts.split_public import _ids
 
 CALIBRATION_SIZE = 100
@@ -40,7 +40,7 @@ class CalibrationCapacity(BaseModel):
 
 
 def _eligible_d1_val_keys(data_root: Path) -> set[tuple[str, str]]:
-    split_path = data_root / "splits" / "d1_split_v1.json"
+    split_path = latest_split_path(data_root, "d1")
     split = SplitResult.model_validate_json(split_path.read_bytes())
     pair_path = data_root / "anonymized" / "d1" / "pairs.jsonl"
     return {
@@ -67,7 +67,7 @@ def load_d1_val_grades(
     data_root: Path, keys: set[tuple[str, str]]
 ) -> dict[tuple[str, str], int]:
     """D03 — Đọc nhãn công khai cho đúng 100 cặp đã xác minh nằm trong val."""
-    split_path = data_root / "splits" / "d1_split_v1.json"
+    split_path = latest_split_path(data_root, "d1")
     split = SplitResult.model_validate_json(split_path.read_bytes())
     if len(keys) != CALIBRATION_SIZE or any(
         split.jd.get(jd) != "val" or split.cv.get(cv) != "val" for jd, cv in keys

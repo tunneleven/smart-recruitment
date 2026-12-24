@@ -47,3 +47,6 @@
 - D03: Lưu riêng báo cáo độ tin cậy khi lượt chấm hoàn tất, kể cả khi dưới ngưỡng; phân biệt số cặp trong pool, bất đồng và đã phân xử.
 - D03: CLI chỉ ghi tiền kiểm vào đích tường minh và riêng; chặn đường finalize khi thiếu cặp hoặc chưa có bộ đầu vào được xác minh.
 - D01/T23: Đối soát `valid` của lượt trích xuất mới nhất qua API metadata không đọc nội dung CV; data card không tính fallback là lượt model thật.
+- T38 (F8.6): D1 chọn seed giữ ít nhất 100 cặp ở cả val và test; thêm `d1_split_v2.json`, các bước đọc chung phiên bản chia tập mới nhất.
+- T43 (F4.4): `prepare_jds` chỉ dùng lại version chốt tự động khớp đúng đầu vào, model, tuyến, prompt, từ điển và bộ lọc; migration `0003_app` thêm cột provenance, không suy ra cho version cũ.
+- T27 (F2.2): Thêm `--reextract-fallback` để trích xuất lại CV đã indexed còn fallback; thay cờ trích xuất cũ và không để lượt lỗi che kết quả hợp lệ.

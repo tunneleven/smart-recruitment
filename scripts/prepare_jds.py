@@ -30,6 +30,7 @@ from core.jd.versioning import (
 from core.llm.client import CompletionTransport, endpoint_digest
 from core.llm.prompts import load_prompt
 from core.skills.taxonomy import DEFAULT_SKILLS_PATH, SkillTaxonomy
+from labeling.split import latest_split_path
 
 # Tăng khi đổi logic phân tích/xác minh/chuẩn hóa làm kết quả cũ không còn đúng.
 _PROVENANCE_REVISION = 1
@@ -182,8 +183,8 @@ def _split_ids(data_root: Path, dataset: Literal["d1", "d2"], split: str) -> set
     expected_split = "val" if dataset == "d1" else "test"
     if split != expected_split:
         raise PrepareJDError(f"{dataset}_{expected_split}_only")
-    path = data_root / "splits" / f"{dataset}_split_v1.json"
     try:
+        path = latest_split_path(data_root, dataset)
         payload = json.loads(path.read_text(encoding="utf-8"))
         membership = payload["jd"]
         return {jd_id for jd_id, name in membership.items() if name == expected_split}

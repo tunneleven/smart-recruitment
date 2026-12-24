@@ -25,6 +25,7 @@ from core.extraction.normalize_skills import normalize_skills
 from core.ingestion.normalize import Language
 from core.ingestion.tokenize import tokenize
 from core.skills.taxonomy import SkillTaxonomy
+from labeling.split import latest_split_path
 
 DATA_ROOT = Path(__file__).resolve().parents[1] / "data"
 _SAFE_FLAGS = {
@@ -300,10 +301,10 @@ def write_eda(
     pairs = _jsonl(source / "pairs.jsonl", _Pair, optional=True)
     assert cvs is not None and jds is not None
 
-    split_path = data_root / "splits" / f"{dataset}_split_v1.json"
     split: _Split | None = None
-    if split_path.is_file():
+    if any((data_root / "splits").glob(f"{dataset}_split_v*.json")):
         try:
+            split_path = latest_split_path(data_root, dataset)
             split = _Split.model_validate_json(split_path.read_bytes())
         except (OSError, ValidationError, ValueError, RecursionError):
             raise _Invalid("invalid_split_file") from None

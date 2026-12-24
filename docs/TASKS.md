@@ -337,11 +337,11 @@ Tổng: 84 mục: 65 task agent trong giai đoạn 0–6, 6 mục dữ liệu v�
   - **Kiểm tra:** `pytest tests/unit/test_judge_agreement.py -q`
 
 - [ ] **T38 — Chia tập không rò rỉ**
-  - **Mục tiêu:** thuật toán F8.6 (gán JD theo tỷ lệ, gán CV vào tập nhiều cặp nhất, bỏ cặp lai, thử 100 seed); nhánh chia theo thành phần liên thông cho D1 khi bỏ > 30% cặp; ghi `data/splits/<dataset>_split_v<N>.json`. Chạy ngay cho D1 (nhãn có sẵn) và ghi file chia của D2 (mọi CV, JD vào `test`, vì D2 chỉ để kiểm tra); D4 được chia ở D03 sau khi có nhãn.
-  - **File:** `labeling/split.py`, `data/splits/d1_split_v1.json`, `data/splits/d2_split_v1.json`, `tests/unit/test_split.py`
+  - **Mục tiêu:** thuật toán F8.6 (gán JD theo tỷ lệ, gán CV vào tập nhiều cặp nhất, bỏ cặp lai, thử 100 seed); nhánh chia theo thành phần liên thông cho D1 khi không seed nào giữ ≥ 100 cặp ở cả val và test và bỏ > 30% cặp; ghi `data/splits/<dataset>_split_v<N>.json`. Chạy ngay cho D1 (nhãn có sẵn) và ghi file chia của D2 (mọi CV, JD vào `test`, vì D2 chỉ để kiểm tra); D4 được chia ở D03 sau khi có nhãn.
+  - **File:** `labeling/split.py`, `data/splits/d1_split_v2.json`, `data/splits/d2_split_v1.json`, `tests/unit/test_split.py`
   - **Thực hiện:** F8.6, `docs/DATA.md` §5
   - **Phụ thuộc:** T24
-  - **Nghiệm thu:** AC8.6.1–AC8.6.3; báo số cặp bị bỏ; `d1_split_v1.json` và `d2_split_v1.json` đã commit, chỉ chứa ID.
+  - **Nghiệm thu:** AC8.6.1–AC8.6.4; báo số cặp bị bỏ; `d1_split_v2.json` và `d2_split_v1.json` đã commit, chỉ chứa ID.
   - **Kiểm tra:** `pytest tests/unit/test_split.py -q`
 
 - [ ] **T39 — Chạy baseline M-A, M-B trên val (Cổng 2)**
@@ -596,7 +596,7 @@ Các task giao diện có thể bắt đầu song song với giai đoạn 2–3 
 ## Giai đoạn 6 — Đóng gói
 
 - [ ] **T80 — Kiểm thử end-to-end trong container sạch** `[Docker]` `[mạng]`
-  - **Mục tiêu:** test tích hợp đi trọn luồng 5.1 bằng fake model; README hướng dẫn cài từ đầu bằng Docker Compose; `scripts/clean_room.sh` dựng một container mới từ image Python gốc, clone repo ở commit hiện tại, làm đúng các lệnh trong README (không dùng cache hay file nào ngoài repo), chạy `demo_check.py` và một run M-A trên val của D1 (tải D1 bằng script, dùng `d1_split_v1.json` đã commit); sửa lỗi phát hiện.
+  - **Mục tiêu:** test tích hợp đi trọn luồng 5.1 bằng fake model; README hướng dẫn cài từ đầu bằng Docker Compose; `scripts/clean_room.sh` dựng một container mới từ image Python gốc, clone repo ở commit hiện tại, làm đúng các lệnh trong README (không dùng cache hay file nào ngoài repo), chạy `demo_check.py` và một run M-A trên val của D1 (tải D1 bằng script, dùng `d1_split_v2.json` đã commit); sửa lỗi phát hiện.
   - **File:** `tests/integration/test_e2e.py`, `scripts/clean_room.sh`, `README.md`
   - **Thực hiện:** Cổng 6, NFR-6
   - **Phụ thuộc:** T66, T74

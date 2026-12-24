@@ -3,6 +3,7 @@
 import json
 from collections import Counter
 from itertools import combinations
+from pathlib import Path
 from random import Random
 
 import pytest
@@ -185,3 +186,48 @@ def test_f8_6_tiny_and_empty_inputs_are_not_rejected() -> None:
     assert split_pairs(pairs, dataset="d4", seed=0) == SplitResult(
         seed=0, jd={"same-id": "train"}, cv={"same-id": "train"}, dropped_pairs=0
     )
+
+
+def _kept(pairs: list[SplitPair], result: SplitResult) -> Counter[str]:
+    return Counter(
+        result.jd[pair.jd_id]
+        for pair in pairs
+        if result.jd[pair.jd_id] == result.cv[pair.cv_id]
+    )
+
+
+def test_ac8_6_4_d1_prefers_seed_with_enough_val_and_test_pairs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # 20 cụm một JD có nhiều cặp và vài CV nối các cụm: có seed đạt ngưỡng.
+    pairs = [
+        SplitPair(jd_id=f"jd-{jd:02}", cv_id=f"cv-{jd:02}-{cv}")
+        for jd in range(20)
+        for cv in range(2 + 3 * jd)
+    ]
+    pairs += [
+        SplitPair(jd_id=f"jd-{jd:02}", cv_id=f"cv-shared-{cv}")
+        for jd in range(20)
+        for cv in range(3)
+    ]
+    plain = split_pairs(pairs, dataset="d4", seed=42)
+    result = split_pairs(pairs, dataset="d1", seed=42)
+    assert min(_kept(pairs, plain)[name] for name in ("val", "test")) < 100
+
+    assert_valid_split(pairs, result)
+    assert min(_kept(pairs, result)[name] for name in ("val", "test")) >= 100
+    assert result.dropped_pairs >= plain.dropped_pairs
+    assert result == split_pairs(list(reversed(pairs)), dataset="d1", seed=42)
+    # Không seed nào đạt ngưỡng thì giữ nguyên luật cũ.
+    monkeypatch.setattr(splitter, "_D1_MIN_EVAL_PAIRS", len(pairs))
+    assert split_pairs(pairs, dataset="d1", seed=42) == plain
+
+
+def test_f8_6_latest_split_path_compares_versions_as_numbers(tmp_path: Path) -> None:
+    folder = tmp_path / "splits"
+    folder.mkdir()
+    for name in ("d1_split_v2", "d1_split_v10", "d1_split_v11-old", "d2_split_v12"):
+        (folder / f"{name}.json").write_text("{}")
+    assert splitter.latest_split_path(tmp_path, "d1").name == "d1_split_v10.json"
+    with pytest.raises(ValueError, match="d4"):
+        splitter.latest_split_path(tmp_path, "d4")

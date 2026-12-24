@@ -1,8 +1,10 @@
-"""T38 — Chia cặp có nhãn theo ID, không đọc hoặc ghi dữ liệu."""
+"""T38 — Chia cặp có nhãn theo ID; chỉ tìm đường dẫn file chia, không đọc dữ liệu."""
 
+import re
 from collections import Counter, defaultdict, deque
 from collections.abc import Iterable, Sequence
 from itertools import permutations
+from pathlib import Path
 from random import Random
 from typing import Literal
 
@@ -15,6 +17,8 @@ _TARGET = (60, 20, 20)
 _TOLERANCE = 5
 _SEED_COUNT = 100
 _D1_LOSS_LIMIT = 30
+# Đủ 100 cặp hiệu chỉnh D03 ở val và không để test quá nhỏ (docs/DATA.md §5).
+_D1_MIN_EVAL_PAIRS = 100
 
 
 class SplitPair(BaseModel):
@@ -31,6 +35,19 @@ class SplitResult(BaseModel):
     jd: dict[str, SplitName]
     cv: dict[str, SplitName]
     dropped_pairs: int
+
+
+def latest_split_path(data_root: Path, dataset: str) -> Path:
+    """F8.6 — File chia tập có số phiên bản cao nhất của một bộ dữ liệu."""
+    versions: list[tuple[int, Path]] = []
+    pattern = re.compile(rf"{re.escape(dataset)}_split_v([1-9][0-9]*)\.json")
+    for path in (data_root / "splits").glob(f"{dataset}_split_v*.json"):
+        match = pattern.fullmatch(path.name)
+        if match is not None:
+            versions.append((int(match.group(1)), path))
+    if not versions:
+        raise ValueError(f"Thiếu file split cho {dataset}")
+    return max(versions)[1]
 
 
 def _jd_quotas(total: int) -> list[tuple[int, ...]]:
@@ -88,6 +105,17 @@ def _score(
         cv_split[cv] = split
         dropped += len(jds) - counts[split]
     return SplitResult(seed=seed, jd=jd_split, cv=cv_split, dropped_pairs=dropped)
+
+
+def _has_eval_pairs(result: SplitResult, cv_jds: dict[str, list[str]]) -> bool:
+    """Val và test đều giữ đủ cặp; chỉ đếm ID, không dùng nhãn."""
+    kept = Counter(
+        result.cv[cv]
+        for cv, jds in cv_jds.items()
+        for jd in jds
+        if result.jd[jd] == result.cv[cv]
+    )
+    return min(kept["val"], kept["test"]) >= _D1_MIN_EVAL_PAIRS
 
 
 def _components(
@@ -204,6 +232,8 @@ def split_pairs(
     nhất. Seed đầu dùng hạn ngạch gần mục tiêu nhất; các seed sau lấy một
     hạn ngạch hợp lệ bằng RNG. Trả seed thắng của lượt thử (D1 giữ seed này
     cả khi dùng nhánh đồ thị). Dùng lại seed đầu vào để tái lập toàn bộ lượt.
+    D1 ưu tiên seed giữ ít nhất 100 cặp ở cả val và test, kể cả khi bỏ hơn 30%
+    cặp; chỉ khi không seed nào đạt mới dùng luật ít cặp bị bỏ và nhánh đồ thị.
     D2 chỉ gán các ID có mặt vào test, không chấm điểm hay chạy đánh giá.
     """
     if dataset not in ("d1", "d2", "d4"):
@@ -225,6 +255,7 @@ def split_pairs(
 
     quotas = _jd_quotas(len(jd_cvs))
     best: SplitResult | None = None
+    best_eval: SplitResult | None = None
     for trial_seed in range(seed, seed + _SEED_COUNT):
         rng = Random(trial_seed)
         jds = list(jd_cvs)
@@ -233,9 +264,17 @@ def split_pairs(
         candidate = _score(trial_seed, _assign_jds(jds, sizes), cv_jds)
         if best is None or candidate.dropped_pairs < best.dropped_pairs:
             best = candidate
+        if (
+            dataset == "d1"
+            and (best_eval is None or candidate.dropped_pairs < best_eval.dropped_pairs)
+            and _has_eval_pairs(candidate, cv_jds)
+        ):
+            best_eval = candidate
     assert best is not None
 
-    if dataset == "d1" and 100 * best.dropped_pairs > _D1_LOSS_LIMIT * len(edges):
+    if best_eval is not None:
+        best = best_eval
+    elif dataset == "d1" and 100 * best.dropped_pairs > _D1_LOSS_LIMIT * len(edges):
         best = _split_d1(best, jd_cvs, cv_jds, quotas)
     return SplitResult(
         seed=best.seed,
