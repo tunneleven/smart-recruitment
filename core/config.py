@@ -71,6 +71,8 @@ class Settings(BaseSettings):
     # F6.4 — ngôn ngữ và độ dài tối đa của tóm tắt.
     summary_language: str = "tiếng Việt"
     summary_max_chars: int = 600
+    # F10.4 — độ dài tối đa của ghi chú phản hồi.
+    feedback_note_max_chars: int = 2000
     # NFR-7 — N lớn nhất của một lượt sàng lọc.
     screening_max_n: int = 50
 

@@ -44,6 +44,7 @@ _DEFAULTS = {
     "screening_max_n": 50,
     "summary_language": "tiếng Việt",
     "summary_max_chars": 600,
+    "feedback_note_max_chars": 2000,
     "judge_model_a": None,
     "judge_model_b": None,
     "judge_model_c": None,

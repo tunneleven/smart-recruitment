@@ -1,12 +1,14 @@
 """F5.9, F6.1 — Tạo lượt sàng lọc nền và đọc kết quả."""
 
 from collections.abc import Callable
-from typing import Annotated, Any, cast
+from typing import Annotated, Any, Literal, cast
 
 import httpx
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
+from admin.export import export_requirements, export_summary
+from admin.feedback import FeedbackError, save_feedback
 from api.errors import APIError
 from api.jobs import Jobs, Progress
 from api.routers.system import (
@@ -61,6 +63,15 @@ class ScreeningRequest(BaseModel):
     N: int | None = None
     k: int | None = None
     filters: Filters | None = None
+
+
+class FeedbackRequest(BaseModel):
+    """F10.4 — Payload của POST /screenings/{run_id}/feedback."""
+
+    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
+    cv_id: str
+    agree: bool
+    note: str | None = Field(default=None, repr=False)
 
 
 def _translate(error: ScreeningError) -> APIError:
@@ -205,3 +216,48 @@ def create_summary(
     if result is None:
         raise APIError(404, "candidate_not_found", "Không tìm thấy ứng viên.")
     return result.model_dump(mode="json")
+
+
+@router.post("/{run_id}/feedback")
+def post_feedback(
+    run_id: str,
+    payload: FeedbackRequest,
+    request: Request,
+    db: Annotated[SessionFactories, Depends(get_db)],
+) -> dict[str, Any]:
+    """F10.4 — Ghi nhận phản hồi; gửi lại thì ghi đè."""
+    if len(payload.note or "") > get_settings(request).feedback_note_max_chars:
+        raise APIError(422, "note_too_long", "Ghi chú quá dài.")
+    try:
+        record = save_feedback(
+            run_id,
+            payload.cv_id,
+            payload.agree,
+            payload.note,
+            sessions=db.app_sessions,
+        )
+    except FeedbackError as error:
+        if error.code == "candidate_not_found":
+            raise APIError(404, error.code, "Không tìm thấy ứng viên.") from None
+        raise APIError(503, error.code, "Không lưu được phản hồi.") from None
+    return record.model_dump(mode="json")
+
+
+@router.get("/{run_id}/export")
+def export_screening(
+    run_id: str,
+    db: Annotated[SessionFactories, Depends(get_db)],
+    detail: Literal["candidates", "requirements"] = "candidates",
+) -> Response:
+    """F10.5 — CSV của cả lượt; `detail=requirements` là tệp theo yêu cầu."""
+    run = load_screening(run_id, sessions=db.app_sessions)
+    if run is None:
+        raise APIError(404, "screening_not_found", "Không tìm thấy lượt sàng lọc.")
+    by_requirement = detail == "requirements"
+    export = export_requirements if by_requirement else export_summary
+    name = f"{run.run_id}_requirements" if by_requirement else run.run_id
+    return Response(
+        export(run.results),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{name}.csv"'},
+    )

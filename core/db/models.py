@@ -351,13 +351,15 @@ class Label(Base):
 
 
 class Feedback(Base):
-    """F10.5 — Phản hồi về kết quả của một ứng viên."""
+    """F10.4 — Phản hồi về kết quả của một ứng viên."""
 
     __tablename__ = "feedback"
     __table_args__ = (
         ForeignKeyConstraint(
             ["run_id", "cv_id"], ["match_result.run_id", "match_result.cv_id"]
         ),
+        # AC10.4.1: một phản hồi cho mỗi ứng viên của một lượt.
+        Index("uq_feedback_candidate", "run_id", "cv_id", unique=True),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
