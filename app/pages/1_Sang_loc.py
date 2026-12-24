@@ -6,7 +6,7 @@ import streamlit as st
 
 from app import client
 from app.client import APIClientError
-from app.components import cvs, jd, run
+from app.components import cvs, jd, results, run
 from app.components.common import guard, page_header
 from app.components.jobs import follow_job, pending_job
 
@@ -70,7 +70,7 @@ with st.expander("Bước 4 · Chạy sàng lọc", expanded=current == 3):
         run.render_step(indexed)
     screening_slot = st.container()
 with st.expander("Bước 5 · Kết quả", expanded=done[3]), guard("Hãy chạy lại ở bước 4."):
-    st.info("Chưa có kết quả. Phần hiển thị kết quả được thêm ở T61.")
+    results.render_results(skill_names)
 
 # Theo dõi job sau cùng để mọi widget đã được vẽ.
 with ingest_slot, guard():
