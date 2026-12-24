@@ -218,3 +218,25 @@ Lỗi: `validation_error` (422); `index_unavailable`, `embedding_unavailable`, `
 | GET | `/eval/runs/{run_id}/errors?top=20` | F9.8 |
 
 Script CLI trong `specs/evaluation.md` gọi cùng hàm với các endpoint này.
+
+`run_id` trong đường dẫn là tên thư mục run (`<run_id>-<attempt>`, lấy từ `result_ref` của job) hoặc run ID (lấy lượt mới nhất); chỉ gồm `a-z`, `0-9`, `-`. Không tìm thấy: `404 run_not_found`; run hỏng: `422 run_invalid`. Không response nào chứa văn bản CV.
+
+`POST /eval/runs` → `202 {"job_id", "status": "queued"}`; job `done` thì `result_ref` là tên thư mục run. `final` chỉ được `true` khi `split=test`. Lỗi kiểm trước khi nhận job: `422 invalid_config`, `422 final_required`, `409 test_already_run`, `403 api_mode_not_allowed` (M-D' chưa được cấu hình), `503 index_unavailable` / `reranker_unavailable` / `llm_unavailable` / `embedding_unavailable`. M-C, M-D cần JD đã chốt bằng `scripts/prepare_jds.py` và CV đã lập chỉ mục; thiếu thì job `failed`.
+
+`GET /eval/runs/{run_id}/metrics` → `200`
+
+```json
+{"run_id": "m-a-d1-val-v1-0123456789ab-…", "name": "m_a_d1_val_v1",
+ "dataset": "resume_jd_fit_en", "split": "val", "method": "tfidf", "jd_count": 2,
+ "labels": "nhãn của bộ dữ liệu công khai",
+ "metrics": {"P@5": "<giá trị> [<thấp>, <cao>]", "P@10": "…", "nDCG@10": "…", "MRR": "…",
+             "Recall@N": "—", "Faithfulness": "—", "Δrank": "—",
+             "Giây/CV": "…", "Token/CV": "…", "Chi phí/CV": "…"},
+ "note": "Các cặp chưa có nhãn được coi là 0.", "warning": "<đoạn cảnh báo vòng lặp>"}
+```
+
+`POST /eval/compare` `{"run_ids": [...]}` (1–20) → `200 {"runs", "rows", "paired_tests", "skipped", "note", "warning"}`: `rows` có các cột của `comparison.csv` theo thứ tự `run_ids`; `paired_tests` có các cột của `significance.csv`. Không ghi file.
+
+`POST /eval/bias` → `202`; kết quả ghi vào `reports/<ngày UTC>/bias.{json,csv,md}`, `result_ref` là `<ngày UTC>`. `split=test` cần `final=true` và chỉ chạy một lần (`data/runs/TEST_BIAS_RUNS.md`).
+
+`GET /eval/runs/{run_id}/errors?top=20` (1–100) → `200 {"run_id", "items": [...]}`, mỗi phần tử có các cột của `errors.csv`.

@@ -253,6 +253,8 @@ class _Outcome:
     prompt_hashes: dict[str, str] | None = None
     tokens_in: int = 0
     tokens_out: int = 0
+    # F9.4: số trích dẫn LLM đưa ra trước F6.2 và số xác minh được; chỉ lưu số đếm.
+    citations: dict[str, int] | None = None
 
 
 def _result(
@@ -457,6 +459,7 @@ def _hybrid(
     prompt = load_prompt(PROMPT_ID)
     hashes = {prompt.prompt_version: prompt.prompt_hash}
     outcome = _Outcome([], models, timings, prompt.prompt_version, hashes)
+    citations = outcome.citations = {"offered": 0, "verified": 0}
     llm_model = settings.llm_model if local else settings.llm_api_model or ""
     models["llm"] = llm_model
     timings["llm"] = timings["explain"] = 0.0
@@ -520,7 +523,13 @@ def _hybrid(
             models=dict(models),
             prompt_version=prompt.prompt_version,
         )
-        results.append(result if llm is None else _verified(result, cv, settings))
+        if llm is not None:
+            result = _verified(result, cv, settings)
+            citations["offered"] += sum(len(row.evidence) for row in llm.requirements)
+            citations["verified"] += sum(
+                len(row.evidence) for row in result.requirements
+            )
+        results.append(result)
         timings["explain"] += perf_counter() - started
         progress(index / len(top))
     outcome.results = rank_results(results)
@@ -616,6 +625,7 @@ def _save(
             "filters": prepared.filters.model_dump(mode="json"),
             "params": _params(deps.settings),
             "runs": runs,
+            **({"citations": outcome.citations} if outcome.citations else {}),
         }
         # CV có thể bị xóa trong lúc chạy: không ghi lại dữ liệu của CV đó.
         present = set(

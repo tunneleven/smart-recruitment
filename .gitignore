@@ -24,6 +24,8 @@ data/team/
 data/app.db
 data/index/
 data/models/
+# Thư mục run chứa trích đoạn và lý do chấm từ CV; chỉ commit TEST_RUNS.md.
+data/runs/*/
 mlruns/
 
 # Hệ điều hành, IDE

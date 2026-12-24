@@ -16,6 +16,22 @@ from pydantic import (
 from pydantic_core import InitErrorDetails
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# F5.7, `docs/EVALUATION.md` §4 — đo độ ổn định: số CV và số lần chạy lại.
+EVAL_STABILITY_CVS = 20
+EVAL_STABILITY_REPEATS = 3
+# F9.4 — số giải thích lấy mẫu cho giám khảo chấm claim correctness.
+EVAL_CLAIM_SAMPLE = 50
+# F9.6 — bootstrap theo JD cho khoảng tin cậy và kiểm định paired.
+EVAL_BOOTSTRAP_RESAMPLES = 10_000
+EVAL_CONFIDENCE = 0.95
+EVAL_SIGNIFICANCE_LEVEL = 0.05
+# F9.8 — số cặp sai lớn nhất được xuất; ngưỡng "nhãn 3 ngoài top", "nhãn 0 trong top".
+EVAL_ERROR_TOP = 20
+EVAL_ERROR_HIGH_TOP = 10
+EVAL_ERROR_LOW_TOP = 5
+# F9.5 — số CV của tập được chọn để kiểm tra phản thực tế.
+EVAL_BIAS_CVS = 30
+
 
 class Settings(BaseSettings):
     """F10.1 — Tên thuộc tính viết thường, tên biến môi trường viết hoa."""
@@ -95,6 +111,9 @@ class Settings(BaseSettings):
     judge_api_key: SecretStr | None = Field(default=None, repr=False, exclude=True)
     generator_model: str | None = None
     llm_budget_usd: Decimal | None = None
+    # F9.3 — bảng giá để ước tính chi phí M-D' (USD mỗi triệu token); local = 0.
+    llm_api_price_in_per_mtok: Decimal | None = None
+    llm_api_price_out_per_mtok: Decimal | None = None
 
     @field_validator("pii_key")
     @classmethod

@@ -1,4 +1,4 @@
-"""F9.1 — Chạy baseline từ cấu hình, manifest ẩn danh và split đã chốt."""
+"""F9.1 — Chạy thí nghiệm từ cấu hình, manifest ẩn danh và split đã chốt."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ import sys
 import time
 import uuid
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
@@ -29,11 +29,20 @@ from jsonschema.exceptions import ValidationError as SchemaValidationError  # ty
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from qdrant_client import QdrantClient, models
 
+from core.config import load_settings
 from core.models.embedding import Embedder, OllamaEmbedder
 from core.retrieval.dense import Aggregation, rank_dense
+from core.retrieval.screening import ScreeningDeps
 from core.retrieval.tfidf import rank_tfidf
 from core.schemas import MatchResult, RunConfig
 from eval.report import canonical_sha256, snapshot_content_sha256
+from eval.resources import screening_resources
+from eval.screening_run import (
+    HYBRID_METHODS,
+    HybridRanking,
+    effective_settings,
+    rank_hybrid,
+)
 from labeling.split import SplitResult, latest_split_path
 
 _ROOT = Path(__file__).resolve().parents[1]
@@ -152,10 +161,16 @@ class QdrantVectorReader:
 
 
 def _read_config(path: Path, *, split: str | None, final: bool) -> RunConfig:
+    """F9.1 — Đọc file YAML rồi kiểm theo schema."""
     try:
         raw = yaml.safe_load(path.read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError):
         raise ValueError("Không đọc được YAML cấu hình thí nghiệm") from None
+    return parse_config(raw, split=split, final=final)
+
+
+def parse_config(raw: object, *, split: str | None, final: bool) -> RunConfig:
+    """F9.1 — Kiểm một object cấu hình (từ file hoặc từ API)."""
     if not isinstance(raw, dict):
         raise TypeError("Cấu hình thí nghiệm phải là một object YAML")
     effective = dict(raw)
@@ -426,28 +441,46 @@ def _package_version(package: str) -> str | None:
         return None
 
 
-def _reserve_test_intent(runs_root: Path, config: RunConfig, run_id: str) -> str:
+def has_test_run(
+    runs_root: Path, config: RunConfig, *, manifest_name: str = "TEST_RUNS.md"
+) -> bool:
+    """F9.1 — Đã có lượt test (mọi trạng thái) cho cùng dataset/method."""
+    manifest = runs_root / manifest_name
+    if not manifest.is_file():
+        return False
+    for line in manifest.read_text(encoding="utf-8").splitlines():
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if (
+            len(cells) >= 3
+            and cells[1] == config.dataset
+            and cells[2] == config.method
+            and cells[0] not in {"Date (UTC)", "---"}
+        ):
+            return True
+    return False
+
+
+def _reserve_test_intent(
+    runs_root: Path,
+    config: RunConfig,
+    run_id: str,
+    *,
+    manifest_name: str = "TEST_RUNS.md",
+) -> str:
     """F9.1 — Khóa và ghi ý định test trước khi mở nguồn dữ liệu."""
     runs_root.mkdir(parents=True, exist_ok=True)
-    manifest = runs_root / "TEST_RUNS.md"
+    manifest = runs_root / manifest_name
     lock_path = runs_root / ".TEST_RUNS.lock"
     intent_id = uuid.uuid4().hex
     with lock_path.open("a", encoding="utf-8") as lock:
         fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+        if has_test_run(runs_root, config, manifest_name=manifest_name):
+            raise ValueError(
+                f"Đã có final intent cho cùng dataset/method trong {manifest_name}"
+            )
         with manifest.open("a+", encoding="utf-8") as output:
             output.seek(0)
             rows = output.read().splitlines()
-            for line in rows:
-                cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
-                if (
-                    len(cells) >= 3
-                    and cells[1] == config.dataset
-                    and cells[2] == config.method
-                    and cells[0] not in {"Date (UTC)", "---"}
-                ):
-                    raise ValueError(
-                        "Đã có final intent cho cùng dataset/method trong TEST_RUNS.md"
-                    )
             if not rows:
                 output.write(
                     "| Date (UTC) | Dataset | Method | Config | Commit | Run ID | Intent |\n"
@@ -466,8 +499,14 @@ def _reserve_test_intent(runs_root: Path, config: RunConfig, run_id: str) -> str
     return intent_id
 
 
-def _finish_test_intent(runs_root: Path, intent_id: str, *, succeeded: bool) -> None:
-    manifest = runs_root / "TEST_RUNS.md"
+def _finish_test_intent(
+    runs_root: Path,
+    intent_id: str,
+    *,
+    succeeded: bool,
+    manifest_name: str = "TEST_RUNS.md",
+) -> None:
+    manifest = runs_root / manifest_name
     lock_path = runs_root / ".TEST_RUNS.lock"
     state = "completed" if succeeded else "failed"
     with lock_path.open("a", encoding="utf-8") as lock:
@@ -502,25 +541,37 @@ def _rank(
     vector_reader: IndexedVectors | None,
     embedder: Embedder | None,
     qdrant_url: str,
+    events: list[dict[str, Any]],
 ) -> tuple[list[MatchResult], str | None]:
     """F9.1 — Trả ranking và checksum vector CV đã đọc (None với M-A)."""
     results: list[MatchResult] = []
+
+    def ranked(jd_id: str, rows: list[MatchResult], since: float) -> None:
+        results.extend(rows)
+        events.append(
+            {
+                "event": "jd_ranked",
+                "jd_id": jd_id,
+                "candidate_count": len(inputs.qrels[jd_id]),
+                "result_count": len(rows),
+                "duration_s": time.perf_counter() - since,
+                "tokens_in": 0,
+                "tokens_out": 0,
+                "llm_scored": 0,
+            }
+        )
+
     if config.method == "tfidf":
         for jd_id, jd_text in sorted(inputs.jds.items()):
             jd_candidates = {
                 cv_id: inputs.candidates[cv_id] for cv_id in inputs.qrels[jd_id]
             }
-            results.extend(
-                rank_tfidf(
-                    jd_text,
-                    jd_candidates,
-                    run_id=run_id,
-                    jd_id=jd_id,
-                )
-            )
+            since = time.perf_counter()
+            rows = rank_tfidf(jd_text, jd_candidates, run_id=run_id, jd_id=jd_id)
+            ranked(jd_id, rows, since)
         return results, None
     if config.method != "dense":
-        raise ValueError("T33 chỉ hỗ trợ method=tfidf hoặc method=dense")
+        raise ValueError("Phương pháp không được hỗ trợ")
 
     model = config.models.embedding if config.models is not None else None
     if not model:
@@ -555,17 +606,17 @@ def _rank(
         )
         for jd_id, jd_text in sorted(inputs.jds.items()):
             jd_vectors = {cv_id: stored_vectors[cv_id] for cv_id in inputs.qrels[jd_id]}
-            results.extend(
-                rank_dense(
-                    jd_text,
-                    jd_vectors,
-                    embedder=query_embedder,
-                    model=model,
-                    run_id=run_id,
-                    jd_id=jd_id,
-                    aggregation=aggregation,
-                )
+            since = time.perf_counter()
+            rows = rank_dense(
+                jd_text,
+                jd_vectors,
+                embedder=query_embedder,
+                model=model,
+                run_id=run_id,
+                jd_id=jd_id,
+                aggregation=aggregation,
             )
+            ranked(jd_id, rows, since)
     finally:
         if owns_client and client is not None:
             client.close()
@@ -588,13 +639,48 @@ def run_experiment(
     vector_reader: IndexedVectors | None = None,
     embedder: Embedder | None = None,
     qdrant_url: str = "http://localhost:6333",
+    deps: ScreeningDeps | None = None,
 ) -> RunArtifact:
-    """F9.1 — Validate cấu hình, lọc split và lưu bốn file run cô lập."""
+    """F9.1 — Validate cấu hình, lọc split và lưu file run cô lập.
+
+    `deps` bắt buộc với M-C, M-D, M-D'; kết quả của chúng đi qua `run_screening`.
+    """
     config = _read_config(Path(config_path), split=split, final=final)
+    return run_config(
+        config,
+        data_root=data_root,
+        runs_root=runs_root,
+        final=final,
+        vector_reader=vector_reader,
+        embedder=embedder,
+        qdrant_url=qdrant_url,
+        deps=deps,
+    )
+
+
+def check_gate(config: RunConfig, *, final: bool) -> None:
+    """F9.1 — Chặn chạy test nhầm (AC9.1.2)."""
     if config.split == "test" and not final:
         raise ValueError("split=test yêu cầu cờ --final")
     if final and config.split != "test":
         raise ValueError("--final chỉ dùng với split=test")
+
+
+def run_config(
+    config: RunConfig,
+    *,
+    data_root: str | Path = Path("data"),
+    runs_root: str | Path = Path("data/runs"),
+    final: bool = False,
+    vector_reader: IndexedVectors | None = None,
+    embedder: Embedder | None = None,
+    qdrant_url: str = "http://localhost:6333",
+    deps: ScreeningDeps | None = None,
+) -> RunArtifact:
+    """F9.1 — Chạy một cấu hình đã kiểm (dùng chung cho CLI và API)."""
+    check_gate(config, final=final)
+    if config.method in HYBRID_METHODS and deps is None:
+        raise ValueError(f"method={config.method} cần kho CV và model sàng lọc")
     run_id = _stable_run_id(config)
     output_root = Path(runs_root)
     intent_id: str | None = None
@@ -604,14 +690,31 @@ def run_experiment(
     started = time.perf_counter()
     try:
         inputs = _load_sources(config, Path(data_root))
-        results, vectors_sha256 = _rank(
-            config,
-            inputs,
-            run_id=run_id,
-            vector_reader=vector_reader,
-            embedder=embedder,
-            qdrant_url=qdrant_url,
-        )
+        events: list[dict[str, Any]] = []
+        hybrid: HybridRanking | None = None
+        if config.method in HYBRID_METHODS:
+            assert deps is not None
+            if config.params and config.params.use_skill_aliases is False:
+                deps = replace(deps, taxonomy=None)
+            hybrid = rank_hybrid(
+                config,
+                jds=inputs.jds,
+                qrels=inputs.qrels,
+                candidates=inputs.candidates,
+                run_id=run_id,
+                deps=deps,
+            )
+            results, events, vectors_sha256 = hybrid.results, hybrid.events, None
+        else:
+            results, vectors_sha256 = _rank(
+                config,
+                inputs,
+                run_id=run_id,
+                vector_reader=vector_reader,
+                embedder=embedder,
+                qdrant_url=qdrant_url,
+                events=events,
+            )
         attempt_path.mkdir(parents=True, exist_ok=False)
         effective_config = config.model_dump(mode="json", exclude_none=True)
         (attempt_path / "config.yaml").write_text(
@@ -627,6 +730,7 @@ def run_experiment(
                 "split": config.split,
                 "method": config.method,
             },
+            *events,
             {
                 "event": "run_completed",
                 "at": datetime.now(UTC).isoformat(),
@@ -662,12 +766,25 @@ def run_experiment(
             "gpu": None,
             "packages": {
                 package: _package_version(package)
-                for package in ("scikit-learn", "qdrant-client", "pydantic", "PyYAML")
+                for package in (
+                    "scikit-learn",
+                    "qdrant-client",
+                    "pydantic",
+                    "PyYAML",
+                    "rank-bm25",
+                    "rapidfuzz",
+                )
             },
             "run_id": run_id,
             "snapshot": _snapshot(config, inputs, vectors_sha256=vectors_sha256),
             "qrels": inputs.qrels,
         }
+        if hybrid is not None:
+            env["screening"] = hybrid.environment
+            _write_json(
+                attempt_path / "pre_rerank.json",
+                {"n": hybrid.recall_n, "rankings": hybrid.pre_rerank},
+            )
         _write_json(attempt_path / "env.json", env)
     except Exception:
         if attempt_path.exists():
@@ -680,25 +797,46 @@ def run_experiment(
     return RunArtifact(run_id=run_id, path=attempt_path)
 
 
+def _run_with_resources(args: argparse.Namespace) -> RunArtifact:
+    config = _read_config(Path(args.config), split=args.split, final=args.final)
+    check_gate(config, final=args.final)
+    qdrant_url = args.qdrant_url or "http://localhost:6333"
+
+    def start(deps: ScreeningDeps | None) -> RunArtifact:
+        return run_config(
+            config,
+            data_root=args.data_root,
+            runs_root=args.runs_root,
+            final=args.final,
+            qdrant_url=qdrant_url,
+            deps=deps,
+        )
+
+    if config.method not in HYBRID_METHODS:
+        return start(None)
+    if config.method == "hybrid_ce_llm_api":
+        # Chưa có backend trả phí nào được cấu hình; không tự gọi API tính tiền.
+        raise ValueError("M-D' chưa được cấu hình (không có backend API trả phí)")
+    settings = load_settings()
+    if args.qdrant_url:
+        settings = settings.model_copy(update={"qdrant_url": args.qdrant_url})
+    settings = effective_settings(config, settings)
+    with screening_resources(settings, Path(args.data_root)) as deps:
+        return start(deps)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
-    """F9.1 — Lệnh `python -m eval.run` cho các baseline M-A và M-B."""
-    parser = argparse.ArgumentParser(description="Chạy thí nghiệm M-A hoặc M-B")
+    """F9.1 — Lệnh `python -m eval.run`."""
+    parser = argparse.ArgumentParser(description="Chạy thí nghiệm M-A…M-D")
     parser.add_argument("--config", required=True)
     parser.add_argument("--split", choices=("train", "val", "test"))
     parser.add_argument("--final", action="store_true")
     parser.add_argument("--data-root", default="data")
     parser.add_argument("--runs-root", default="data/runs")
-    parser.add_argument("--qdrant-url", default="http://localhost:6333")
+    parser.add_argument("--qdrant-url")
     args = parser.parse_args(argv)
     try:
-        artifact = run_experiment(
-            args.config,
-            data_root=args.data_root,
-            runs_root=args.runs_root,
-            split=args.split,
-            final=args.final,
-            qdrant_url=args.qdrant_url,
-        )
+        artifact = _run_with_resources(args)
     except (OSError, RuntimeError, ValueError) as error:
         print(f"eval.run: {error}", file=sys.stderr)
         return 2

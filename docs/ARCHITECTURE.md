@@ -315,6 +315,7 @@ qua model local `bge-m3` của Ollama, với `tokenizer.json` của cùng model 
 | `LLM_MODE` | `local` | `local` hoặc `api` |
 | `LLM_MODEL` | `qwen3:4b` | Tên model trong Ollama |
 | `LLM_API_MODEL` | rỗng | Model khi `LLM_MODE=api` |
+| `LLM_API_PRICE_IN_PER_MTOK`, `LLM_API_PRICE_OUT_PER_MTOK` | rỗng | F9.3: bảng giá USD/triệu token để ước tính chi phí M-D'; rỗng thì ô chi phí là `—`. Lượt local tính 0 |
 | `EMBED_MODEL` | `BAAI/bge-m3` | |
 | `RERANK_MODEL` | `BAAI/bge-reranker-v2-m3` | |
 | `RERANK_URL` | (trống) | llama-server của nhóm chạy bản GGUF của `RERANK_MODEL` với `--reranking`; chỉ nhận văn bản đã ẩn danh. Trống thì dùng `torch`/`transformers` nếu đã cài. |

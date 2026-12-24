@@ -13,6 +13,7 @@ from api.errors import install_error_handlers
 from api.jobs import Jobs
 from api.routers import (
     cvs,
+    eval,
     jds,
     labeling,
     qa,
@@ -94,6 +95,7 @@ def create_app(
         api.state.settings = config
         api.state.db = factories
         api.state.probe_http = probe_http
+        api.state.data_dir = data_dir
         try:
             taxonomy = SkillTaxonomy.load(skills_path, sessions=factories.app_sessions)
             api.state.skill_taxonomy = taxonomy
@@ -121,6 +123,7 @@ def create_app(
     api.include_router(labeling.router, prefix="/api/v1")
     api.include_router(screenings.router, prefix="/api/v1")
     api.include_router(qa.router, prefix="/api/v1")
+    api.include_router(eval.router, prefix="/api/v1")
     return api
 
 

@@ -1,0 +1,17 @@
+# M-D': chỉ chạy khi có backend API trả phí được cấu hình (Q01); mặc định bị từ chối.
+# Tên model lấy từ LLM_API_MODEL.
+name: m_d_api_d1_val_v1
+dataset: resume_jd_fit_en
+split: val
+method: hybrid_ce_llm_api
+models:
+  embedding: BAAI/bge-m3
+  cross_encoder: BAAI/bge-reranker-v2-m3
+prompt_versions: {jd_analysis: 2, rerank: 1}
+params:
+  top_n: 20
+  top_n_llm: 20
+  use_hyde: false
+  use_skill_aliases: true
+  verify_citations: true
+seed: 13

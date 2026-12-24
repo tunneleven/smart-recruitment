@@ -1,4 +1,4 @@
-"""F9.2 — Sinh bảng so sánh từ các run và qrels đã lưu."""
+"""F9.2, F9.6 — Sinh bảng so sánh từ các run và qrels đã lưu."""
 
 from __future__ import annotations
 
@@ -8,15 +8,20 @@ import hashlib
 import json
 import sys
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
-from typing import Annotated
+from statistics import fmean
+from typing import Annotated, Any
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from core.config import EVAL_BOOTSTRAP_RESAMPLES, EVAL_SIGNIFICANCE_LEVEL
 from core.schemas import MatchResult, RunConfig, Split
-from eval.metrics import RankingMetrics, evaluate_rankings
+from eval.cost import COST_COLUMNS, cost_rows, cost_samples
+from eval.faithfulness import citation_faithfulness
+from eval.metrics import JDMetrics, RankingMetrics, evaluate_rankings
+from eval.stats import bootstrap_ci, median, paired_bootstrap
 
 _CIRCULARITY_WARNING = (
     "> Nhãn của tập tiếng Việt D4, nhãn kỹ năng chuẩn, nhãn PII của CV giả lập "
@@ -26,6 +31,7 @@ _CIRCULARITY_WARNING = (
     "giám khảo và hệ thống có thể cùng thiên lệch. Bộ dữ liệu công khai tiếng Anh "
     "với nhãn có sẵn (D1, D2) là thước đo chính; số liệu trên D4 chỉ là bổ trợ."
 )
+_UNLABELED_NOTE = "Các cặp chưa có nhãn được coi là 0."
 _COLUMNS = (
     "Dataset",
     "Phương pháp",
@@ -127,6 +133,15 @@ class _StrictEnvironment(_RunEnvironment):
     snapshot: _Snapshot
 
 
+class _PreRerank(BaseModel):
+    """F9.2 — Top N trước rerank trên kho đầy đủ của M-C, M-D."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    n: Annotated[int, Field(ge=1)]
+    rankings: dict[str, list[str]]
+
+
 class _RunReport:
     """F9.2 — Chỉ giữ dữ liệu đã validate cần để tính một dòng báo cáo."""
 
@@ -139,6 +154,7 @@ class _RunReport:
         rows: Mapping[str, Sequence[MatchResult]],
         metrics: RankingMetrics,
         metadata: object,
+        recall_n: int | None = None,
     ) -> None:
         self.path = path
         self.config = config
@@ -146,6 +162,7 @@ class _RunReport:
         self.rows = rows
         self.metrics = metrics
         self.metadata = metadata
+        self.recall_n = recall_n
 
 
 def _load_json(path: Path) -> object:
@@ -193,6 +210,16 @@ def _load_results(path: Path, config: RunConfig) -> dict[str, list[MatchResult]]
     }
 
 
+def _load_pre_rerank(path: Path) -> tuple[dict[str, list[str]], int] | None:
+    if not path.is_file():
+        return None
+    try:
+        value = _PreRerank.model_validate(_load_json(path))
+    except ValidationError:
+        raise ValueError("pre_rerank.json không hợp lệ") from None
+    return value.rankings, value.n
+
+
 def _read_run(path: Path) -> _RunReport:
     config = _load_config(path / "config.yaml")
     metadata = _load_json(path / "env.json")
@@ -201,11 +228,14 @@ def _read_run(path: Path) -> _RunReport:
     except ValidationError:
         raise ValueError("env.json thiếu qrels hợp lệ") from None
     rows = _load_results(path / "results.jsonl", config)
+    pre = _load_pre_rerank(path / "pre_rerank.json")
     metrics = evaluate_rankings(
         environment.qrels,
         {jd_id: [row.cv_id for row in ranked] for jd_id, ranked in rows.items()},
         dataset=config.dataset,
         ndcg_k=10,
+        pre_rerank=pre[0] if pre else None,
+        recall_n=pre[1] if pre else None,
     )
     return _RunReport(
         path=path,
@@ -214,6 +244,7 @@ def _read_run(path: Path) -> _RunReport:
         rows=rows,
         metrics=metrics,
         metadata=metadata,
+        recall_n=pre[1] if pre else None,
     )
 
 
@@ -309,29 +340,182 @@ def _check_baseline(runs: Sequence[_RunReport]) -> dict[str, _Snapshot]:
     return snapshots
 
 
-def _metric_cell(value: float | None) -> str:
+def _metric_cell(value: float | None, ci: tuple[float, float] | None = None) -> str:
     if value is None:
         return "—"
-    return f"{value:.4f} [—, —]"
+    low, high = ("—", "—") if ci is None else (f"{ci[0]:.4f}", f"{ci[1]:.4f}")
+    return f"{value:.4f} [{low}, {high}]"
 
 
-def _row(run: _RunReport) -> dict[str, str]:
-    metrics = run.metrics
+_PER_JD: Mapping[str, Callable[[JDMetrics], float | None]] = {
+    "P@5": lambda row: row.precision_at[5],
+    "P@10": lambda row: row.precision_at[10],
+    "nDCG@10": lambda row: row.ndcg,
+    "MRR": lambda row: row.mrr,
+    "Recall@N": lambda row: row.recall,
+}
+
+
+def _jd_values(run: _RunReport, column: str) -> dict[str, float]:
+    pick = _PER_JD[column]
+    return {
+        jd_id: value
+        for jd_id, row in run.metrics.per_jd.items()
+        if (value := pick(row)) is not None
+    }
+
+
+def _ratio(pairs: Sequence[tuple[int, int]]) -> float:
+    offered = sum(total for _, total in pairs)
+    return sum(found for found, _ in pairs) / offered if offered else 0.0
+
+
+def _delta_rank(bias: Mapping[str, Any], run: _RunReport, resamples: int) -> str:
+    """F9.5 — Δrank trung bình từ `bias.json` cùng dataset, split, phương pháp."""
+    key = f"{run.config.dataset}/{run.config.split}/{run.config.method}"
+    entry = bias.get(key, {})
+    # Nhiều cấu hình cùng phương pháp: chỉ điền cho đúng cấu hình đã kiểm tra.
+    if entry.get("config") != run.config.name:
+        return "—"
+    for group in entry.get("groups", []):
+        if group["group"] == "all" and (values := group["delta_rank_per_cv"]):
+            ci = bootstrap_ci(values, fmean, seed=run.config.seed, resamples=resamples)
+            return _metric_cell(fmean(values), ci)
+    return "—"
+
+
+def _row(run: _RunReport, resamples: int, bias: Mapping[str, Any]) -> dict[str, str]:
+    seed = run.config.seed
     no_llm = run.config.method in {"tfidf", "dense", "hybrid_ce"}
+    costs = cost_samples(run.path, run.config.method).samples
+
+    def metric_cell(column: str) -> str:
+        values = list(_jd_values(run, column).values())
+        if not values:
+            return "—"
+        ci = bootstrap_ci(values, fmean, seed=seed, resamples=resamples)
+        return _metric_cell(fmean(values), ci)
+
+    def cost_cell(name: str) -> str:
+        values = costs[name]
+        if not values:
+            # Phương pháp không dùng LLM không tốn token, kể cả run cũ không có log.
+            return _metric_cell(0.0 if no_llm and name != "seconds" else None)
+        ci = bootstrap_ci(values, median, seed=seed, resamples=resamples)
+        return _metric_cell(median(values), ci)
+
+    faithfulness = citation_faithfulness(run.path)
+    faithfulness_ci = bootstrap_ci(
+        faithfulness.per_jd, _ratio, seed=seed, resamples=resamples
+    )
     return {
         "Dataset": _DATASET_NAMES[run.config.dataset],
         "Phương pháp": _METHOD_NAMES[run.config.method],
-        "P@5": _metric_cell(metrics.precision_at[5]),
-        "P@10": _metric_cell(metrics.precision_at[10]),
-        "nDCG@10": _metric_cell(metrics.ndcg),
-        "MRR": _metric_cell(metrics.mrr),
-        "Recall@N": "—",
-        "Faithfulness": "—",
-        "Δrank": "—",
-        "Giây/CV": "—",
-        "Token/CV": "0.0000 [—, —]" if no_llm else "—",
-        "Chi phí/CV": "0.0000 [—, —]" if no_llm else "—",
+        **{column: metric_cell(column) for column in _PER_JD},
+        "Faithfulness": _metric_cell(faithfulness.value, faithfulness_ci),
+        "Δrank": _delta_rank(bias, run, resamples),
+        "Giây/CV": cost_cell("seconds"),
+        "Token/CV": cost_cell("tokens"),
+        "Chi phí/CV": cost_cell("cost_usd"),
     }
+
+
+_PAIRS = (("tfidf", "dense"), ("dense", "hybrid_ce"), ("hybrid_ce", "hybrid_ce_llm"))
+_TEST_COLUMNS = (
+    "Dataset",
+    "Split",
+    "So sánh",
+    "Chỉ số",
+    "Số JD",
+    "Chênh lệch (B − A)",
+    "p-value",
+    "Kết luận",
+)
+
+
+def _paired_tests(
+    runs: Sequence[_RunReport], resamples: int
+) -> tuple[list[dict[str, str]], list[str]]:
+    """F9.6 — So từng cặp phương pháp khi mỗi phương pháp có đúng một run."""
+    groups: dict[tuple[str, str], dict[str, list[_RunReport]]] = {}
+    for run in runs:
+        key = (_DATASET_NAMES[run.config.dataset], run.config.split)
+        groups.setdefault(key, {}).setdefault(run.config.method, []).append(run)
+    rows: list[dict[str, str]] = []
+    skipped: list[str] = []
+    for (dataset, split), methods in sorted(groups.items()):
+        for first_method, second_method in _PAIRS:
+            first = methods.get(first_method, [])
+            second = methods.get(second_method, [])
+            if not first or not second:
+                continue
+            name = f"{_METHOD_NAMES[first_method]} → {_METHOD_NAMES[second_method]}"
+            if len(first) > 1 or len(second) > 1:
+                skipped.append(f"{dataset} {name}: nhiều cấu hình cho một phương pháp")
+                continue
+            if first[0].qrels != second[0].qrels:
+                skipped.append(f"{dataset} {name}: hai run không cùng nhãn")
+                continue
+            for column in _PER_JD:
+                a, b = _jd_values(first[0], column), _jd_values(second[0], column)
+                if not a or not b:
+                    continue
+                test = paired_bootstrap(
+                    a, b, seed=first[0].config.seed, resamples=resamples
+                )
+                if test.p_value is None:
+                    verdict = "không đủ JD để kiểm định"
+                elif test.p_value < EVAL_SIGNIFICANCE_LEVEL:
+                    verdict = f"p < {EVAL_SIGNIFICANCE_LEVEL}"
+                else:
+                    verdict = "không có ý nghĩa thống kê"
+                p = "—" if test.p_value is None else f"{test.p_value:.4f}"
+                rows.append(
+                    {
+                        "Dataset": dataset,
+                        "Split": split,
+                        "So sánh": name,
+                        "Chỉ số": column,
+                        "Số JD": str(test.jd_count),
+                        "Chênh lệch (B − A)": _metric_cell(test.difference, test.ci),
+                        "p-value": p,
+                        "Kết luận": verdict,
+                    }
+                )
+    return rows, skipped
+
+
+def _notes(runs: Sequence[_RunReport]) -> list[str]:
+    """F9.2 — Run tương ứng từng dòng, N của Recall@N và số CV LLM lỗi."""
+    lines = ["## Các run", ""]
+    for run in runs:
+        label = (
+            f"{_DATASET_NAMES[run.config.dataset]}, "
+            f"{_METHOD_NAMES[run.config.method]}: `{run.config.name}` "
+            f"(split {run.config.split}, {len(run.qrels)} JD)"
+        )
+        parts = [label]
+        if run.recall_n is not None:
+            parts.append(f"Recall@N với N={run.recall_n} trên kho đầy đủ")
+        failed = sum("llm_failed" in row.flags for r in run.rows.values() for row in r)
+        if failed:
+            total = sum(map(len, run.rows.values()))
+            parts.append(f"LLM lỗi {failed}/{total} CV (xếp cuối)")
+        lines.append("- " + "; ".join(parts) + ".")
+    return [*lines, ""]
+
+
+def _cost_table(runs: Sequence[_RunReport]) -> list[dict[str, str]]:
+    return [
+        row
+        for run in runs
+        for row in cost_rows(
+            _DATASET_NAMES[run.config.dataset],
+            _METHOD_NAMES[run.config.method],
+            run.config.name,
+            cost_samples(run.path, run.config.method),
+        )
+    ]
 
 
 def _markdown_table(
@@ -347,11 +531,40 @@ def _markdown_table(
     return lines
 
 
+def compare_runs(
+    run_paths: Sequence[str | Path], *, resamples: int = EVAL_BOOTSTRAP_RESAMPLES
+) -> dict[str, Any]:
+    """F9.2, F9.6 — Bảng so sánh và kiểm định của các run, không ghi file."""
+    runs = [_read_run(Path(path)) for path in run_paths]
+    tests, skipped = _paired_tests(runs, resamples)
+    return {
+        "warning": _CIRCULARITY_WARNING.removeprefix("> "),
+        "note": _UNLABELED_NOTE,
+        "runs": [
+            {
+                "name": run.config.name,
+                "dataset": run.config.dataset,
+                "split": run.config.split,
+                "method": run.config.method,
+                "jd_count": len(run.qrels),
+                "labels": "nhãn do LLM chấm"
+                if run.config.dataset == "team_vi"
+                else "nhãn của bộ dữ liệu công khai",
+            }
+            for run in runs
+        ],
+        "rows": [_row(run, resamples, {}) for run in runs],
+        "paired_tests": tests,
+        "skipped": skipped,
+    }
+
+
 def generate_report(
     run_paths: Sequence[str | Path],
     output_dir: str | Path,
     *,
     strict_baseline: bool = False,
+    resamples: int = EVAL_BOOTSTRAP_RESAMPLES,
 ) -> tuple[Path, Path]:
     """F9.2 — Tính metric từ snapshot qrels, sinh comparison.md và comparison.csv.
 
@@ -371,11 +584,18 @@ def generate_report(
                 (run.config.dataset, run.config.method)
             )
         )
-    rows = [_row(run) for run in runs]
+    output = Path(output_dir)
+    bias_path = output / "bias.json"
+    bias: dict[str, Any] = {}
+    if bias_path.is_file():
+        value = _load_json(bias_path)
+        if not isinstance(value, dict) or not isinstance(value.get("entries"), dict):
+            raise ValueError("bias.json không hợp lệ")
+        bias = value["entries"]
+    rows = [_row(run, resamples, bias) for run in runs]
     if strict_baseline:
         for row in rows:
             row["Split"] = _BASELINE_SPLIT
-    output = Path(output_dir)
     output.mkdir(parents=True, exist_ok=True)
 
     markdown = [_CIRCULARITY_WARNING, ""]
@@ -408,12 +628,39 @@ def generate_report(
     markdown.extend(
         (
             (
-                "Các cặp chưa có nhãn được coi là 0. CI95 và chi tiết chưa lưu trong run "
-                "được biểu thị bằng —."
+                f"{_UNLABELED_NOTE} Khoảng trong ngoặc là CI95 bootstrap theo JD "
+                f"({resamples} lần, seed của run); — nghĩa là chưa đo được hoặc có "
+                "dưới 2 JD."
             ),
             "",
         )
     )
+    costs = _cost_table(runs)
+    markdown.extend(_notes(runs))
+    tests, skipped = _paired_tests(runs, resamples)
+    if tests or skipped:
+        markdown.extend(("## Kiểm định paired bootstrap theo JD", ""))
+    if tests:
+        markdown.extend((*_markdown_table(tests, _TEST_COLUMNS), ""))
+        with (output / "significance.csv").open(
+            "w", encoding="utf-8", newline=""
+        ) as destination:
+            writer = csv.DictWriter(destination, _TEST_COLUMNS, lineterminator="\n")
+            writer.writeheader()
+            writer.writerows(tests)
+    markdown.extend(f"- Không so sánh {reason}." for reason in skipped)
+    markdown.extend(
+        (
+            "## Chi phí và độ trễ theo tầng (trung vị và p90 theo JD)",
+            "",
+            *_markdown_table(costs, COST_COLUMNS),
+            "",
+        )
+    )
+    with (output / "cost.csv").open("w", encoding="utf-8", newline="") as destination:
+        writer = csv.DictWriter(destination, COST_COLUMNS, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(costs)
     markdown_path = output / "comparison.md"
     csv_path = output / "comparison.csv"
     markdown_path.write_text("\n".join(markdown), encoding="utf-8")

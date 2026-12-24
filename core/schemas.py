@@ -343,6 +343,7 @@ class _RunParams(_OpenModel):
     must_have_penalty: Omittable[UnitScore] = None
     citation_fuzz_threshold: Omittable[Annotated[Integer, Field(ge=0, le=100)]] = None
     dense_aggregation: Omittable[Literal["max_sim", "mean"]] = None
+    llm_rerank_permutations: Omittable[Annotated[Integer, Field(ge=1, le=6)]] = None
 
 
 class RunConfig(_SchemaModel):
