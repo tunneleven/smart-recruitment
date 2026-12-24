@@ -6,7 +6,7 @@ Chạy tại thư mục gốc repo, với Alembic trong venv. Đặt **cả hai*
 mkdir -p ./fixture-db/pii
 export DB_URL=sqlite:///fixture-db/app.db
 export PII_DB_URL=sqlite:///fixture-db/pii/store.db
-alembic upgrade head          # 0002_app: chỉ CSDL chính
+alembic upgrade head          # 0003_app: chỉ CSDL chính
 alembic -n pii upgrade head   # 0001_pii: chỉ kho PII
 alembic current
 alembic -n pii current
@@ -15,6 +15,8 @@ alembic -n pii current
 Mỗi tệp có `alembic_version` riêng. Hoàn tác về ban đầu (xóa bảng và dữ liệu trong đúng tệp): `alembic -n pii downgrade base` hoặc `alembic downgrade base`. `alembic check` và `alembic -n pii check` kiểm tra chênh lệch với metadata tương ứng. Không chạy `create_all()` thay migration trên đĩa.
 
 `0002_app` thêm `screening_run.prompt_hashes` theo AC10.2.2. Lượt cũ giữ SQL `NULL`; hạ về `0001_app` bỏ hash đã lưu nhưng giữ các lượt và kết quả.
+
+`0003_app` thêm `job_description.provenance` (T43). Version cũ giữ SQL `NULL` và không được `prepare_jds` tái sử dụng; hạ về `0002_app` bỏ provenance đã lưu.
 
 T03 chỉ hỗ trợ URL SQLite trỏ trực tiếp tới tệp (`sqlite` hoặc `sqlite+pysqlite`); không nhận `file:`/SQLite URI, URL bộ nhớ hoặc backend khác qua đường cấu hình trên đĩa. Đường dẫn được chuẩn hóa và so sánh cả đích symlink và inode của tệp hiện có để từ chối hardlink. Kiểm thử trong bộ nhớ dùng `create_memory_session_factories()` với hai engine riêng. Không dùng các phiên bộ nhớ đồng thời.
 

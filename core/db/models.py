@@ -140,6 +140,8 @@ class JobDescription(Base):
     title: Mapped[str | None]
     text: Mapped[str] = mapped_column(Text)
     locked_at: Mapped[datetime | None] = mapped_column(_UTCDateTime())
+    # T43: chỉ snapshot chốt tự động có giá trị; NULL = nháp, thủ công hoặc cũ.
+    provenance: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
 
 
 # Tạo cả khi fixture dùng create_all; migration giữ bản DDL độc lập.

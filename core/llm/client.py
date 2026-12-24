@@ -5,8 +5,10 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from hashlib import sha256
 from time import perf_counter
 from typing import Any, Generic, Literal, Protocol, TypeVar
+from urllib.parse import urlsplit
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -104,6 +106,27 @@ class _OllamaResponse(BaseModel):
     message: _OllamaMessage
     prompt_eval_count: int | None = Field(default=None, ge=0)
     eval_count: int | None = Field(default=None, ge=0)
+
+
+def endpoint_digest(base_url: str) -> str | None:
+    """T43 — Hash endpoint đã chuẩn hóa để nhận diện nguồn mà không lưu URL.
+
+    Bỏ userinfo (không đổi đích, có thể chứa bí mật). URL không phân tích được
+    trả None. Hash này chỉ nhận diện địa chỉ, không chứng minh trọng số model.
+    """
+    try:
+        parts = urlsplit(base_url)
+        port = parts.port
+    except ValueError:
+        return None
+    if not parts.scheme or not parts.hostname:
+        return None
+    if port is None:
+        port = {"http": 80, "https": 443}.get(parts.scheme)
+    normalized = json.dumps(
+        [parts.scheme, parts.hostname, port, parts.path.rstrip("/"), parts.query]
+    )
+    return sha256(normalized.encode("utf-8")).hexdigest()
 
 
 class OllamaTransport:

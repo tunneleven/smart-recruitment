@@ -1,6 +1,8 @@
 """F4.6 — Gắn cờ yêu cầu nhạy cảm theo cụm từ và ngữ cảnh."""
 
+import json
 from collections.abc import Sequence
+from hashlib import sha256
 from pathlib import Path
 from typing import Literal, Protocol
 
@@ -44,6 +46,19 @@ _TERMS = Path(__file__).with_name("sensitive_terms.yaml")
 _RULES = TypeAdapter(list[_SensitiveRule]).validate_python(
     yaml.safe_load(_TERMS.read_text(encoding="utf-8"))
 )
+
+
+_CLASSIFIER_REVISION = 1  # Tăng khi đổi cách khớp trong classify_sensitive.
+
+
+def sensitive_rules_digest() -> str:
+    """F4.6 — Hash nội dung bộ luật đang nạp và phiên bản cách khớp."""
+    payload = json.dumps(
+        [_CLASSIFIER_REVISION, [rule.model_dump() for rule in _RULES]],
+        ensure_ascii=False,
+        sort_keys=True,
+    )
+    return sha256(payload.encode("utf-8")).hexdigest()
 
 
 def classify_sensitive(text: str) -> SensitiveReason | None:

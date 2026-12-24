@@ -4,7 +4,7 @@ import re
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, StringConstraints
 from sqlalchemy import delete
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -56,6 +56,13 @@ class JDAnalysisResult(BaseModel):
 
     data: JDRequirements
     meta: JDAnalysisMeta
+    # Thuộc tính riêng: không đổi hình dạng phản hồi API.
+    _prompt_hash: str = PrivateAttr(default="")
+
+    @property
+    def prompt_hash(self) -> str:
+        """F10.2 — Hash của đúng prompt đã gửi trong lượt này."""
+        return self._prompt_hash
 
 
 class JDAnalysisError(ValueError):
@@ -117,13 +124,21 @@ def analyze_jd(
     settings: Settings,
     transport: CompletionTransport | None = None,
     embedder: Embedder | None = None,
+    expected_input: tuple[str | None, str] | None = None,
 ) -> JDAnalysisResult:
-    """F4.2–F4.3, F10.2 — Tách, xác minh và chuẩn hóa yêu cầu JD."""
+    """F4.2–F4.3, F10.2 — Tách, xác minh và chuẩn hóa yêu cầu JD.
+
+    Nếu có `expected_input` (title, text), dừng trước khi gọi model khi bản nháp
+    không còn đúng đầu vào đó.
+    """
     with sessions() as session:
         jd = session.get(JobDescription, (jd_id, 0))
         if jd is None:
             raise JDAnalysisError("jd_not_found")
         title, text = jd.title, jd.text
+    # So trên chính lần đọc tạo đầu vào model, không đọc lại.
+    if expected_input is not None and (title, text) != expected_input:
+        raise JDAnalysisError("jd_input_changed")
 
     result: LLMResult[RawJDAnalysis] = complete_json(
         "jd_analysis",
@@ -217,7 +232,7 @@ def analyze_jd(
                 created_at=created_at,
             )
         )
-    return JDAnalysisResult(
+    analysis = JDAnalysisResult(
         data=data,
         meta=JDAnalysisMeta(
             prompt_version=result.prompt_version,
@@ -225,6 +240,8 @@ def analyze_jd(
             created_at=created_at,
         ),
     )
+    analysis._prompt_hash = result.prompt_hash
+    return analysis
 
 
 def requirements_for_scoring(data: JDRequirements) -> JDRequirements:

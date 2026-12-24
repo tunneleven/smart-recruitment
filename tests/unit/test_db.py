@@ -304,7 +304,7 @@ def _assert_locked(db: SessionFactories) -> None:
     ):
         session.execute(
             text(
-                "INSERT OR REPLACE INTO job_description VALUES (:id, 2, 'x', 'x', :locked)"
+                "INSERT OR REPLACE INTO job_description VALUES (:id, 2, 'x', 'x', :locked, NULL)"
             ),
             {"id": JD_ID, "locked": NOW},
         )
@@ -327,7 +327,7 @@ def _assert_locked(db: SessionFactories) -> None:
     ):
         session.execute(
             text(
-                "INSERT INTO job_description VALUES (:id, 'invalid', 'x', 'x', :locked)"
+                "INSERT INTO job_description VALUES (:id, 'invalid', 'x', 'x', :locked, NULL)"
             ),
             {"id": JD_ID, "locked": NOW},
         )
@@ -430,7 +430,7 @@ def test_disk_migrations(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
         with db.app_sessions() as session:
             assert (
                 session.scalar(text("SELECT version_num FROM alembic_version"))
-                == "0002_app"
+                == "0003_app"
             )
             assert session.get_one(CandidateCV, CV_ID).anon_text == "Python"
         with db.pii_sessions() as session:

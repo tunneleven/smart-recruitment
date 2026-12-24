@@ -4,6 +4,7 @@ import argparse
 import json
 import re
 import sys
+from hashlib import sha256
 from pathlib import Path
 from typing import Literal
 
@@ -12,13 +13,26 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from core.config import Settings, load_settings
 from core.db.session import SessionFactories, create_session_factories
-from core.jd.analyze import analyze_jd
+from core.jd.analyze import JDAnalysisError, analyze_jd
 from core.jd.create import JDInputError, create_jd
-from core.jd.sensitive import SensitiveRequirementsError, apply_sensitive_requirements
-from core.jd.versioning import JDVersion, JDVersionError, latest_locked_jd, lock_jd
-from core.llm.client import CompletionTransport
+from core.jd.sensitive import (
+    SensitiveRequirementsError,
+    apply_sensitive_requirements,
+    sensitive_rules_digest,
+)
+from core.jd.versioning import (
+    AutomaticLock,
+    JDVersion,
+    JDVersionError,
+    lock_jd,
+    reusable_automatic_jd,
+)
+from core.llm.client import CompletionTransport, endpoint_digest
+from core.llm.prompts import load_prompt
 from core.skills.taxonomy import DEFAULT_SKILLS_PATH, SkillTaxonomy
 
+# Tăng khi đổi logic phân tích/xác minh/chuẩn hóa làm kết quả cũ không còn đúng.
+_PROVENANCE_REVISION = 1
 DATA_ROOT = Path(__file__).resolve().parents[1] / "data"
 _LANG = Literal["vi", "en", "mixed"]
 _JD_ID_LINE = re.compile(r'"jd_id"\s*:\s*"([A-Za-z0-9_-]+)"')
@@ -42,6 +56,49 @@ class PrepareJDError(ValueError):
         super().__init__(code)
 
 
+def _digest(value: object) -> str:
+    payload = json.dumps(value, ensure_ascii=False, sort_keys=True)
+    return sha256(payload.encode("utf-8")).hexdigest()
+
+
+def _route(
+    settings: Settings,
+    transport: CompletionTransport | None,
+    transport_id: str | None,
+) -> dict[str, str] | None:
+    """T43 — Định danh nguồn phản hồi; None nghĩa là không được tái sử dụng."""
+    if transport is not None:
+        if not transport_id:
+            return None
+        return {"kind": "injected", "id_sha256": _digest(transport_id)}
+    endpoint = endpoint_digest(settings.ollama_url)
+    if endpoint is None:
+        return None
+    return {"kind": "ollama", "endpoint_sha256": endpoint}
+
+
+def _configured_model(settings: Settings) -> str | None:
+    return settings.llm_api_model if settings.llm_mode == "api" else settings.llm_model
+
+
+def _semantics(
+    taxonomy: SkillTaxonomy, settings: Settings, route: dict[str, str]
+) -> dict[str, object]:
+    prompt = load_prompt("jd_analysis")
+    skills = sorted(taxonomy.list_skills(), key=lambda item: item.skill_id)
+    return {
+        "revision": _PROVENANCE_REVISION,
+        "route": route,
+        "llm_mode": settings.llm_mode,
+        "configured_model": _configured_model(settings),
+        "prompt_version": prompt.prompt_version,
+        "prompt_hash": prompt.prompt_hash,
+        "taxonomy_sha256": _digest([item.model_dump(mode="json") for item in skills]),
+        "citation_fuzz_threshold": settings.citation_fuzz_threshold,
+        "sensitive_rules_sha256": sensitive_rules_digest(),
+    }
+
+
 def prepare_records(
     records: list[PreparedJD],
     *,
@@ -49,8 +106,16 @@ def prepare_records(
     taxonomy: SkillTaxonomy,
     settings: Settings,
     transport: CompletionTransport | None = None,
+    transport_id: str | None = None,
 ) -> list[JDVersion]:
-    """T43 — Chạy F4.1–F4.4 tự động và không tạo version lặp khi JD không đổi."""
+    """T43 — Chạy F4.1–F4.4 tự động và không tạo version lặp khi JD không đổi.
+
+    Transport được tiêm chỉ được tái sử dụng kết quả khi bên gọi khai báo
+    `transport_id` ổn định cho đúng nguồn phản hồi đó. Kết quả mà model báo về
+    khác model cấu hình vẫn được chốt nhưng không tái sử dụng. Tên model và
+    endpoint không chứng minh trọng số model không đổi.
+    """
+    route = _route(settings, transport, transport_id)
     unique: dict[str, PreparedJD] = {}
     for record in records:
         previous = unique.setdefault(record.jd_id, record)
@@ -67,23 +132,49 @@ def prepare_records(
             sessions=sessions,
             jd_id=record.jd_id,
         )
-        latest = latest_locked_jd(record.jd_id, sessions=sessions)
-        if (
-            latest is not None
-            and latest.title == draft.title
-            and latest.text == draft.text
-        ):
-            versions.append(latest)
-            continue
+        semantics = None if route is None else _semantics(taxonomy, settings, route)
+        if semantics is not None:
+            latest = reusable_automatic_jd(
+                record.jd_id,
+                title=draft.title,
+                text=draft.text,
+                semantics=semantics,
+                sessions=sessions,
+            )
+            if latest is not None:
+                versions.append(latest)
+                continue
         analysis = analyze_jd(
             record.jd_id,
             sessions=sessions,
             taxonomy=taxonomy,
             settings=settings,
             transport=transport,
+            expected_input=(draft.title, draft.text),
         )
-        apply_sensitive_requirements(analysis.data, sessions=sessions)
-        versions.append(lock_jd(record.jd_id, sessions=sessions))
+        marked = apply_sensitive_requirements(analysis.data, sessions=sessions)
+        provenance: dict[str, object] | None = None
+        # Model khác cấu hình, hoặc prompt/từ điển đổi giữa chừng: không tái sử dụng.
+        if (
+            route is not None
+            and semantics is not None
+            and analysis.meta.model == _configured_model(settings)
+            and analysis.prompt_hash == semantics["prompt_hash"]
+            and semantics == _semantics(taxonomy, settings, route)
+        ):
+            provenance = {"semantics": semantics}
+        versions.append(
+            lock_jd(
+                record.jd_id,
+                sessions=sessions,
+                automatic=AutomaticLock(
+                    title=draft.title,
+                    text=draft.text,
+                    requirements=marked,
+                    provenance=provenance,
+                ),
+            )
+        )
     return versions
 
 
@@ -167,6 +258,7 @@ def prepare_dataset(
     transport: CompletionTransport | None = None,
     input_path: Path | None = None,
     split: str | None = None,
+    transport_id: str | None = None,
 ) -> list[JDVersion]:
     """T43 — Chuẩn bị JD D1-val, toàn bộ D2-test hoặc toàn bộ D4."""
     selected = _selected_records(
@@ -178,6 +270,7 @@ def prepare_dataset(
         taxonomy=taxonomy,
         settings=settings,
         transport=transport,
+        transport_id=transport_id,
     )
 
 
@@ -211,6 +304,7 @@ def main(argv: list[str] | None = None) -> int:
     except (
         PrepareJDError,
         JDInputError,
+        JDAnalysisError,
         JDVersionError,
         SensitiveRequirementsError,
     ) as error:

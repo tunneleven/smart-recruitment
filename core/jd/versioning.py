@@ -1,6 +1,7 @@
 """F4.4 — Chỉnh bản nháp và tạo các snapshot JD bất biến."""
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 
@@ -212,12 +213,48 @@ def update_requirements(
         return _requirements_draft_data(draft, rows, warnings=restore_warnings)
 
 
-def lock_jd(jd_id: str, *, sessions: sessionmaker[Session]) -> JDVersion:
-    """F4.4 — Sao chép yêu cầu thành version mới có thời điểm UTC."""
+@dataclass(frozen=True)
+class AutomaticLock:
+    """T43 — Đầu vào và yêu cầu mà bản nháp phải còn khớp khi chốt tự động."""
+
+    title: str | None
+    text: str
+    requirements: JDRequirements
+    provenance: dict[str, object] | None
+
+
+def _requirement_values(items: Iterable[object]) -> list[list[object]]:
+    return [
+        [getattr(item, name) for name in JDRequirementInput.model_fields]
+        for item in items
+    ]
+
+
+def lock_jd(
+    jd_id: str,
+    *,
+    sessions: sessionmaker[Session],
+    automatic: AutomaticLock | None = None,
+) -> JDVersion:
+    """F4.4 — Sao chép yêu cầu thành version mới có thời điểm UTC.
+
+    Chỉ đường chốt tự động (`automatic`) ghi provenance; chốt thủ công để NULL.
+    """
     with sessions.begin() as session:
+        if automatic is not None:
+            # pysqlite không tự BEGIN trước SELECT: giữ khóa ghi từ lúc so khớp.
+            session.connection().exec_driver_sql("BEGIN IMMEDIATE")
         draft, rows = _draft_and_requirements(session, jd_id, 0)
         if draft.locked_at is not None:
             raise JDVersionError("jd_version_locked")
+        if automatic is not None and (
+            (draft.title, draft.text) != (automatic.title, automatic.text)
+            or _requirement_values(rows)
+            != _requirement_values(
+                sorted(automatic.requirements.requirements, key=lambda r: r.req_id)
+            )
+        ):
+            raise JDVersionError("jd_analysis_changed")
         if not rows:
             raise JDVersionError("no_requirements")
         latest = session.scalar(
@@ -233,6 +270,7 @@ def lock_jd(jd_id: str, *, sessions: sessionmaker[Session]) -> JDVersion:
             title=draft.title,
             text=draft.text,
             locked_at=locked_at,
+            provenance=None if automatic is None else automatic.provenance,
         )
         session.add(snapshot)
         session.flush()
@@ -310,10 +348,18 @@ def get_scoring_requirements(
         ]
 
 
-def latest_locked_jd(
-    jd_id: str, *, sessions: sessionmaker[Session]
+def reusable_automatic_jd(
+    jd_id: str,
+    *,
+    title: str | None,
+    text: str,
+    semantics: dict[str, object],
+    sessions: sessionmaker[Session],
 ) -> JDVersion | None:
-    """F4.4 — Trả version khóa mới nhất để CLI kiểm idempotency."""
+    """T43 — Trả version mới nhất nếu nó chốt tự động từ đúng đầu vào và ngữ nghĩa.
+
+    Không lùi về version cũ hơn: bên dùng JD luôn lấy version mới nhất.
+    """
     with sessions() as session:
         row = session.scalar(
             select(JobDescription)
@@ -321,7 +367,13 @@ def latest_locked_jd(
             .order_by(JobDescription.version.desc())
             .limit(1)
         )
-        if row is None or row.locked_at is None:
+        if (
+            row is None
+            or row.locked_at is None
+            or row.provenance is None
+            or row.provenance.get("semantics") != semantics
+            or (row.title, row.text) != (title, text)
+        ):
             return None
         return JDVersion(
             jd_id=row.jd_id,
