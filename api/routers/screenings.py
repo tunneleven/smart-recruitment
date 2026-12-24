@@ -1,0 +1,178 @@
+"""F5.9, F6.1 — Tạo lượt sàng lọc nền và đọc kết quả."""
+
+from collections.abc import Callable
+from typing import Annotated, Any, cast
+
+import httpx
+from fastapi import APIRouter, Depends, Query, Request
+from pydantic import BaseModel, ConfigDict, Field
+
+from api.errors import APIError
+from api.jobs import Jobs, Progress
+from api.routers.system import (
+    _model_loaded,
+    _ollama_models,
+    get_db,
+    get_jobs,
+    get_settings,
+)
+from core.db.session import SessionFactories
+from core.explain.table import build_table
+from core.ingestion.pipeline import IngestionPipeline
+from core.jd.versioning import JDRequirementInput, get_version
+from core.models.reranker import TransformersCrossEncoder, local_reranker_installed
+from core.retrieval.screening import (
+    ALL_METHODS,
+    ScreeningDeps,
+    ScreeningError,
+    ScreeningMethod,
+    execute_screening,
+    load_candidate,
+    load_screening,
+    prepare_screening,
+)
+from core.retrieval.search import Filters
+
+router = APIRouter(prefix="/screenings", tags=["screenings"])
+
+_ERRORS = {
+    "jd_not_found": (404, "Không tìm thấy JD."),
+    "jd_not_locked": (409, "JD chưa được khóa ở phiên bản này."),
+    "no_requirements": (422, "JD không có yêu cầu để chấm điểm."),
+    "no_indexed_cvs": (409, "Không có CV đã lập chỉ mục phù hợp."),
+    "api_mode_not_allowed": (403, "Không được dùng chế độ API cho lượt này."),
+    "llm_unavailable": (503, "Model ngôn ngữ không sẵn sàng."),
+    "embedding_unavailable": (503, "Model embedding không sẵn sàng."),
+    "reranker_unavailable": (503, "Model cross-encoder không sẵn sàng."),
+    "index_unavailable": (503, "Chỉ mục CV không sẵn sàng."),
+    "invalid_parameters": (422, "Cần 1 ≤ k ≤ N và N trong giới hạn cho phép."),
+}
+
+
+class ScreeningRequest(BaseModel):
+    """F5.9 — Payload của POST /screenings."""
+
+    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
+    jd_id: str
+    jd_version: int = Field(ge=0)
+    method: ScreeningMethod
+    N: int | None = None
+    k: int | None = None
+    filters: Filters | None = None
+
+
+def _translate(error: ScreeningError) -> APIError:
+    status, message = _ERRORS.get(error.code, (422, "Không tạo được lượt sàng lọc."))
+    return APIError(status, error.code, message)
+
+
+def get_screening_deps(request: Request) -> ScreeningDeps:
+    """F5.9 — Dùng chung chỉ mục của pipeline ingestion; test thay bằng override."""
+    state = request.app.state
+    settings = get_settings(request)
+    pipeline = getattr(state, "ingestion", None)
+    if not isinstance(pipeline, IngestionPipeline):
+        pipeline = None
+    reranker = getattr(state, "reranker", None)
+    if reranker is None and local_reranker_installed():
+        reranker = state.reranker = TransformersCrossEncoder(settings.rerank_model)
+    return ScreeningDeps(
+        sessions=get_db(request).app_sessions,
+        settings=settings,
+        taxonomy=getattr(state, "skill_taxonomy", None),
+        bm25=pipeline.bm25_index if pipeline else None,
+        vector=pipeline.vector_index if pipeline else None,
+        reranker=reranker,
+    )
+
+
+def _check_models(request: Request, deps: ScreeningDeps, method: str) -> None:
+    """F10.1 — Thăm Ollama trước khi nhận job; không gọi sinh nội dung."""
+    methods = ALL_METHODS if method == "all" else (method,)
+    needs_llm = "hybrid_ce_llm" in methods
+    needs_embedding = any(item != "tfidf" for item in methods)
+    if not (needs_llm or needs_embedding):
+        return
+    settings = deps.settings
+    probe = cast(Callable[[str], httpx.Response], request.app.state.probe_http)
+    models = _ollama_models(probe, settings)
+    if needs_llm and not _model_loaded(settings.llm_model, models):
+        raise ScreeningError("llm_unavailable")
+    embedding = (
+        "bge-m3" if settings.embed_model == "BAAI/bge-m3" else settings.embed_model
+    )
+    if needs_embedding and not _model_loaded(embedding, models):
+        raise ScreeningError("embedding_unavailable")
+
+
+@router.post("", status_code=202)
+def create_screening(
+    payload: ScreeningRequest,
+    request: Request,
+    deps: Annotated[ScreeningDeps, Depends(get_screening_deps)],
+    jobs: Annotated[Jobs, Depends(get_jobs)],
+) -> dict[str, str]:
+    """F5.1–F5.9 — Kiểm đầu vào rồi chạy nền; `result_ref` của job là run_id."""
+    try:
+        _check_models(request, deps, payload.method)
+        prepared = prepare_screening(
+            payload.jd_id,
+            payload.jd_version,
+            payload.method,
+            payload.N,
+            payload.k,
+            payload.filters,
+            deps=deps,
+        )
+    except ScreeningError as error:
+        raise _translate(error) from None
+
+    def run(progress: Progress) -> str:
+        return execute_screening(prepared, deps=deps, progress=progress)
+
+    try:
+        job = jobs.submit("screening", run)
+    except RuntimeError:
+        raise APIError(
+            503, "jobs_unavailable", "Không thể xếp lượt xử lý vào hàng đợi."
+        ) from None
+    return {"job_id": job.job_id, "status": job.status}
+
+
+@router.get("/{run_id}")
+def get_screening(
+    run_id: str,
+    db: Annotated[SessionFactories, Depends(get_db)],
+    limit: Annotated[int | None, Query(ge=1)] = None,
+) -> dict[str, Any]:
+    """F5.8 — Lượt sàng lọc và kết quả theo rank."""
+    run = load_screening(run_id, sessions=db.app_sessions, limit=limit)
+    if run is None:
+        raise APIError(404, "screening_not_found", "Không tìm thấy lượt sàng lọc.")
+    body = run.model_dump(mode="json", exclude={"runs"})
+    if run.runs is not None:
+        body["runs"] = run.runs
+    return body
+
+
+@router.get("/{run_id}/candidates/{cv_id}")
+def get_candidate(
+    run_id: str, cv_id: str, db: Annotated[SessionFactories, Depends(get_db)]
+) -> dict[str, Any]:
+    """F6.1, F6.3, F6.5 — MatchResult đầy đủ, yêu cầu bị loại và đoạn tô sáng."""
+    result = load_candidate(run_id, cv_id, sessions=db.app_sessions)
+    if result is None:
+        raise APIError(404, "candidate_not_found", "Không tìm thấy ứng viên.")
+    assert result.jd_id is not None and result.jd_version is not None
+    snapshot = get_version(result.jd_id, result.jd_version, sessions=db.app_sessions)
+    detail = build_table(
+        result,
+        [
+            JDRequirementInput.model_validate(item.model_dump())
+            for item in snapshot.requirements
+        ],
+    )
+    return {
+        **detail.result.model_dump(mode="json"),
+        **detail.model_dump(mode="json", exclude={"result"}),
+    }

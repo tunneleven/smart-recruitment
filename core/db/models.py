@@ -245,6 +245,8 @@ class ScreeningRun(Base):
     started_at: Mapped[datetime] = mapped_column(_UTCDateTime(), default=_utc_now)
     duration_s: Mapped[float | None]
     tokens: Mapped[int | None]
+    # T49: trạng thái, thời gian từng tầng, token vào/ra, bộ lọc và tham số (NFR-4).
+    details: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
 
 
 class MatchResult(Base):
@@ -264,6 +266,8 @@ class MatchResult(Base):
     )
     flags: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")
     summary: Mapped[str | None] = mapped_column(Text)
+    # T49: ảnh chụp MatchResult theo schema công khai.
+    details: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
 
 
 class RequirementScore(Base):
