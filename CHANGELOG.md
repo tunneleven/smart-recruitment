@@ -53,3 +53,4 @@
 - T22/T41 (F2.1, F4.2): Kiểm nguồn từng phần tử trích xuất, thay evidence sai bằng nguyên văn trong CV thay vì bỏ cả CV; prompt `extract_cv@2`, `jd_analysis@2`.
 - T22/T27 (F2.1): Prompt `extract_cv@3` chỉ trả tên kỹ năng, hệ thống tự lấy evidence nguyên văn; chia đôi đoạn CV khi một lượt gọi quá thời gian hoặc trả về rỗng; chịu được `cv_id` chép sai, trường thiếu/lạ và CV bị dính chữ; dùng schema rút gọn của Ollama để model không trả rỗng.
 - T27: `scripts/ingest_public.py --first-split` nạp CV của val rồi test trước, để lượt nạp dài chạy nền không chặn thí nghiệm.
+- D03 (F8.1): `labeling/d03_inputs.py` đóng băng 100 cặp hiệu chỉnh D1 và pool D4 (M-A, M-B, 5 CV ngẫu nhiên) theo ID, version JD và hash; giám khảo thật chưa chạy.
