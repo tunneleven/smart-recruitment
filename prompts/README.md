@@ -8,6 +8,7 @@
 | P-JD | `jd_analysis_v2.md` | F4.2 (và HyDE của F4.5) | `schemas/jd_requirements.schema.json` (phần `requirements`) |
 | P-RERANK | `rerank_v1.md` | F5.7 | `schemas/rerank_llm_output.schema.json` |
 | P-QA | `qa_v1.md` | F7.1, F7.3 | `schemas/qa_answer.schema.json` |
+| P-QA | `qa_rewrite_v1.md` | F7.6 | `{"question": "..."}` |
 | P-SUMMARY | `summary_v1.md` | F6.4 | `{"summary": "..."}` |
 | (đánh giá) | `label_judge_v2.md` | F8.3, F8.5 | Nhãn cặp CV–JD do giám khảo LLM chấm |
 | (đánh giá) | `skill_annotate_v1.md` | F9.7 | Nhãn kỹ năng chuẩn cho CV tiếng Anh |

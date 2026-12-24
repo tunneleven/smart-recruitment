@@ -60,6 +60,9 @@ class Settings(BaseSettings):
     qa_max_chunks_per_cv: int = 3
     qa_max_context_tokens: int = 2000
     qa_max_question_chars: int = 500
+    # F7.6 — số lượt giữ mỗi phiên và số phiên giữ trong bộ nhớ.
+    qa_history_turns: int = 5
+    qa_max_sessions: int = 100
     citation_fuzz_threshold: int = 90
     must_have_penalty: float = 0.7
     llm_max_retries: int = 2

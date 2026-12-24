@@ -1,4 +1,4 @@
-"""F7.1–F7.5 — Hỏi đáp trên kho CV; không log câu hỏi hay câu trả lời."""
+"""F7.1–F7.6 — Hỏi đáp trên kho CV; không log câu hỏi hay câu trả lời."""
 
 from typing import Annotated, Any
 
@@ -9,6 +9,7 @@ from api.errors import APIError
 from api.routers.system import get_db, get_settings
 from core.ingestion.pipeline import IngestionPipeline
 from core.models.reranker import TransformersCrossEncoder, local_reranker_installed
+from core.qa.history import ConversationHistory
 from core.qa.pipeline import QADeps, QAError, ask
 
 router = APIRouter(prefix="/qa", tags=["qa"])
@@ -39,6 +40,11 @@ def get_qa_deps(request: Request) -> QADeps:
     reranker = getattr(state, "reranker", None)
     if reranker is None and local_reranker_installed():
         reranker = state.reranker = TransformersCrossEncoder(settings.rerank_model)
+    history = getattr(state, "qa_history", None)
+    if history is None:
+        history = state.qa_history = ConversationHistory(
+            settings.qa_history_turns, settings.qa_max_sessions
+        )
     return QADeps(
         sessions=get_db(request).app_sessions,
         settings=settings,
@@ -46,6 +52,7 @@ def get_qa_deps(request: Request) -> QADeps:
         bm25=pipeline.bm25_index if pipeline else None,
         vector=pipeline.vector_index if pipeline else None,
         reranker=reranker,
+        history=history,
     )
 
 
@@ -53,7 +60,7 @@ def get_qa_deps(request: Request) -> QADeps:
 def post_question(
     payload: QARequest, deps: Annotated[QADeps, Depends(get_qa_deps)]
 ) -> dict[str, Any]:
-    """F7.1–F7.5 — Trả QAAnswer; câu hỏi nhạy cảm vẫn là 200 với refused."""
+    """F7.1–F7.6 — Trả QAAnswer; câu hỏi nhạy cảm vẫn là 200 với refused."""
     if len(payload.question) > deps.settings.qa_max_question_chars:
         raise APIError(422, "validation_error", "Câu hỏi quá dài.")
     try:

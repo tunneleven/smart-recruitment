@@ -1,4 +1,4 @@
-"""F7.1–F7.5 — Điều phối một lượt hỏi đáp; F7.5 luôn chạy trước mọi bước khác."""
+"""F7.1–F7.6 — Điều phối một lượt hỏi đáp; F7.5 luôn chạy trước mọi bước khác."""
 
 from dataclasses import dataclass
 
@@ -11,6 +11,7 @@ from core.llm.client import CompletionTransport, LLMError
 from core.models.reranker import CrossEncoder
 from core.qa.answer import generate_answer
 from core.qa.guard import classify_question, guard_filters, guard_question
+from core.qa.history import ConversationHistory, Turn, rewrite_question
 from core.qa.parse import parse_question
 from core.qa.retrieve import RetrievalError, retrieve_context
 from core.schemas import QAAnswer
@@ -36,10 +37,11 @@ class QADeps:
     vector: VectorIndex | None = None
     reranker: CrossEncoder | None = None
     llm_transport: CompletionTransport | None = None
+    history: ConversationHistory | None = None
 
 
 def ask(question: str, session_id: str | None = None, *, deps: QADeps) -> QAAnswer:
-    """F7.1–F7.5 — Trả lời có nguồn, not_found hoặc refused."""
+    """F7.1–F7.6 — Trả lời có nguồn, not_found hoặc refused."""
     if refusal := guard_question(question):
         return refusal
     if deps.bm25 is None or deps.vector is None:
@@ -48,6 +50,18 @@ def ask(question: str, session_id: str | None = None, *, deps: QADeps) -> QAAnsw
         raise QAError("reranker_unavailable")
     # Hỏi đáp luôn chạy model local, kể cả khi cấu hình chung là api (NFR-2).
     settings = deps.settings.model_copy(update={"llm_mode": "local"})
+    history = deps.history if session_id is not None else None
+    if history is not None:
+        assert session_id is not None
+        question = rewrite_question(
+            question,
+            history.turns(session_id),
+            settings=settings,
+            transport=deps.llm_transport,
+        )
+        # AC7.6.1: câu đã viết lại phải qua F7.5 như câu gõ trực tiếp.
+        if refusal := guard_question(question):
+            return refusal
     parsed = parse_question(
         question,
         settings=settings,
@@ -69,10 +83,17 @@ def ask(question: str, session_id: str | None = None, *, deps: QADeps) -> QAAnsw
             reranker=deps.reranker,
             settings=settings,
         )
-        return generate_answer(
+        answer = generate_answer(
             question, chunks, settings=settings, transport=deps.llm_transport
         )
     except RetrievalError as error:
         raise QAError(error.code) from None
     except LLMError:
         raise QAError("llm_unavailable") from None
+    # Lượt bị từ chối không được lưu, để không kéo điều kiện đó sang lượt sau.
+    if history is not None:
+        assert session_id is not None
+        history.add(
+            session_id, Turn(question=question, candidates=answer.candidates or [])
+        )
+    return answer

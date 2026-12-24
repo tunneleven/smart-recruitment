@@ -335,6 +335,7 @@ qua model local `bge-m3` của Ollama, với `tokenizer.json` của cùng model 
 | `QA_RERANK_CANDIDATES` | 50 | F7.2 |
 | `QA_MAX_CONTEXT_TOKENS` | 2000 | F7.3 |
 | `QA_MAX_QUESTION_CHARS` | 500 | F7.1 |
+| `QA_HISTORY_TURNS`, `QA_MAX_SESSIONS` | 5, 100 | F7.6 |
 | `CITATION_FUZZ_THRESHOLD` | 90 | F6.2 |
 | `MUST_HAVE_PENALTY` | 0.7 | F5.8 |
 | `LLM_MAX_RETRIES` | 2 | F2.2 |

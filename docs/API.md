@@ -144,6 +144,7 @@ Lỗi: `jd_not_found`, `screening_not_found`, `candidate_not_found` (404); `jd_n
 - `quote` là đoạn nguyên văn đã xác minh trong chunk nguồn, hoặc `null`.
 - `not_found` khi không có đoạn nào qua bộ lọc hoặc không còn ý nào hợp lệ. `refused` (F7.5) có `refusal_reason` và `claims`, `candidates` rỗng.
 - Hỏi đáp luôn dùng model local, kể cả khi `LLM_MODE=api`.
+- Có `session_id` thì server giữ `QA_HISTORY_TURNS` (5) lượt gần nhất trong bộ nhớ (mất khi khởi động lại) và viết lại câu nối tiếp thành câu độc lập; câu viết lại đi qua F7.5 như câu gõ trực tiếp. Lượt bị từ chối hoặc lỗi không được lưu.
 
 Lỗi: `validation_error` (422); `index_unavailable`, `embedding_unavailable`, `reranker_unavailable`, `llm_unavailable` (503). Lỗi LLM ở bước phân tích câu hỏi không báo lỗi: dùng nguyên câu hỏi, không lọc.
 

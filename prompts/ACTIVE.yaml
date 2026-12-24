@@ -3,6 +3,7 @@ extract_cv: 3
 jd_analysis: 2
 rerank: 1
 qa: 1
+qa_rewrite: 1
 summary: 1
 label_judge: 2
 skill_annotate: 1

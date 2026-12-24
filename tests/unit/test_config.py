@@ -35,6 +35,8 @@ _DEFAULTS = {
     "qa_max_chunks_per_cv": 3,
     "qa_max_context_tokens": 2000,
     "qa_max_question_chars": 500,
+    "qa_history_turns": 5,
+    "qa_max_sessions": 100,
     "citation_fuzz_threshold": 90,
     "must_have_penalty": 0.7,
     "llm_max_retries": 2,
