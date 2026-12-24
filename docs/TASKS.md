@@ -589,7 +589,7 @@ Các task giao diện có thể bắt đầu song song với giai đoạn 2–3 
   - **File:** `reports/<ngày eval-final>/comparison.md`, `reports/<ngày eval-final>/comparison.csv`
   - **Thực hiện:** `docs/EVALUATION.md` §5 bước 8–9, §6–§7, Cổng 5
   - **Phụ thuộc:** T73, D05
-  - **Nghiệm thu:** `comparison.md` mở đầu bằng đoạn cảnh báo vòng lặp; một bảng cho mỗi bộ dữ liệu, mỗi dòng một phương pháp, ô có CI 95% (F9.6) và đủ cột của `docs/EVALUATION.md` §6; có p-value các cặp so sánh; có bảng thiên lệch (từ `bias.md`), bảng lỗi đã điền nguyên nhân (từ `errors.csv` sau D05), tỷ lệ claim correctness kèm kappa A–B (D05) và bảng độ tin cậy giám khảo (D03); `TEST_RUNS.md` không có dòng mới so với lúc T73 xong.
+  - **Nghiệm thu:** `comparison.md` mở đầu bằng đoạn cảnh báo vòng lặp; một bảng cho mỗi bộ dữ liệu, mỗi dòng một phương pháp, ô có CI 95% (F9.6) và đủ cột của `docs/EVALUATION.md` §6; có p-value các cặp so sánh; có bảng thiên lệch (từ `bias.md`), bảng lỗi đã điền nguyên nhân (từ `errors.csv` sau D05), tỷ lệ claim correctness kèm kappa A–B (D05); `TEST_RUNS.md` không có dòng mới so với lúc T73 xong.
   - **Kiểm tra:** `python -m eval.report --runs <test_run_ids> --out reports/<ngày eval-final>/`
 
 ---
