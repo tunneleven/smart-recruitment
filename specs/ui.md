@@ -12,6 +12,15 @@
 - Việc chạy lâu (ingestion, sàng lọc M-D, thí nghiệm) gọi endpoint tạo job rồi poll `/jobs/{job_id}` mỗi 2 giây, hiện thanh tiến độ.
 - Giao diện tiếng Việt; dữ liệu (JD, CV) giữ nguyên ngôn ngữ gốc.
 
+### 1.1. Trang chủ bản HTML (`/trang-chu/`, địa chỉ gốc `/` chuyển tới đây)
+
+Cùng cách làm với §2.1; `app/Home.py` giữ nguyên.
+
+- Ô hỏi kho CV (chuyển sang `/hoi-dap/`, câu hỏi không nằm trên địa chỉ trang), lượt đang chạy của tab, các lượt sàng lọc gần đây, JD chưa có lượt nào.
+- Kho CV: số CV sẵn sàng và số CV cần xem lại theo từng lý do, bấm vào là tới danh sách đã lọc.
+- Tình trạng hệ thống (F10.1) nói bằng việc nào chưa làm được, không dùng tên dịch vụ.
+- Một phần tải lỗi thì các phần khác vẫn hiện.
+
 ## 2. Trang Sàng lọc (`app/pages/1_Sang_loc.py`) — UC01–UC07, UC15
 
 Bố cục theo 5 bước của quy trình 5.1, dạng các khối mở/đóng:
@@ -25,6 +34,18 @@ Bố cục theo 5 bước của quy trình 5.1, dạng các khối mở/đóng:
    - **Mở lại kết quả đã lưu (F5.8):** khối riêng ngay trước bước 5, liệt kê lượt đã xong (mới nhất trước; lọc theo phương pháp hoặc JD đang chọn) → `GET /screenings`; mở một lượt thì hiện ở bước 5, không chạy lại model.
    - **So sánh (F6.6):** chọn 2–3 ứng viên → bảng cạnh nhau.
 
+### 2.1. Bản HTML của trang Sàng lọc (`app/web/`)
+
+Bản HTML, CSS, JS không cần bước build, do API phục vụ tại `/sang-loc/` (`api/web.py`), gọi cùng các endpoint như trang Streamlit. Trang Streamlit vẫn giữ nguyên làm dự phòng.
+
+- Đủ năm bước, chi tiết ứng viên, so sánh, xuất CSV, phản hồi và mở lại kết quả đã lưu như §2; giữ mọi nguyên tắc ở §1.
+- Chức danh và số năm lấy từ `GET /cvs/{cv_id}/extracted`; không có chức danh thì hiện mã CV.
+- `?cv_ids=a,b` (tối đa 50) chỉ xếp hạng các CV đó, dùng khi chuyển từ Hỏi đáp sang.
+- Tải lại trang vẫn giữ JD, lượt đang chạy và kết quả đang xem (`sessionStorage` chỉ chứa mã, không chứa nội dung CV).
+- Trang không tải gì từ bên ngoài. Menu dẫn tới các trang Streamlit ở cổng 8501.
+- Xem thử không cần AI: `python -m app.mock.server` rồi mở `http://127.0.0.1:8600/sang-loc/`.
+- TODO(spec): nhóm cần chốt có thay hẳn trang Streamlit bằng bản này không; khi đó sửa `docs/ARCHITECTURE.md` và nút chuyển từ Hỏi đáp.
+
 ## 3. Trang Hỏi đáp CV (`2_Hoi_dap.py`) — UC08
 
 - `st.chat_input`, lịch sử trong phiên. Câu trả lời hiển thị từng ý kèm nhãn nguồn `cv_id`; bấm nguồn mở đoạn chunk.
@@ -33,6 +54,16 @@ Bố cục theo 5 bước của quy trình 5.1, dạng các khối mở/đóng:
 - Danh sách CV khớp (F7.7) cho tích chọn nhiều dòng. Các CV đã chọn: mở từng CV đã ẩn danh, bằng chứng được tô sáng; tải CSV (`cv_id`, `verdict`, `total_years`, `evidence`); "Sàng lọc các CV đã chọn" (tối đa 50) chuyển sang trang Sàng lọc và chỉ xếp hạng các CV đó. Chọn là việc của người dùng; hệ thống không tự chọn.
 - Dưới CV đang mở có ô "Hỏi về người này" (F7.10); câu trả lời là văn tự nhiên, trích dẫn nằm trong khung "Xem trong CV" đóng sẵn, các câu đã hỏi giữ theo từng CV trong phiên.
 - Gợi ý 3 câu hỏi mẫu khi trang trống.
+
+### 3.1. Bản HTML của trang Hỏi đáp CV
+
+Phục vụ tại `/hoi-dap/`, cùng cách làm với §2.1; trang Streamlit giữ nguyên làm dự phòng.
+
+- Kết quả là danh sách để làm việc: mỗi người một dòng, gồm câu kể việc đã làm hoặc trích dẫn, chia theo nhóm F7.8. Nhóm “Chỉ nhắc tới” thu gọn nhưng luôn mở được.
+- Danh sách tạm (F7.9) dùng được ngay: chọn người và mở CV trong lúc hệ thống còn xem kỹ. Dừng, mất kết nối hay tải lại trang thì danh sách đã có vẫn còn.
+- Mở một người: trích dẫn và ô hỏi riêng (F7.10) ở bên trái, CV đã ẩn danh ở bên phải, bấm trích dẫn thì tô sáng trong CV. Ý có trích dẫn không khớp nguyên văn CV thì không hiện.
+- Chọn CV rồi tải CSV hoặc chuyển sang `/sang-loc/?cv_ids=`, tối đa 50 CV mỗi lượt.
+- Câu hỏi và câu trả lời (đã ẩn danh) giữ trong `sessionStorage` của tab; mất khi đóng tab, bấm “Bắt đầu lại” hoặc xóa một CV.
 
 ## 4. Trang Gán nhãn (`3_Gan_nhan.py`) — UC09, UC10
 

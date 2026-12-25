@@ -38,6 +38,9 @@ dev = ["jsonschema>=4.23,<5", "mypy>=1.15,<3", "pytest>=8.3,<10", "ranx>=0.3.20,
 [tool.setuptools.packages.find]
 include = ["api*", "app*", "core*", "labeling*", "eval*", "admin*", "scripts*"]
 
+[tool.setuptools.package-data]
+app = ["web/*", "web/fonts/*"]
+
 [tool.pytest.ini_options]
 addopts = "-m 'not slow'"
 testpaths = ["tests"]

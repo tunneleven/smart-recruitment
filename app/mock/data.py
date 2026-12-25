@@ -64,6 +64,22 @@ B.Eng. in Information Technology, 2020""",
 }
 
 
+_HEADLINES: dict[str, tuple[str, float]] = {
+    CV01: ("Backend Developer", 7.4),
+    CV02: ("Frontend Developer", 5.0),
+    CV03: ("Kế toán tổng hợp", 8.0),
+    CV04: ("Data Engineer", 6.0),
+}
+
+
+def extracted(cv_id: str) -> dict[str, Any] | None:
+    """F2.1 — Chức danh và số năm mẫu; CV chưa trích xuất thì không có."""
+    if cv_id not in _HEADLINES:
+        return None
+    headline, years = _HEADLINES[cv_id]
+    return {"cv_id": cv_id, "headline": headline, "total_years": years}
+
+
 def cv_row(
     cv_id: str,
     status: str,

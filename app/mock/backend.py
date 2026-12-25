@@ -433,12 +433,61 @@ def _export(run_id: str) -> str:
     return "\ufeff" + out.getvalue()
 
 
+def _sample_answer(fintech: bool) -> dict[str, Any]:
+    """F7.8 — Hai câu hỏi mẫu còn lại; câu fintech có một người “chỉ nhắc tới”."""
+    rows = [
+        (
+            data.CV04,
+            "Xây dựng pipeline Airflow bằng Python và SQL trên PostgreSQL.",
+            "Built Airflow pipelines in Python and SQL on PostgreSQL",
+            "mentioned" if fintech else "confirmed",
+        )
+    ]
+    if fintech:
+        rows.insert(
+            0,
+            (
+                data.CV01,
+                "Làm backend cho công ty thanh toán và tối ưu truy vấn PostgreSQL.",
+                "Tối ưu truy vấn PostgreSQL",
+                "confirmed",
+            ),
+        )
+    rows = [row for row in rows if row[0] in STATE.cvs]
+    fit = [row for row in rows if row[3] == "confirmed"]
+    return {
+        "status": "answered" if fit else "not_found",
+        "answer": f"Có {len(fit)} người phù hợp."
+        if fit
+        else "Không tìm thấy ứng viên phù hợp trong dữ liệu.",
+        "claims": [
+            {
+                "text": text,
+                "quote": quote,
+                "sources": [{"cv_id": cv_id, "chunk_id": f"{cv_id}#1"}],
+            }
+            for cv_id, text, quote, _ in fit
+        ],
+        "candidates": [row[0] for row in fit],
+        "matches": [
+            {
+                "cv_id": cv_id,
+                "evidence": [{"chunk_id": f"{cv_id}#1", "quote": quote}],
+                "total_years": (data.extracted(cv_id) or {}).get("total_years"),
+                "verdict": verdict,
+            }
+            for cv_id, _, quote, verdict in rows
+        ],
+        "scanned_cvs": len(STATE.cvs),
+    }
+
+
 def _answer(question: str) -> dict[str, Any]:
     base: dict[str, Any] = {
         "claims": [],
         "candidates": [],
         "refusal_reason": None,
-        "prompt_version": "qa@2",
+        "prompt_version": "qa@3",
     }
     if _SENSITIVE.search(question):
         return {
@@ -455,6 +504,8 @@ def _answer(question: str) -> dict[str, Any]:
             "status": "not_found",
             "answer": "Không tìm thấy ứng viên phù hợp trong dữ liệu.",
         }
+    if "fintech" in question.lower() or "airflow" in question.lower():
+        return {**base, **_sample_answer("fintech" in question.lower())}
     claims = [
         {
             "text": f"{data.CV01} dùng Python từ 07/2019 và dùng Docker trong vị trí "
@@ -472,7 +523,7 @@ def _answer(question: str) -> dict[str, Any]:
     return {
         **base,
         "status": "answered",
-        "answer": f"Có {len(claims)} ứng viên phù hợp trong các đoạn tìm được.",
+        "answer": f"Có {len(claims)} người phù hợp.",
         "claims": claims,
         "candidates": [c["sources"][0]["cv_id"] for c in claims],  # type: ignore[index]
         "matches": [
@@ -512,7 +563,7 @@ def _answer_lines(answer: dict[str, Any]) -> str:
     steps: list[dict[str, Any]] = []
     if matches := answer.get("matches"):
         unchecked = [{**match, "verdict": "unchecked"} for match in matches]
-        text = f"{len(matches)} CV có nhắc tới đủ điều kiện, chưa được AI kiểm tra."
+        text = f"Có {len(matches)} người có nhắc tới."
         listed = {**answer, "answer": text, "claims": [], "candidates": []}
         steps.append({"answer": {**listed, "matches": unchecked}})
     steps += [{"answer": answer}, {"done": True}]
@@ -713,6 +764,11 @@ def _route(
                     "phone": ["0900 000 000"],
                 },
             }
+        if len(parts) == 3 and parts[2] == "extracted":
+            found = data.extracted(parts[1])
+            if found is None:
+                raise _MockError(404, "extraction_not_found")
+            return 200, {"data": found, "meta": {"prompt_version": "extract_cv@3"}}
         return 200, row
     if head == "jds":
         if len(parts) == 1:

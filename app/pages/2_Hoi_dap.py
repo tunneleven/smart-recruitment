@@ -71,18 +71,10 @@ def _toggle(key: tuple[int, int, int]) -> None:
 
 
 _VERDICTS = (
-    (
-        "estimated",
-        "Theo số năm ước lượng",
-        "Tính từ mốc thời gian trong CV, AI không đọc; CV chưa rõ số năm ở cuối.",
-    ),
-    ("confirmed", "AI xác nhận", "AI đọc bằng chứng và thấy đáp ứng câu hỏi."),
-    ("unchecked", "Chưa được AI kiểm tra", "Có nhắc tới, nhưng AI chưa đọc."),
-    (
-        "mentioned",
-        "Chỉ nhắc tới",
-        "AI cho rằng CV có nhắc tới nhưng chưa đáp ứng; AI có thể sai.",
-    ),
+    ("estimated", "Theo số năm", ""),
+    ("confirmed", "Phù hợp", ""),
+    ("unchecked", "Chưa xem kỹ", ""),
+    ("mentioned", "Chỉ nhắc tới", "Có nhắc tới nhưng có vẻ chưa đáp ứng câu hỏi."),
 )
 
 
@@ -175,7 +167,8 @@ def _matches(turn: int, matches: Sequence[Mapping[str, Any]]) -> None:
             continue
         key = f"qa_pick_{turn}_{verdict}"
         with st.expander(f"{title} ({len(group)})", expanded=verdict != "mentioned"):
-            st.caption(note)
+            if note:
+                st.caption(note)
             st.dataframe(
                 _rows(group),
                 hide_index=True,
@@ -220,28 +213,38 @@ def _answer(turn: int, answer: Mapping[str, Any]) -> None:
         st.info(NOT_FOUND, icon=":material/search_off:")
         return
     st.markdown(md(answer.get("answer", "")))
+    if claims:
+        _highlights(turn, claims)
     if matches:
         _matches(turn, matches)
-        if claims:
-            st.markdown("**AI đọc các đoạn liên quan nhất:**")
-    for index, (claim, quote) in enumerate(claims):
-        sources = claim["sources"]
-        st.markdown(f"- {md(claim.get('text', ''))}")
-        st.text(f"“{quote}”")
-        with st.container(horizontal=True, gap="small"):
-            for number, source in enumerate(sources):
-                chunk = str(source.get("chunk_id", ""))
-                label = f"{source.get('cv_id')} · đoạn {chunk.rsplit('#', 1)[-1]}"
-                st.button(
-                    md(label),
-                    icon=":material/description:",
-                    key=f"source_{turn}_{index}_{number}",
-                    on_click=_toggle,
-                    args=((turn, index, number),),
-                )
-        opened = st.session_state.get("qa_open")
-        if opened and opened[:2] == (turn, index) and opened[2] < len(sources):
-            _source_panel(sources[opened[2]])
+
+
+def _highlights(turn: int, claims: Sequence[tuple[Mapping[str, Any], str]]) -> None:
+    """F7.3 — Mỗi người một câu; trích dẫn và CV nguồn mở khi cần."""
+    lines = []
+    for claim, _ in claims:
+        cv_id = str(claim["sources"][0].get("cv_id"))
+        text = str(claim.get("text", "")).replace(cv_id, "").strip(" :–-")
+        lines.append(f"- **{md(cv_id)}**: {md(text)}")
+    st.markdown("\n".join(lines))
+    opened = st.session_state.get("qa_open")
+    with st.expander("Xem trong CV"):
+        for index, (claim, quote) in enumerate(claims):
+            sources = claim["sources"]
+            st.text(f"“{quote}”")
+            with st.container(horizontal=True, gap="small"):
+                for number, source in enumerate(sources):
+                    chunk = str(source.get("chunk_id", ""))
+                    label = f"{source.get('cv_id')} · đoạn {chunk.rsplit('#', 1)[-1]}"
+                    st.button(
+                        md(label),
+                        icon=":material/description:",
+                        key=f"source_{turn}_{index}_{number}",
+                        on_click=_toggle,
+                        args=((turn, index, number),),
+                    )
+            if opened and opened[:2] == (turn, index) and opened[2] < len(sources):
+                _source_panel(sources[opened[2]])
 
 
 def _ask(question: str) -> None:
@@ -278,8 +281,8 @@ def _preview(slot: DeltaGenerator, answer: Mapping[str, Any]) -> None:
     with slot.container():
         st.markdown(md(answer.get("answer", "")))
         st.caption(
-            "Danh sách tạm: AI đang đọc từng CV. Chờ AI xong rồi hãy chọn CV; "
-            "bấm nút khác trên trang sẽ dừng việc kiểm tra."
+            "Đang xem kỹ từng người, chờ một chút rồi hãy chọn. "
+            "Bấm nút khác lúc này sẽ dừng lại giữa chừng."
         )
         st.dataframe(_rows(matches), hide_index=True, width="stretch")
 
@@ -310,7 +313,7 @@ for number, turn in enumerate(history):
         if "error" in turn:
             show_error(APIClientError(turn["error"]), "Hãy gửi lại câu hỏi.")
         if turn.get("partial"):
-            st.warning("AI chưa kiểm tra xong các CV dưới đây. Hỏi lại để kiểm tra.")
+            st.warning("Chưa xem kỹ xong những người dưới đây. Hỏi lại để xem tiếp.")
         if "answer" in turn:
             _answer(number, turn["answer"])
 

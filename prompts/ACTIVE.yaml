@@ -2,7 +2,7 @@
 extract_cv: 3
 jd_analysis: 3
 rerank: 1
-qa: 2
+qa: 3
 qa_rewrite: 1
 summary: 2
 label_judge: 2

@@ -22,6 +22,7 @@ from core.qa.guard import classify_question, guard_person_question
 from core.qa.parse import prompt_text
 from core.qa.pipeline import QADeps, QAError
 from core.qa.retrieve import ContextChunk, RetrievalError, rerank_chunks
+from core.qa.wording import language_name, named_terms, question_language, without_masks
 from core.schemas import QAAnswer
 from core.skills.taxonomy import SkillTaxonomy
 
@@ -35,12 +36,6 @@ _NOT_FOUND_PART = {
     "vi": "Không thấy điều đó trong các phần liên quan nhất của CV này.",
     "en": "The most relevant parts of this CV don't mention that.",
 }
-_LANGUAGE = {"vi": "tiếng Việt", "en": "tiếng Anh (English)"}
-_ENGLISH = re.compile(
-    r"\b(?:the|this|they|their|his|her|he|she|is|are|was|were|does|did|do|has|have|"
-    r"what|which|where|when|who|how|why|tell|give|show|strengths?|weakness(?:es)?)\b",
-    re.IGNORECASE,
-)
 _STRONG = re.compile(
     r"điểm mạnh|thế mạnh|ưu điểm|diem manh|uu diem|\bstrengths?\b|\bstrong points?\b",
     re.IGNORECASE,
@@ -88,7 +83,6 @@ _LED = re.compile(
     r"\b(?:quản lý|dẫn dắt|hướng dẫn|đào tạo)\b[^.;]{0,40}\b(?:nhóm|đội|nhân viên|người)\b",
     re.IGNORECASE,
 )
-_MASK = re.compile(r"\s*\[(?:PERSON|NAME|EMAIL|PHONE|ADDRESS)(?::\d+)?\]")
 
 
 class _Answer(BaseModel):
@@ -253,17 +247,12 @@ def _clean(text: object, cv_text: str) -> str | None:
     """Câu được phép hiện; None nếu có số lạ hoặc nhắc đặc điểm cá nhân."""
     if not isinstance(text, str):
         return None
-    plain = _LABEL.sub("", " ".join(_MASK.sub("", text).split()))
+    plain = _LABEL.sub("", without_masks(text))
     if not plain or classify_question(plain) or _numbers(plain) - _numbers(cv_text):
         return None
     if (short := _TRAILER.sub("", _LEAD_IN.sub("", plain))) != plain:
         plain = short[:1].upper() + short[1:]
     return _VAGUE.sub(lambda m: _modest(m[0], cv_text), plain) or None
-
-
-def _language(question: str) -> str:
-    """Câu không dấu có từ tiếng Anh thông dụng là tiếng Anh, còn lại tiếng Việt."""
-    return "en" if question.isascii() and _ENGLISH.search(question) else "vi"
 
 
 def _claim(text: str, chunk: ContextChunk, quote: str) -> dict[str, Any]:
@@ -282,32 +271,6 @@ def _missing(words: object, cv_text: str) -> bool:
         and re.search(rf"(?<!\w){re.escape(word.strip().casefold())}", lowered) is None
         for word in words
     )
-
-
-# Từ viết hoa trong câu hỏi nhưng không phải tên riêng cần có trong CV.
-_NOT_NAMES = {"cv", "i", "ok"}
-_NAME = re.compile(
-    r"(?<![\w.#+])(?<!tiếng )(?<!người )(?<!nước )"
-    r"([A-Za-z][\w.+#-]*[\w+#]|[A-Z])(?![\w+#])"
-)
-
-
-def _names(question: str) -> list[str]:
-    """Tên công nghệ, chứng chỉ, công ty trong câu hỏi: từ ASCII có chữ hoa.
-
-    Từ đầu câu chỉ tính khi có chữ hoa hay ký hiệu ở giữa (AWS, JavaScript).
-    """
-    found = []
-    for match in _NAME.finditer(question):
-        word = match[1]
-        before = question[: match.start()].rstrip()
-        first = not before or before[-1] in ".?!:"
-        marked = any(c.isupper() or c in "+#" or c.isdigit() for c in word[1:])
-        if (marked or (word[0].isupper() and not first)) and (
-            word.casefold() not in _NOT_NAMES
-        ):
-            found.append(word)
-    return found
 
 
 def _mentions(name: str, cv_text: str, taxonomy: SkillTaxonomy | None) -> bool:
@@ -362,7 +325,7 @@ def _review(
                 claims.append(_claim(text, *place))
     if not any(parts.values()):
         return "", []
-    lang = _language(question)
+    lang = question_language(question)
     blocks = []
     for name, title, pattern in zip(
         parts, _TITLES[lang], (_STRONG, _WEAK), strict=True
@@ -402,17 +365,19 @@ def ask_person(cv_id: str, question: str, *, deps: QADeps) -> QAAnswer:
     settings = deps.settings.model_copy(update={"llm_mode": "local"})
     cv_text = "\n".join(chunk.text for chunk in chunks)
     review = bool(_STRONG.search(question) or _WEAK.search(question))
-    names = _names(question)
+    names = named_terms(question)
     if names and not any(_mentions(n, cv_text, deps.taxonomy) for n in names):
         # Model nhỏ hay trả lời "có" cho thứ CV không nhắc; ở đây biết chắc là không.
-        return _result("not_found", _NOT_FOUND[_language(question)], [], cv_id, None)
+        return _result(
+            "not_found", _NOT_FOUND[question_language(question)], [], cv_id, None
+        )
     try:
         selected = _select(question, chunks, deps)
         ids = [chunk.chunk_id for chunk in selected]
         variables = {
             "question": f"<question>{prompt_text(question)}</question>",
             "context": format_context(selected),
-            "language": _LANGUAGE[_language(question)],
+            "language": language_name(question),
         }
         source, transport = selected[0].source, deps.llm_transport
         if review:
@@ -443,7 +408,7 @@ def ask_person(cv_id: str, question: str, *, deps: QADeps) -> QAAnswer:
         raise QAError("llm_unavailable") from None
     if not text:
         texts = _NOT_FOUND if len(selected) == len(chunks) else _NOT_FOUND_PART
-        text = texts[_language(question)]
+        text = texts[question_language(question)]
         return _result("not_found", text, [], cv_id, version)
     return _result("answered", text, claims, cv_id, version)
 
