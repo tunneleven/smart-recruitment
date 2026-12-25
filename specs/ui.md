@@ -6,11 +6,11 @@
 
 ## 1. Nguyên tắc
 
-- Trang HTML (`app/web/`): Trang chủ, Sàng lọc, Hỏi đáp CV. Trang Streamlit: Sàng lọc, Hỏi đáp CV, Gán nhãn, Đánh giá, Quản trị.
+- Trang HTML (`app/web/`): Trang chủ, Sàng lọc, Hỏi đáp CV, Gán nhãn, Đánh giá, Quản trị. Streamlit có 5 trang (không có Trang chủ đầy đủ), giữ làm dự phòng.
 - Dòng cố định ở đầu trang Sàng lọc và Hỏi đáp: **"Kết quả chỉ để tham khảo, quyết định thuộc về nhà tuyển dụng."**
 - Chỉ hiển thị `anon_text`. Nút "Xem thông tin liên hệ" (gọi `deanonymize`) chỉ có ở trang chi tiết ứng viên, có xác nhận và ghi log.
 - Việc chạy lâu (ingestion, sàng lọc M-D, thí nghiệm) gọi endpoint tạo job rồi poll `/jobs/{job_id}` mỗi 2 giây, hiện thanh tiến độ.
-- Giao diện tiếng Việt; dữ liệu (JD, CV) giữ nguyên ngôn ngữ gốc.
+- Trang HTML dùng tiếng Anh, trang Streamlit dùng tiếng Việt; dữ liệu (JD, CV) giữ nguyên ngôn ngữ gốc.
 
 ### 1.1. Trang chủ bản HTML (`/trang-chu/`, địa chỉ gốc `/` chuyển tới đây)
 
@@ -25,7 +25,7 @@ Cùng cách làm với §2.1; `app/Home.py` giữ nguyên.
 
 Bố cục theo 5 bước của quy trình 5.1, dạng các khối mở/đóng:
 
-1. **Kho CV:** `st.file_uploader(accept_multiple_files=True, type=["pdf","docx"])` → `POST /cvs`; bảng trạng thái từng file (uploaded/indexed/needs_ocr/duplicate/failed) có màu và thông báo lỗi; nút xóa CV (F1.11).
+1. **Kho CV:** `st.file_uploader(accept_multiple_files=True, type=["pdf","docx"])` → `POST /cvs`; bảng trạng thái từng file (uploaded/indexed/needs_ocr/duplicate/failed) có màu và thông báo lỗi; nút xóa CV (F1.11); khi máy chủ bật OCR và kho có CV ảnh, nút "Đọc CV ảnh bằng OCR" → `POST /cvs/ocr` (EXT-OCR).
 2. **JD:** chọn JD có sẵn hoặc tạo mới (dán văn bản/tải file) → `POST /jds`, `POST /jds/{id}/analyze`.
 3. **Yêu cầu:** `st.data_editor` với các cột `text, type, priority, weight (1–3), min_years, skill` (selectbox từ từ điển); dòng bị loại do nhạy cảm hiện riêng, nền vàng, kèm lý do; nút "Chốt yêu cầu" → `POST /jds/{id}/lock`, hiện `jd_version`.
 4. **Chạy:** chọn phương pháp (M-A, M-B, M-C, M-D, Tất cả), N (10–50), k (5–N) → `POST /screenings`. Có CV được chọn từ Hỏi đáp thì đầu trang nêu rõ, ẩn N, k và bộ lọc, chấm và hiện đủ các CV đó; có nút bỏ chọn.
@@ -42,9 +42,9 @@ Bản HTML, CSS, JS không cần bước build, do API phục vụ tại `/sang-
 - Chức danh và số năm lấy từ `GET /cvs/{cv_id}/extracted`; không có chức danh thì hiện mã CV.
 - `?cv_ids=a,b` (tối đa 50) chỉ xếp hạng các CV đó, dùng khi chuyển từ Hỏi đáp sang.
 - Tải lại trang vẫn giữ JD, lượt đang chạy và kết quả đang xem (`sessionStorage` chỉ chứa mã, không chứa nội dung CV).
-- Trang không tải gì từ bên ngoài. Menu dẫn tới các trang Streamlit ở cổng 8501.
+- Trang không tải gì từ bên ngoài. Mọi mục trong menu là trang HTML.
 - Xem thử không cần AI: `python -m app.mock.server` rồi mở `http://127.0.0.1:8600/sang-loc/`.
-- **Đã chốt:** hai bản cùng chạy trên một API; Gán nhãn, Đánh giá, Quản trị dùng Streamlit.
+- **Đã chốt:** hai bản cùng chạy trên một API; bản HTML là giao diện chính.
 
 ## 3. Trang Hỏi đáp CV (`2_Hoi_dap.py`) — UC08
 
@@ -87,7 +87,7 @@ Từ điển: danh sách bên trái, sửa bên phải; tên lạ gặp trong CV
 
 ## 6. Kịch bản demo (nghiệm thu G4)
 
-1. Mở trang Sàng lọc, tải 10 CV demo (`data/demo/`, gồm 1 CV scan để thấy `needs_ocr`).
+1. Mở trang Sàng lọc, tải 10 CV demo (`data/demo/`, gồm 1 CV scan: thấy `needs_ocr`, hoặc được đọc khi bật OCR).
 2. Dán JD Backend Python (tiếng Việt), bấm Phân tích, thấy 8 yêu cầu và 1 cảnh báo nhạy cảm (JD demo có câu "ưu tiên nam").
 3. Đổi trọng số một yêu cầu, chốt.
 4. Chạy "Tất cả", so 4 cột.

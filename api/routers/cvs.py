@@ -18,7 +18,7 @@ from fastapi import (
 from sqlalchemy import func, select
 
 from api.errors import APIError
-from api.jobs import Progress
+from api.jobs import Jobs, Progress
 from api.routers.system import get_settings
 from core.db.models import CandidateCV
 from core.db.models import ExtractedCV as ExtractedCVRow
@@ -74,6 +74,41 @@ def _safe_filename(filename: str, index: int) -> str:
     return f"file_{index}{extension}"
 
 
+def _submit_ingestion(
+    request: Request, pipeline: IngestionPipeline, jobs: Jobs, cv_ids: list[str]
+) -> str:
+    """T23 — Xếp một job xử lý lần lượt các CV, trả job_id."""
+
+    def run(progress: Progress) -> str:
+        total = len(cv_ids)
+        for index, cv_id in enumerate(cv_ids, start=1):
+            try:
+                pipeline.ingest_cv(cv_id)
+            except KeyError:
+                # CV bị xóa (F1.11) khi còn chờ trong hàng đợi; CV khác vẫn chạy.
+                with _db(request).app_sessions() as session:
+                    if session.get(CandidateCV, cv_id) is not None:
+                        raise
+            progress(index / total if total else 1)
+        return "cvs"
+
+    try:
+        return jobs.submit("cv_ingestion", run).job_id
+    except RuntimeError:
+        raise APIError(
+            503, "jobs_unavailable", "Không thể xếp lượt xử lý vào hàng đợi."
+        ) from None
+
+
+def _ocr_fields(row: CandidateCV) -> dict[str, object]:
+    """EXT-OCR — Cho biết CV được đọc từ ảnh hay từ lớp chữ."""
+    return {
+        "ocr": row.ocr,
+        "ocr_engine": row.ocr_engine,
+        "ocr_mean_confidence": row.ocr_mean_confidence,
+    }
+
+
 @router.post("", status_code=202)
 async def upload_cvs(
     request: Request,
@@ -108,27 +143,8 @@ async def upload_cvs(
     except Exception:  # noqa: BLE001 — pipeline boundary không lộ input hay path.
         raise APIError(500, "upload_failed", "Không lưu được lượt tải lên.") from None
 
-    def run(progress: Progress) -> str:
-        total = len(cv_ids)
-        for index, cv_id in enumerate(cv_ids, start=1):
-            try:
-                pipeline.ingest_cv(cv_id)
-            except KeyError:
-                # CV bị xóa (F1.11) khi còn chờ trong hàng đợi; CV khác vẫn chạy.
-                with _db(request).app_sessions() as session:
-                    if session.get(CandidateCV, cv_id) is not None:
-                        raise
-            progress(index / total if total else 1)
-        return "cvs"
-
-    try:
-        job = jobs.submit("cv_ingestion", run)
-    except RuntimeError:
-        raise APIError(
-            503, "jobs_unavailable", "Không thể xếp lượt xử lý vào hàng đợi."
-        ) from None
     return {
-        "job_id": job.job_id,
+        "job_id": _submit_ingestion(request, pipeline, jobs, cv_ids),
         "files": [
             {
                 "filename": item.filename,
@@ -138,6 +154,22 @@ async def upload_cvs(
             }
             for item in results
         ],
+    }
+
+
+@router.post("/ocr", status_code=202)
+def read_scanned_cvs(request: Request) -> dict[str, object]:
+    """EXT-OCR — Đọc lại mọi CV đang `needs_ocr` trong kho bằng một job."""
+    pipeline = _pipeline(request)
+    jobs = getattr(request.app.state, "jobs", None)
+    if jobs is None:
+        raise APIError(503, "jobs_unavailable", "Hàng đợi xử lý chưa sẵn sàng.")
+    if pipeline.ocr is None:
+        raise APIError(409, "ocr_disabled", "Chức năng OCR chưa được bật.")
+    cv_ids = pipeline.scanned_cv_ids()
+    return {
+        "job_id": _submit_ingestion(request, pipeline, jobs, cv_ids),
+        "cv_ids": cv_ids,
     }
 
 
@@ -178,6 +210,7 @@ def list_cvs(
                 "duplicate_of": row.duplicate_of,
                 "error": row.error,
                 "created_at": row.created_at.isoformat(),
+                **_ocr_fields(row),
             }
             for row in rows
         ]
@@ -333,6 +366,7 @@ def get_cv(request: Request, cv_id: str) -> dict[str, object]:
             "anon_text": row.anon_text,
             "sections": sections,
             "created_at": row.created_at.isoformat(),
+            **_ocr_fields(row),
         }
 
 

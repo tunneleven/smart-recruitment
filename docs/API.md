@@ -27,6 +27,7 @@ FastAPI tự sinh OpenAPI ở `/docs` và `/openapi.json`; file này là hợp �
 | Method | Path | Mô tả | Chức năng |
 |---|---|---|---|
 | POST | `/cvs` | Upload nhiều file (`files[]`), trường `source` tùy chọn | F1.1 → job ingestion |
+| POST | `/cvs/ocr` | Đọc lại mọi CV đang `needs_ocr` bằng OCR | EXT-OCR → job ingestion |
 | GET | `/cvs` | Danh sách CV, lọc `?status=` | |
 | GET | `/cvs/{cv_id}` | Metadata + `anon_text` + sections | |
 | GET | `/cvs/{cv_id}/extracted` | `{data: ExtractedCV, meta}` | F2.1, F10.2 |
@@ -45,6 +46,8 @@ FastAPI tự sinh OpenAPI ở `/docs` và `/openapi.json`; file này là hợp �
   ]
 }
 ```
+
+`POST /cvs/ocr` → `202 {"job_id": "job_0008", "cv_ids": ["cv_3f2a9c1b"]}`. Lỗi: `409 ocr_disabled` (`OCR_ENGINE=none`), `503 ingestion_unavailable`, `503 jobs_unavailable`. CV không đọc được vẫn là `needs_ocr`, kèm `error`: `ocr_unavailable`, `ocr_failed`, `ocr_too_many_pages`, `ocr_no_text`, `ocr_low_confidence`.
 
 `DELETE /cvs/{cv_id}` → `200`, số bản ghi đã xóa trong lượt gọi này:
 
@@ -80,8 +83,11 @@ Lỗi: `400 confirmation_required`, `404 cv_not_found`, `404 contact_not_found` 
 ```json
 {"cv_id": "cv_3f2a9c1b", "status": "indexed", "lang": "vi", "source": "upload",
  "flags": [], "duplicate_of": null, "anon_text": "...", "sections": [{"section": "experience", "start": 120, "end": 860}],
- "created_at": "2026-12-23T10:00:00Z"}
+ "created_at": "2026-12-23T10:00:00Z",
+ "ocr": false, "ocr_engine": null, "ocr_mean_confidence": null}
 ```
+
+`GET /cvs` cũng trả ba trường `ocr*`: CV đọc từ ảnh có `ocr=true`, ví dụ `"ocr_engine": "tesseract@5.3.4 (vie+eng)"`, `"ocr_mean_confidence": 95.99` (0–100).
 
 ## 4. JD — UC03, UC04
 

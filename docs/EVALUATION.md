@@ -55,6 +55,7 @@ M-A và M-B so CV với **toàn văn JD** (sau F1.4). M-C và M-D dùng danh sá
 | Giải thích | Citation faithfulness | Tỷ lệ trích dẫn LLM đưa ra tìm thấy trong CV (tự động, trước khi lọc) |
 | Hỏi đáp | Số CV đúng tìm được, số CV sai | So với đáp án từng câu, trước và sau bước LLM xác nhận |
 | Vận hành | Giây/CV, token/CV, chi phí/CV | Từ log F10.3 |
+| OCR | CER/WER, F1 kỹ năng, \|Δrank\|, nDCG@10 của M-A | Đọc lại 30 CV validation từ ảnh: `python -m eval.ocr_robustness`; số đo ở `reports/ocr/` |
 
 ## 5. Quy trình thí nghiệm
 

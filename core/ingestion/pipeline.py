@@ -30,8 +30,9 @@ from core.ingestion.chunk import Chunk, split_chunks
 from core.ingestion.dedup import DedupIndex, fingerprint
 from core.ingestion.delete import DeleteReport, delete_cv
 from core.ingestion.normalize import Language, normalize_text
+from core.ingestion.ocr import OCREngine, OCRError, OCRResult, build_ocr
 from core.ingestion.ocr_check import check_ocr
-from core.ingestion.parse import ParseError, parse_cv
+from core.ingestion.parse import ParseError, ParseResult, parse_cv
 from core.ingestion.pii_store import store_pii
 from core.ingestion.sections import Section, split_sections
 from core.ingestion.upload import CVUploadResult, Source, UploadedFile, upload_cvs
@@ -182,6 +183,7 @@ class IngestionPipeline:
         llm_transport: CompletionTransport | None = None,
         ner: NER | None = None,
         skill_embedder: Embedder | None = None,
+        ocr: OCREngine | None = None,
     ) -> None:
         self.db = db
         self.settings = settings
@@ -193,6 +195,7 @@ class IngestionPipeline:
         self.llm_transport = llm_transport
         self.ner = ner
         self.skill_embedder = skill_embedder
+        self.ocr = ocr
         self._lock_guard = Lock()
         self._cv_locks: dict[str, RLock] = {}
 
@@ -277,24 +280,66 @@ class IngestionPipeline:
         """T23 — ID cần xử lý sau upload, gồm cả lượt tải lại của CV chưa xong.
 
         Trả mỗi ID một lần theo thứ tự đầu vào; chỉ lấy dòng còn `uploaded` hoặc
-        `failed` và không bao giờ lấy dòng public_dataset.
+        `failed` (thêm `needs_ocr` khi OCR bật) và không bao giờ lấy dòng
+        public_dataset.
         """
         cv_ids = list(
             dict.fromkeys(item.cv_id for item in results if item.cv_id is not None)
         )
         if not cv_ids:
             return []
+        unfinished = ["uploaded", "failed", *(["needs_ocr"] if self.ocr else [])]
         with self.db.app_sessions() as session:
             pending = set(
                 session.scalars(
                     select(CandidateCV.cv_id).where(
                         CandidateCV.cv_id.in_(cv_ids),
-                        CandidateCV.status.in_(("uploaded", "failed")),
+                        CandidateCV.status.in_(unfinished),
                         CandidateCV.source != "public_dataset",
                     )
                 )
             )
         return [cv_id for cv_id in cv_ids if cv_id in pending]
+
+    def scanned_cv_ids(self) -> list[str]:
+        """EXT-OCR — CV ảnh đang chờ trong kho, theo thứ tự tải lên."""
+        with self.db.app_sessions() as session:
+            return list(
+                session.scalars(
+                    select(CandidateCV.cv_id)
+                    .where(
+                        CandidateCV.status == "needs_ocr",
+                        CandidateCV.source != "public_dataset",
+                    )
+                    .order_by(CandidateCV.created_at, CandidateCV.cv_id)
+                )
+            )
+
+    def _store_ocr(self, cv_id: str, result: OCRResult) -> None:
+        with self.db.app_sessions.begin() as session:
+            row = session.get(CandidateCV, cv_id)
+            if row is None:
+                raise KeyError("cv_not_found")
+            row.ocr = True
+            row.ocr_engine = result.engine
+            row.ocr_mean_confidence = result.mean_confidence
+
+    def _read_scan(self, cv_id: str, path: str) -> ParseResult | IngestionResult:
+        """EXT-OCR — Đọc CV ảnh; không đọc được thì CV giữ needs_ocr kèm mã lỗi."""
+        engine = self.ocr
+        if engine is None:
+            return self._status(cv_id, "needs_ocr")
+        try:
+            result = self._step(cv_id, "ocr", lambda: engine.read(path))
+        except OCRError as error:
+            return self._status(cv_id, "needs_ocr", error=error.code)
+        parsed = result.parsed
+        if check_ocr(parsed.raw_text, parsed.page_count or 0).needs_ocr:
+            return self._status(cv_id, "needs_ocr", error="ocr_no_text")
+        if result.mean_confidence < self.settings.ocr_min_confidence:
+            return self._status(cv_id, "needs_ocr", error="ocr_low_confidence")
+        self._store_ocr(cv_id, result)
+        return parsed
 
     def ingest_cv(self, cv_id: str) -> IngestionResult:
         """T23 — Chạy F1.2–F1.10 và M2; lỗi một CV không thoát khỏi kết quả đó."""
@@ -309,8 +354,11 @@ class IngestionPipeline:
                     error="public_text_required",
                     flags=current.flags,
                 )
-            if current.status in {"indexed", "needs_ocr", "duplicate"}:
+            if current.status in {"indexed", "duplicate"} or (
+                current.status == "needs_ocr" and self.ocr is None
+            ):
                 return _result(current)
+            scanned = False
             try:
                 parsed = self._step(cv_id, "parse", lambda: parse_cv(current.file_path))
                 if parsed.page_count is not None:
@@ -320,7 +368,10 @@ class IngestionPipeline:
                         lambda: check_ocr(parsed.raw_text, parsed.page_count or 0),
                     )
                     if ocr.needs_ocr:
-                        return self._status(cv_id, "needs_ocr")
+                        scan = self._read_scan(cv_id, current.file_path)
+                        if isinstance(scan, IngestionResult):
+                            return scan
+                        parsed, scanned = scan, True
                 normalized = self._step(
                     cv_id, "normalize", lambda: normalize_text(parsed.raw_text)
                 )
@@ -332,6 +383,7 @@ class IngestionPipeline:
                         normalized.lang,
                         cv_id,
                         ner=self.ner,
+                        ocr=scanned,
                     ),
                 )
                 self._step(
@@ -763,6 +815,7 @@ def build_ingestion_pipeline(
     llm_transport: CompletionTransport | None = None,
     ner: NER | None = None,
     skill_embedder: Embedder | None = None,
+    ocr: OCREngine | None = None,
 ) -> IngestionPipeline:
     """T23/T27 — Factory: API/CLI cung cấp mọi tài nguyên ngoài pipeline."""
     return IngestionPipeline(
@@ -776,4 +829,5 @@ def build_ingestion_pipeline(
         llm_transport=llm_transport,
         ner=ner,
         skill_embedder=skill_embedder,
+        ocr=ocr or build_ocr(settings),
     )

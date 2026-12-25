@@ -1,0 +1,20 @@
+{
+  "split": "val",
+  "seed": 13,
+  "cvs": 30,
+  "pages": 59,
+  "engine": "tesseract@5.3.4 (vie+eng)",
+  "scan_dpi": 200,
+  "mean_confidence": 94.96,
+  "cer": 0.0015532196493223806,
+  "wer": 0.016353156695411285,
+  "skill_precision": 1.0,
+  "skill_recall": 0.9736842105263158,
+  "skill_f1": 0.9866666666666666,
+  "ranking_method": "tfidf",
+  "ranked_pairs": 106,
+  "mean_abs_delta_rank": 0.3113207547169811,
+  "jds": 42,
+  "ndcg_original": 0.7184283766477401,
+  "ndcg_ocr": 0.71902293199387
+}

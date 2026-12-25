@@ -23,7 +23,7 @@ Không đặt mục tiêu con số chất lượng trước; mọi số lấy t�
 
 | Hạng mục | Chi tiết |
 |---|---|
-| Định dạng CV | PDF có lớp văn bản, DOCX |
+| Định dạng CV | PDF có lớp văn bản, DOCX, PDF dạng ảnh (OCR) |
 | Ngôn ngữ | Nhận CV và JD tiếng Việt, tiếng Anh; đánh giá xếp hạng trên D1 tiếng Anh |
 | Nhóm nghề | Một nhóm nghề: CNTT/phần mềm |
 | Trích xuất | Kỹ năng, số năm kinh nghiệm, học vấn, chức danh, dự án, chứng chỉ, ngôn ngữ |
@@ -35,7 +35,7 @@ Không đặt mục tiêu con số chất lượng trước; mọi số lấy t�
 
 ### Ngoài phạm vi
 
-- CV dạng ảnh scan cần OCR. Hệ thống chỉ phát hiện và gắn cờ `needs_ocr` (F1.3). OCR là hướng phát triển (`specs/ingestion.md` §EXT-OCR).
+- CV viết tay hoặc ảnh chụp mờ.
 - Tự động gửi email, hẹn phỏng vấn, kết nối ATS thật.
 - Quyết định tuyển dụng tự động hoặc loại ứng viên không qua người duyệt.
 - Fine-tune model; hệ thống dùng model có sẵn.
@@ -64,7 +64,7 @@ Mỗi use case ghi tác nhân, điều kiện trước, luồng chính, ngoại 
 ### UC02 — Lập chỉ mục CV
 - **Tác nhân:** hệ thống (kích hoạt bởi UC01).
 - **Luồng chính:** trích văn bản → kiểm tra lớp chữ → chuẩn hóa → ẩn danh → loại trùng → tách mục → LLM trích xuất ExtractedCV → chuẩn hóa kỹ năng → chunk → embedding + BM25 → `indexed`.
-- **Ngoại lệ:** không có lớp chữ → `needs_ocr`; trùng → `duplicate`; LLM lỗi sau 2 lần thử → fallback rule; lỗi khác → `failed` kèm thông báo.
+- **Ngoại lệ:** không có lớp chữ → đọc bằng OCR nếu bật, còn lại `needs_ocr`; trùng → `duplicate`; LLM lỗi sau 2 lần thử → fallback rule; lỗi khác → `failed` kèm thông báo.
 - **Chức năng:** F1.2–F1.10, F2.1–F2.6.
 
 ### UC03 — Nhập và phân tích JD
@@ -150,7 +150,7 @@ Mỗi use case ghi tác nhân, điều kiện trước, luồng chính, ngoại 
 | M8 Labeling | F8.1–F8.6 | `specs/labeling.md` (+ `docs/LABELING.md`) |
 | M9 Evaluation | F9.1–F9.6, F9.8 | `specs/evaluation.md` (+ `docs/EVALUATION.md`) |
 | M10 Admin | F10.1–F10.5 | `specs/admin.md` |
-| Giao diện | Trang HTML (Trang chủ, Sàng lọc, Hỏi đáp) và 5 trang Streamlit | `specs/ui.md` |
+| Giao diện | 6 trang HTML; 5 trang Streamlit dự phòng | `specs/ui.md` |
 
 ## 7. Yêu cầu phi chức năng
 

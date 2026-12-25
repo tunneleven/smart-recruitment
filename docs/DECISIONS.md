@@ -11,7 +11,7 @@ Bản chốt ngày 25/12/2026. Khi tài liệu khác ghi khác file này, theo f
 
 | Module | Chức năng bàn giao |
 |---|---|
-| M1 Tiếp nhận CV | F1.1–F1.11 |
+| M1 Tiếp nhận CV | F1.1–F1.11, đọc CV dạng ảnh (EXT-OCR) |
 | M2 Trích xuất CV | F2.1–F2.6 |
 | M3 Từ điển kỹ năng | F3.1–F3.4 |
 | M4 Phân tích JD | F4.1–F4.6 (F4.5: một truy vấn cho mỗi yêu cầu, kèm tên chuẩn và bí danh kỹ năng) |
@@ -29,12 +29,13 @@ Bản chốt ngày 25/12/2026. Khi tài liệu khác ghi khác file này, theo f
 | LLM | `qwen3:4b` qua Ollama, chạy cục bộ, nhiệt độ 0, ngữ cảnh 8.192 token |
 | Embedding | `BAAI/bge-m3` qua Ollama |
 | Cross-encoder | `BAAI/bge-reranker-v2-m3` qua llama-server |
+| OCR | Tesseract (`vie+eng`), chạy trên máy |
 | Vector DB, BM25 | Qdrant; `rank_bm25` |
 | Cơ sở dữ liệu | SQLite; kho PII riêng, mã hóa Fernet |
 | Tách từ, nhận tên riêng | `underthesea` (tiếng Việt), spaCy (tiếng Anh), cộng regex |
 | Chỉ số | Tự viết trong `eval/metrics.py`, đối chiếu với `ranx` trong test |
 | Theo dõi thí nghiệm | Thư mục run (`config.yaml`, `results.jsonl`, `log.jsonl`, `env.json`) |
-| Giao diện | Trang HTML (`app/web/`) cho Trang chủ, Sàng lọc, Hỏi đáp; Streamlit cho cả 5 trang |
+| Giao diện | 6 trang HTML (`app/web/`), chữ tiếng Anh; 5 trang Streamlit dự phòng, chữ tiếng Việt |
 
 Prompt đang dùng: `prompts/ACTIVE.yaml`.
 
@@ -54,6 +55,7 @@ Prompt đang dùng: `prompts/ACTIVE.yaml`.
 
 | Chức năng | Quy tắc |
 |---|---|
+| EXT-OCR | Chỉ đọc khi PDF không có lớp chữ; đọc kém hơn `OCR_MIN_CONFIDENCE` (60) thì CV giữ `needs_ocr` |
 | F1.11 | Xóa CV gốc thì CV trùng giữ trạng thái `duplicate`, chỉ bỏ tham chiếu |
 | F1.5 | API giải ẩn danh chỉ trả tên, email, điện thoại, địa chỉ, liên kết; nhật ký ghi `actor=recruiter` |
 | F2.4 | Bỏ qua vị trí chỉ có một mốc thời gian |
@@ -71,4 +73,4 @@ Prompt đang dùng: `prompts/ACTIVE.yaml`.
 
 ## 5. Hướng phát triển
 
-Bộ dữ liệu tiếng Việt có nhãn (D4), đánh giá trích xuất kỹ năng (F9.7), ablation (F9.9), truy vấn HyDE, OCR cho CV ảnh (EXT-OCR), kiểm tra câu giải thích bằng NLI (EXT-NLI).
+Bộ dữ liệu tiếng Việt có nhãn (D4), đánh giá trích xuất kỹ năng (F9.7), ablation (F9.9), truy vấn HyDE, kiểm tra câu giải thích bằng NLI (EXT-NLI).

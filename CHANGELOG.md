@@ -118,3 +118,4 @@
 - UC08: Bản HTML của trang Hỏi đáp CV tại `/hoi-dap/`: danh sách theo nhóm dùng được ngay khi hệ thống còn xem kỹ, CV mở bên cạnh, chuyển người đã chọn sang `/sang-loc/`. Trang Streamlit giữ nguyên.
 - T60, F10.1: Bản HTML của Trang chủ tại `/trang-chu/`: hỏi nhanh, lượt đang chạy, kết quả gần đây, JD chưa sàng lọc, CV cần xem lại, tình trạng hệ thống. Trang Streamlit giữ nguyên.
 - UC09–UC14: Bản HTML của Gán nhãn (`/gan-nhan/`), Đánh giá (`/danh-gia/`), Quản trị (`/quan-tri/`); thêm `GET /eval/configs`, `/eval/reports`, `/eval/reports/{name}`. Mọi mục trong menu giờ là trang HTML; Streamlit giữ nguyên.
+- EXT-OCR (AC-OCR.1, AC-OCR.2): Đọc CV ảnh bằng Tesseract chạy trên máy (`OCR_ENGINE=tesseract`), ẩn danh chịu được ký tự đọc sai, `POST /cvs/ocr` cho CV đã có trong kho, migration `0006_app_cv_ocr` và `eval/ocr_robustness.py`.

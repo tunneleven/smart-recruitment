@@ -8,7 +8,8 @@ Task chốt lại theo phạm vi bàn giao:
 |---|---|
 | T55, T74 | M-A…M-D trên tập validation của D1, mỗi phương pháp một cấu hình; bảng, khoảng tin cậy và kiểm định ở `reports/final/` |
 | T66 | Dữ liệu demo, `demo_check.py`, test trang; kịch bản 7 bước chạy với model thật |
-| T26, T73, T80, D01–D05, Q01, V01, B06, B11, B13, B14 | Hướng phát triển |
+| T26, T73, T80, D01–D05, Q01, V01, B06, B13, B14, EXT-NLI (nửa sau của B11) | Hướng phát triển
+| B11 (EXT-OCR) | Đọc CV dạng ảnh bằng Tesseract; số đo ở `reports/ocr/` |
 
 Mỗi task vừa một phiên làm việc của agent: một mục tiêu rõ, ít file, có lệnh kiểm tra chứng minh xong. Task xếp theo giai đoạn của `docs/ROADMAP.md`; trong một giai đoạn, làm theo thứ tự ID trừ khi phụ thuộc cho phép làm song song. Không phân theo người.
 
@@ -690,7 +691,7 @@ Chỉ làm sau khi có bảng so sánh (Cổng 5), trừ khi được yêu cầu
 - [ ] **B06 — HyDE** — F4.5 (phần HyDE, khối `[HYDE_*]` trong `prompts/jd_analysis_v3.md`) · `core/retrieval/queries.py` · phụ thuộc T44 · AC4.5.1, AC4.5.2 · `pytest tests/unit/test_queries_hyde.py -q`
 - [ ] **B13 — Đánh giá trích xuất kỹ năng** — F9.7 (so LLM với rule) · `eval/extraction_eval.py` · phụ thuộc T22, B03, D04 · AC9.7.1; bảng P/R/F1 theo ngôn ngữ cho LLM và cho fallback đầy đủ · `pytest tests/unit/test_extraction_eval.py -q`
 - [ ] **B14 — Ablation** — F9.9 (bỏ BM25, HyDE, từ điển, xác minh trích dẫn) · `eval/ablation.py` · phụ thuộc T53, B06 · AC9.9.1 · `pytest tests/unit/test_ablation.py -q`
-- [ ] **B11 — Mở rộng EXT-OCR và EXT-NLI** `[quyết định: duyệt]` — **⏸ chờ trưởng nhóm duyệt; agent không tự nhận task này.** Chưa có trong tài liệu thiết kế · `core/ingestion/ocr.py`, `eval/ocr_robustness.py`, `core/explain/nli.py` · phụ thuộc T23, T50 · AC-OCR.1, AC-OCR.2 (`specs/ingestion.md`), tỷ lệ `weak_reason` (`specs/explanation.md`) · `pytest tests/unit/test_ocr.py -q`
+- [ ] **B11 — Mở rộng EXT-OCR và EXT-NLI** `[quyết định: duyệt]` — **EXT-OCR đã làm theo yêu cầu trực tiếp ngày 2026-12-25; EXT-NLI ⏸ chờ trưởng nhóm duyệt, agent không tự nhận.** Chưa có trong tài liệu thiết kế · `core/ingestion/ocr.py`, `eval/ocr_robustness.py`, `core/explain/nli.py` · phụ thuộc T23, T50 · AC-OCR.1, AC-OCR.2 (`specs/ingestion.md`), tỷ lệ `weak_reason` (`specs/explanation.md`) · `pytest tests/unit/test_ocr.py -q`
 
 ---
 

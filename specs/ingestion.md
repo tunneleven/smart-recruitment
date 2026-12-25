@@ -131,13 +131,15 @@ Xem `specs/anonymization.md`.
 - IT-M1-3 (AC10.3.2): sau IT-M1-1, đọc toàn bộ log JSON lines; không dòng nào chứa giá trị trong `expected/pii_values.json`. Test này khác IT-M1-2: IT-M1-2 kiểm prompt, IT-M1-3 kiểm log.
 - IT-M1-2: kiểm tra NFR-1 — fake LLM ghi lại mọi prompt; không prompt nào chứa email, SĐT hay tên thật trong fixture.
 
-## EXT-OCR — Hướng phát triển: OCR cho CV ảnh
+## EXT-OCR — OCR cho CV dạng ảnh
 
-Tài liệu thiết kế để OCR ngoài phạm vi. Phần này chỉ làm khi mọi P1 đã xong, ưu tiên ngang P3, và cần trưởng nhóm đồng ý.
+D1 chỉ có văn bản nên không có CV ảnh; bộ demo có 1/10.
 
-- **Kích hoạt:** chỉ khi F1.3 trả `needs_ocr`; không chạy cho PDF có lớp chữ.
-- **Công cụ:** PaddleOCR (có mô hình tiếng Việt) hoặc Tesseract với gói `vie` + `eng`; render trang ở 300 DPI.
+- **Kích hoạt:** `OCR_ENGINE=tesseract` và F1.3 trả `needs_ocr`; không chạy cho PDF có lớp chữ. `OCR_ENGINE=none` (mặc định) giữ nguyên F1.3.
+- **Công cụ:** Tesseract với gói `vie` + `eng`, chạy trên máy; trang render ở 300 DPI, ảnh và chữ chỉ đi qua pipe, không ghi file tạm.
 - **Luồng:** OCR → `raw_text` → đi tiếp từ F1.4 như CV thường; CandidateCV thêm `ocr=true`, `ocr_engine`, `ocr_mean_confidence`.
-- **Trước khi làm:** đếm số CV ảnh trong bộ dữ liệu; nếu dưới 5% thì không làm.
-- **Chỉ số bổ sung (OCR robustness):** lấy 30 CV có lớp chữ trong tập val, render thành ảnh, OCR lại; so (1) CER/WER của văn bản, (2) F1 kỹ năng trích xuất so với bản gốc, (3) |Δrank| trung bình và nDCG@10 khi thay bản gốc bằng bản OCR. Báo cáo riêng, không trộn vào bảng chính.
+- **Ẩn danh:** chữ OCR có thể sai `@`, chữ số và dấu của nhãn, nên F1.5 dùng thêm mẫu của `core/ingestion/ocr_pii.py`; phần chồng nhau được gộp để không sót ký tự nào.
+- **Không đọc được:** CV giữ `needs_ocr` kèm `error`: `ocr_unavailable` (thiếu Tesseract hoặc gói ngôn ngữ), `ocr_failed`, `ocr_too_many_pages` (> `OCR_MAX_PAGES`), `ocr_no_text` (vẫn dưới ngưỡng F1.3), `ocr_low_confidence` (< `OCR_MIN_CONFIDENCE`: chữ quá sai để ẩn danh và chấm điểm).
+- **CV đã có trong kho:** `POST /cvs/ocr` đọc lại mọi CV đang `needs_ocr`; tải lại đúng tệp cũng đọc lại CV đó.
+- **Chỉ số bổ sung (OCR robustness):** lấy 30 CV có lớp chữ trong tập val, render thành ảnh, OCR lại; so (1) CER/WER của văn bản, (2) F1 kỹ năng trích xuất (F2.6) so với bản gốc, (3) |Δrank| trung bình và nDCG@10 của M-A khi thay bản gốc bằng bản OCR. Báo cáo riêng, không trộn vào bảng chính.
 - **AC:** AC-OCR.1 CV `needs_ocr` khi bật OCR → `indexed`, `ocr=true`; AC-OCR.2 script `eval/ocr_robustness.py` in ba chỉ số trên.

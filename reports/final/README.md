@@ -8,7 +8,7 @@ Phạm vi đề tài là những gì mô tả dưới đây. Báo cáo viết v�
 
 - Môn: Phát triển các hệ thống thông minh. Nhóm 3: Nguyễn Ngọc Tú (trưởng nhóm), Lê Việt Hưng, Vũ Công Cảnh. Phân công: `docs/ROADMAP.md`, mục "Phân công".
 - Tên: Xây dựng hệ thống hỗ trợ tuyển dụng thông minh dựa trên kỹ thuật xử lý ngôn ngữ tự nhiên.
-- Hệ thống nhận một JD và nhiều CV (PDF có lớp chữ, DOCX), xếp hạng ứng viên kèm trích dẫn từ CV cho từng yêu cầu, và hỏi đáp trên kho CV. Người tuyển dụng ra quyết định; hệ thống không tự loại ứng viên.
+- Hệ thống nhận một JD và nhiều CV (PDF, DOCX, PDF dạng ảnh qua OCR), xếp hạng ứng viên kèm trích dẫn từ CV cho từng yêu cầu, và hỏi đáp trên kho CV. Người tuyển dụng ra quyết định; hệ thống không tự loại ứng viên.
 - Phạm vi và quyết định đã chốt: `docs/DECISIONS.md`. Use case: UC01–UC15 trong `docs/PRD.md`; trang và test của từng use case: `reports/demo/use_cases.md`.
 
 ## 2. Công nghệ đã dùng
@@ -90,6 +90,10 @@ Kịch bản 7 bước trên trình duyệt (`tests/e2e/test_demo_screens.py`) c
 - Phân tích JD của D1: 66 JD, trung bình 42,4 giây mỗi JD.
 
 Phần cứng chạy model: máy cá nhân có GPU tích hợp Radeon 780M.
+
+## 7.1. Đọc CV dạng ảnh (OCR)
+
+Tesseract chạy trên máy, chỉ dùng khi PDF không có lớp chữ. Đo trên 30 CV validation của D1 (59 trang), chụp từ trang chữ sạch, tiếng Anh, một cột rồi đọc lại (`reports/ocr/`): CER 0,16%, WER 1,64%; F1 kỹ năng so với bản gốc 0,987; |Δrank| trung bình của M-A 0,311; nDCG@10 của M-A 0,718 → 0,719.
 
 ## 8. Bảo vệ dữ liệu và công bằng
 

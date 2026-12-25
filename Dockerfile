@@ -1,6 +1,10 @@
 FROM python:3.11-slim-bookworm
 WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
+# EXT-OCR — Tesseract và gói tiếng Việt để đọc CV ảnh (gói tiếng Anh đi kèm).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-vie \
+    && rm -rf /var/lib/apt/lists/*
 COPY pyproject.toml alembic.ini ./
 COPY admin/ admin/
 COPY api/ api/

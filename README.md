@@ -76,3 +76,7 @@ collection để bỏ qua CV đã xác minh. Mã thoát 3 nghĩa là còn CV ch�
 Chạy lại lệnh nạp kèm `--reextract-fallback` (không dùng với `--verify`) để trích
 xuất lại CV đã indexed còn fallback/invalid; chỉ thêm lượt trích xuất, không sửa
 chỉ mục. Dùng được `--batch-size`; mã thoát 3 là còn CV chờ, 1 là còn CV lỗi.
+
+## OCR cho CV dạng ảnh
+
+Docker Compose bật sẵn. Chạy ngoài Docker: cài `tesseract-ocr`, `tesseract-ocr-vie`, đặt `OCR_ENGINE=tesseract` và chạy `alembic upgrade head`. Số đo: `reports/ocr/`.

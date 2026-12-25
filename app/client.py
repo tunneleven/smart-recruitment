@@ -58,6 +58,14 @@ ERROR_MESSAGES: dict[str, str] = {
     "upload_storage_error": "Không lưu được tệp đã tải lên.",
     "storage_error": "Không lưu được dữ liệu CV.",
     "ingestion_failed": "Xử lý CV thất bại.",
+    "ocr_disabled": "Chức năng đọc CV ảnh (OCR) chưa được bật trên máy chủ.",
+    "ocr_unavailable": "Máy chủ chưa cài Tesseract hoặc thiếu gói ngôn ngữ nên chưa "
+    "đọc được CV ảnh.",
+    "ocr_failed": "Đọc ảnh thất bại. Hãy thử lại hoặc tải bản PDF có chữ hay DOCX.",
+    "ocr_too_many_pages": "CV ảnh có quá nhiều trang để đọc.",
+    "ocr_no_text": "Không tìm thấy đủ chữ trong ảnh. Hãy tải bản PDF có chữ hoặc DOCX.",
+    "ocr_low_confidence": "Ảnh quá mờ nên chữ đọc được không đáng tin. Hãy tải bản "
+    "scan rõ hơn, PDF có chữ hoặc DOCX.",
     "extraction_failed": "Không trích xuất được thông tin từ CV.",
     "contact_unavailable": "Không giải mã được thông tin liên hệ. Hãy kiểm tra "
     "khóa PII của máy chủ.",
@@ -351,6 +359,11 @@ def upload_cvs(files: Sequence[tuple[str, bytes]]) -> dict[str, Any]:
     # Router nhận tên trường `files`; docs/API.md ghi `files[]`.
     parts = [("files", (name, body)) for name, body in files]
     return _object(_send("POST", "/cvs", files=parts, timeout=_SLOW_TIMEOUT))
+
+
+def read_scanned_cvs() -> dict[str, Any]:
+    """EXT-OCR — Đọc lại các CV ảnh trong kho, nhận job."""
+    return _object(_send("POST", "/cvs/ocr"))
 
 
 def list_cvs() -> list[dict[str, Any]]:
