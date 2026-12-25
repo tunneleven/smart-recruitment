@@ -130,7 +130,8 @@ def _docx_blocks(items: Iterable[Paragraph | Table]) -> Iterator[str]:
                         yield from _docx_blocks(cell.iter_inner_content())
 
 
-def _assemble(pages: Iterable[Iterable[str]], page_count: int | None) -> ParseResult:
+def assemble(pages: Iterable[Iterable[str]], page_count: int | None) -> ParseResult:
+    """F1.2 — Ghép các đoạn theo trang thành raw_text và tính offset."""
     parts: list[str] = []
     spans: list[ParseSpan] = []
     offset = 0
@@ -169,14 +170,12 @@ def parse_cv(path: str | Path, *, content: bytes | None = None) -> ParseResult:
                     or not document.page_count
                 ):
                     raise ParseError()
-                return _assemble(
+                return assemble(
                     (_pdf_blocks(page) for page in document), document.page_count
                 )
         if path.suffix.lower() == ".docx":
             source = str(path) if content is None else BytesIO(content)
-            return _assemble(
-                [_docx_blocks(Document(source).iter_inner_content())], None
-            )
+            return assemble([_docx_blocks(Document(source).iter_inner_content())], None)
     except (
         OSError,
         PackageNotFoundError,

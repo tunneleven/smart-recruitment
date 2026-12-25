@@ -3,13 +3,15 @@
 import logging
 import re
 from bisect import bisect_left
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from functools import cache
 from pathlib import Path
 from typing import Literal, NamedTuple
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
+
+from core.ingestion.ocr_pii import ocr_pii_spans
 
 PIIType = Literal[
     "NAME", "PERSON", "EMAIL", "PHONE", "ADDRESS", "DOB", "SENSITIVE", "URL", "ID"
@@ -428,9 +430,37 @@ def _ner_spans(text: str, spans: list[tuple[int, int, str]]) -> Iterable[_Span]:
                 yield _Span(start - len(number[0]), end, "ADDRESS")
 
 
-def _select(text: str, lang: str, ner_spans: list[tuple[int, int, str]]) -> list[_Span]:
+def _merge_ocr(regular: Sequence[_Span], loose: Sequence[_Span]) -> list[_Span]:
+    """EXT-OCR — Gộp đoạn OCR với mọi đoạn chồng lên nó để không sót phần thừa."""
+    merged: list[_Span] = []
+    for span in sorted([*regular, *loose]):
+        if merged and span.start < merged[-1].end:
+            last = merged[-1]
+            merged[-1] = last._replace(end=max(last.end, span.end))
+        else:
+            merged.append(span)
+    # Đoạn thường không chồng đoạn OCR nào thì giữ nguyên và giữ thứ tự ưu tiên.
+    united = [
+        area
+        for area in merged
+        if any(o.start < area.end and area.start < o.end for o in loose)
+    ]
+    return united + [
+        span
+        for span in regular
+        if not any(o.start < span.end and span.start < o.end for o in united)
+    ]
+
+
+def _select(
+    text: str, lang: str, ner_spans: list[tuple[int, int, str]], *, ocr: bool = False
+) -> list[_Span]:
     # Regex có nhãn trước; với một tên đã biết thì ưu tiên họ tên đầy đủ.
     candidates = list(_regex_spans(text))
+    if ocr:
+        candidates = _merge_ocr(
+            candidates, [_Span(*span) for span in ocr_pii_spans(text)]
+        )
     candidate = _candidate_name(text, ner_spans)
     if candidate:
         name, explicit = candidate
@@ -463,9 +493,17 @@ def _select(text: str, lang: str, ner_spans: list[tuple[int, int, str]]) -> list
 
 
 def anonymize(
-    clean_text: str, lang: str, cv_id: str, *, ner: NER | None = None
+    clean_text: str,
+    lang: str,
+    cv_id: str,
+    *,
+    ner: NER | None = None,
+    ocr: bool = False,
 ) -> AnonResult:
-    """F1.5 — Ẩn PII theo khoảng nửa mở, không thay đổi các đoạn ngoài PII."""
+    """F1.5 — Ẩn PII theo khoảng nửa mở, không thay đổi các đoạn ngoài PII.
+
+    `ocr=True` thêm các mẫu chịu được ký tự bị đọc sai (EXT-OCR).
+    """
     try:
         spans, degraded = (
             _local_ner(clean_text, lang)
@@ -493,7 +531,7 @@ def anonymize(
         chunks.append(part)
         clean_start, anon_start = end, anon_end
 
-    for span in _select(clean_text, lang, spans):
+    for span in _select(clean_text, lang, spans, ocr=ocr):
         if clean_start < span.start:
             append(span.start, clean_text[clean_start : span.start])
         value = clean_text[span.start : span.end]

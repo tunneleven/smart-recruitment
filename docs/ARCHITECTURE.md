@@ -102,7 +102,9 @@ flowchart TD
     B -- Không --> X1[Báo lỗi định dạng]
     B -- Có --> C[Trích văn bản + offset]
     C --> D{Có lớp chữ?}
-    D -- Không --> X2[Gắn cờ needs_ocr, dừng]
+    D -- Không --> O{Bật OCR và đọc được?}
+    O -- Không --> X2[Gắn cờ needs_ocr, dừng]
+    O -- Có --> E
     D -- Có --> E[Chuẩn hóa, nhận ngôn ngữ]
     E --> F[Ẩn danh PII, lưu bảng ánh xạ riêng]
     F --> G{Trùng CV đã có?}
@@ -238,7 +240,7 @@ erDiagram
 
 | Thực thể | Trường chính | Ghi chú |
 |---|---|---|
-| CandidateCV | cv_id, file_path, file_hash, lang, anon_text, status, duplicate_of, source, created_at | status ∈ uploaded, indexed, needs_ocr, duplicate, failed. source ∈ upload, public_dataset, synthetic |
+| CandidateCV | cv_id, file_path, file_hash, lang, anon_text, status, duplicate_of, source, created_at, ocr, ocr_engine, ocr_mean_confidence | status ∈ uploaded, indexed, needs_ocr, duplicate, failed. source ∈ upload, public_dataset, synthetic |
 | PIIMap | cv_id, token, original_value | Mã hóa (Fernet, khóa trong `.env`), bảng/CSDL riêng, không commit |
 | CVChunk | chunk_id, cv_id, section, text, start_offset, end_offset, token_count | Offset tính trên `anon_text` |
 | ExtractedCV | cv_id, data, model, prompt_version, valid | `data` theo `schemas/extracted_cv.schema.json` |

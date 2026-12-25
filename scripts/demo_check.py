@@ -56,7 +56,7 @@ class Demo:
         self.runs: dict[str, str] = {}
 
     def upload(self) -> str:
-        """Bước 1 — Tải 10 CV demo, 1 bản scan phải ra `needs_ocr`."""
+        """Bước 1 — Tải 10 CV demo, 1 bản scan chờ OCR hoặc đã được đọc."""
         paths = sorted((self.data_dir / "cvs").iterdir())
         expect(len(paths) == 10, "data/demo/cvs phải có đúng 10 CV")
         response = client.upload_cvs([(p.name, p.read_bytes()) for p in paths])
@@ -66,15 +66,16 @@ class Demo:
         _finished(response)
         statuses = {row["cv_id"]: row["status"] for row in client.list_cvs()}
         found = [statuses.get(cv_id) for cv_id in self.cv_ids]
-        expect(found.count("indexed") == 9, "cần 9 CV indexed")
-        expect(found.count("needs_ocr") == 1, "cần 1 CV needs_ocr")
+        scans = 0 if client.get_config().get("ocr_engine", "none") != "none" else 1
+        expect(found.count("indexed") == 10 - scans, f"cần {10 - scans} CV indexed")
+        expect(found.count("needs_ocr") == scans, f"cần {scans} CV needs_ocr")
         for cv_id in self.cv_ids:
             text = client.get_cv(cv_id).get("anon_text") or ""
             expect(
                 "@example.com" not in text and "0900 000" not in text,
                 "anon_text còn thông tin liên hệ",
             )
-        return "9 CV đã lập chỉ mục, 1 CV cần OCR"
+        return f"{10 - scans} CV đã lập chỉ mục, {scans} CV cần OCR"
 
     def analyze(self) -> str:
         """Bước 2 — 8 yêu cầu chấm điểm và 1 cảnh báo nhạy cảm."""

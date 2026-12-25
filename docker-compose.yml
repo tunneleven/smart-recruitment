@@ -20,6 +20,7 @@ services:
       LLM_MODE: local
       LLM_MODEL: ${LLM_MODEL:-qwen3:4b}
       OLLAMA_URL: http://ollama:11434
+      OCR_ENGINE: ${OCR_ENGINE:-tesseract}
       QDRANT_URL: http://qdrant:6333
       DB_URL: sqlite:////app/data/app.db
       PII_DB_URL: sqlite:////app/data/pii/pii.db

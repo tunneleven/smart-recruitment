@@ -154,6 +154,7 @@ def config(settings: Annotated[Settings, Depends(get_settings)]) -> dict[str, ob
         "vector_db",
         "max_file_mb",
         "max_files_per_upload",
+        "ocr_engine",
         "chunk_min_tokens",
         "chunk_max_tokens",
         "chunk_overlap",

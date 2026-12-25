@@ -14,6 +14,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     event,
+    false,
     text,
 )
 from sqlalchemy.engine import Dialect
@@ -77,6 +78,10 @@ class CandidateCV(Base):
     duplicate_of: Mapped[str | None] = mapped_column(ForeignKey("candidate_cv.cv_id"))
     source: Mapped[str] = mapped_column(default="upload", server_default="upload")
     created_at: Mapped[datetime] = mapped_column(_UTCDateTime(), default=_utc_now)
+    # EXT-OCR — chỉ có giá trị khi anon_text được đọc từ ảnh.
+    ocr: Mapped[bool] = mapped_column(default=False, server_default=false())
+    ocr_engine: Mapped[str | None]
+    ocr_mean_confidence: Mapped[float | None]
 
 
 class CVChunk(Base):

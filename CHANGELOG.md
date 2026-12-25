@@ -108,3 +108,4 @@
 - F7.9: `POST /qa/stream` và trang Hỏi đáp hiện danh sách quét ngay sau khi phân tích câu hỏi, không chờ AI đọc CV; AI lỗi giữa chừng thì danh sách vẫn còn.
 - F7.10: Hỏi riêng về một CV đã chọn trong Hỏi đáp (`POST /qa/cvs/{cv_id}`, prompt `qa_person@1`, `qa_person_review@1`): trả lời tự nhiên từ CV đã ẩn danh, điểm mạnh và điểm yếu thành hai phần, trích dẫn mở khi cần, từ chối câu hỏi về đặc điểm cá nhân.
 - F7.3, F7.8 (`qa@3`): câu trả lời trong Hỏi đáp viết tự nhiên ("Có 8 người biết Kafka."), mỗi người một câu kể việc đã làm, trích dẫn mở khi cần; bỏ ý lẫn việc của ứng viên khác.
+- EXT-OCR (AC-OCR.1, AC-OCR.2): Đọc CV ảnh bằng Tesseract chạy trên máy (`OCR_ENGINE=tesseract`), ẩn danh chịu được ký tự đọc sai, `POST /cvs/ocr` cho CV đã có trong kho, migration `0006_app_cv_ocr` và `eval/ocr_robustness.py`.

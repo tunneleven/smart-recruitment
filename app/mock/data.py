@@ -86,6 +86,9 @@ def cv_row(
         "anon_text": anon_text,
         "sections": [],
         "created_at": "2026-12-23T10:00:00+00:00",
+        "ocr": False,
+        "ocr_engine": None,
+        "ocr_mean_confidence": None,
     }
 
 

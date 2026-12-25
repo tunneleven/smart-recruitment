@@ -16,7 +16,7 @@
 
 Bố cục theo 5 bước của quy trình 5.1, dạng các khối mở/đóng:
 
-1. **Kho CV:** `st.file_uploader(accept_multiple_files=True, type=["pdf","docx"])` → `POST /cvs`; bảng trạng thái từng file (uploaded/indexed/needs_ocr/duplicate/failed) có màu và thông báo lỗi; nút xóa CV (F1.11).
+1. **Kho CV:** `st.file_uploader(accept_multiple_files=True, type=["pdf","docx"])` → `POST /cvs`; bảng trạng thái từng file (uploaded/indexed/needs_ocr/duplicate/failed) có màu và thông báo lỗi; nút xóa CV (F1.11); khi máy chủ bật OCR và kho có CV ảnh, nút "Đọc CV ảnh bằng OCR" → `POST /cvs/ocr` (EXT-OCR).
 2. **JD:** chọn JD có sẵn hoặc tạo mới (dán văn bản/tải file) → `POST /jds`, `POST /jds/{id}/analyze`.
 3. **Yêu cầu:** `st.data_editor` với các cột `text, type, priority, weight (1–3), min_years, skill` (selectbox từ từ điển); dòng bị loại do nhạy cảm hiện riêng, nền vàng, kèm lý do; nút "Chốt yêu cầu" → `POST /jds/{id}/lock`, hiện `jd_version`.
 4. **Chạy:** chọn phương pháp (M-A, M-B, M-C, M-D, Tất cả), N (10–50), k (5–N) → `POST /screenings`. Có CV được chọn từ Hỏi đáp thì đầu trang nêu rõ, ẩn N, k và bộ lọc, chấm và hiện đủ các CV đó; có nút bỏ chọn.
@@ -44,7 +44,7 @@ Chọn file cấu hình, tập (val; test cần tick xác nhận "Chạy cuối 
 
 ## 6. Kịch bản demo (nghiệm thu G4)
 
-1. Mở trang Sàng lọc, tải 10 CV demo (`data/demo/`, gồm 1 CV scan để thấy `needs_ocr`).
+1. Mở trang Sàng lọc, tải 10 CV demo (`data/demo/`, gồm 1 CV scan: thấy `needs_ocr`, hoặc được đọc khi bật OCR).
 2. Dán JD Backend Python (tiếng Việt), bấm Phân tích, thấy 8 yêu cầu và 1 cảnh báo nhạy cảm (JD demo có câu "ưu tiên nam").
 3. Đổi trọng số một yêu cầu, chốt.
 4. Chạy "Tất cả", so 4 cột.

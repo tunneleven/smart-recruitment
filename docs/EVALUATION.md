@@ -67,7 +67,7 @@ Xem `docs/DATA.md`. Tóm tắt:
 | Công bằng | Δscore, Δrank | Chênh lệch khi chỉ đổi tên/giới tính; mục tiêu Δrank trung bình gần 0 |
 | Vận hành | Giây/CV, token/CV, chi phí/CV | Từ log F10.3; trung vị và p90 |
 | Ổn định | Tỷ lệ đổi điểm khi chạy lại | 20 CV × 3 lần |
-| (mở rộng) | OCR robustness | Chỉ khi làm EXT-OCR, xem `specs/ingestion.md` |
+| (mở rộng) | OCR robustness | CER/WER, F1 kỹ năng, \|Δrank\| và nDCG@10 khi đọc lại 30 CV val từ ảnh: `python -m eval.ocr_robustness`; báo cáo riêng ở `reports/ocr/` |
 
 ## 5. Quy trình thí nghiệm
 

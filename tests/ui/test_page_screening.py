@@ -387,3 +387,31 @@ def test_f5_9_too_many_chosen_cvs_is_explained(
     button(page, "Chạy sàng lọc").click().run()
     assert_clean(page)
     assert "không chấm hết được số CV đã chọn" in values(page.error)
+
+
+def test_ext_ocr_button_starts_job_when_server_can_read_scans(
+    fake_api: FakeAPI, open_page: Open
+) -> None:
+    fake_api.returns("GET", "/config", {"ocr_engine": "tesseract"})
+    page = open_page(PAGE)
+    assert_clean(page)
+    assert OCR not in values(page.warning)
+    assert data.CV_SCAN in values(page.warning)
+    button(page, "Đọc CV ảnh bằng OCR").click().run()
+    assert_clean(page)
+    assert "/cvs/ocr" in fake_api.paths("POST")
+    assert "chưa được bật" in values(page.error)
+
+
+def test_ext_ocr_notes_show_confidence_and_failure(
+    fake_api: FakeAPI, open_page: Open
+) -> None:
+    read = data.cv_row(data.CV01, "indexed")
+    read |= {"ocr": True, "ocr_engine": "fake@1", "ocr_mean_confidence": 95.6}
+    blurred = data.cv_row(data.CV_SCAN, "needs_ocr", error="ocr_low_confidence")
+    fake_api.returns("GET", "/cvs", {"items": [read, blurred], "total": 2})
+    page = open_page(PAGE)
+    assert_clean(page)
+    notes = page_text(page)
+    assert "Đọc từ ảnh bằng OCR, độ tin cậy 96%" in notes
+    assert "Ảnh quá mờ" in notes

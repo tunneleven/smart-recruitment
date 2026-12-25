@@ -31,6 +31,8 @@ EVAL_ERROR_HIGH_TOP = 10
 EVAL_ERROR_LOW_TOP = 5
 # F9.5 — số CV của tập được chọn để kiểm tra phản thực tế.
 EVAL_BIAS_CVS = 30
+# EXT-OCR — số CV val được chụp thành ảnh để đo ảnh hưởng của OCR.
+EVAL_OCR_CVS = 30
 
 
 class Settings(BaseSettings):
@@ -63,6 +65,15 @@ class Settings(BaseSettings):
 
     max_file_mb: int = 5
     max_files_per_upload: int = 200
+    # EXT-OCR — "none" chỉ gắn cờ needs_ocr; "tesseract" đọc CV ảnh trên máy.
+    ocr_engine: Literal["none", "tesseract"] = "none"
+    tesseract_cmd: str = "tesseract"
+    ocr_languages: str = Field(default="vie+eng", pattern=r"^\w+(\+\w+)*$")
+    ocr_dpi: int = Field(default=300, ge=72, le=600)
+    ocr_max_pages: int = Field(default=10, ge=1)
+    ocr_page_timeout_seconds: float = Field(default=60, gt=0)
+    # Dưới mức này chữ quá sai để ẩn danh và chấm điểm: CV giữ needs_ocr.
+    ocr_min_confidence: float = Field(default=60, ge=0, le=100)
     chunk_min_tokens: int = 200
     chunk_max_tokens: int = 400
     chunk_overlap: float = 0.15

@@ -198,6 +198,9 @@ def _assert_round_trip(db: SessionFactories) -> None:
         "duplicate_of",
         "source",
         "created_at",
+        "ocr",
+        "ocr_engine",
+        "ocr_mean_confidence",
     }
     with db.app_sessions() as session:
         assert len(Base.metadata.tables) == 13
@@ -433,7 +436,7 @@ def test_disk_migrations(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
         with db.app_sessions() as session:
             assert (
                 session.scalar(text("SELECT version_num FROM alembic_version"))
-                == "0005_app_results"
+                == "0006_app_cv_ocr"
             )
             assert session.get_one(CandidateCV, CV_ID).anon_text == "Python"
         with db.pii_sessions() as session:

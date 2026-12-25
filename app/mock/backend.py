@@ -661,6 +661,7 @@ def _route(
             "llm_model": "mo-hinh-mau",
             "embed_model": "BAAI/bge-m3",
             "rerank_model": "BAAI/bge-reranker-v2-m3",
+            "ocr_engine": "none",
             "top_n": 20,
             "top_k": 10,
             "must_have_penalty": 0.7,
@@ -681,6 +682,8 @@ def _route(
                 if params.get("status") in (None, row["status"])
             ]
             return 200, _page(rows, params)
+        if method == "POST" and parts[1] == "ocr":
+            raise _MockError(409, "ocr_disabled")
         row = _cv(parts[1])
         if method == "DELETE":
             del STATE.cvs[parts[1]]
