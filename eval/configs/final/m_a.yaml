@@ -1,0 +1,5 @@
+name: m_a_d1_test_final
+dataset: resume_jd_fit_en
+split: test
+method: tfidf
+seed: 13
