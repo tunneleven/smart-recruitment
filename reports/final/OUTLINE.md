@@ -4,15 +4,28 @@ Báo cáo và slide dùng chung file này. Số liệu lấy từ `reports/final
 
 ## A. Báo cáo (25–30 trang)
 
-Bìa, mục lục, danh mục bảng, danh mục hình.
+Mẫu của giảng viên, nếu có, được ưu tiên hơn quy cách dưới đây.
+
+| Thành phần | Quy cách |
+|---|---|
+| Bìa | Mẫu bìa nhóm PTIT, section riêng, không số trang; lề trái 3,5, phải 2, trên 3, dưới 2,5 cm; mỗi thành viên một dòng: họ tên, mã sinh viên, lớp |
+| Trang | A4 đứng; lề trái 2, phải 1,5, trên 2, dưới 2 cm; số trang giữa chân trang |
+| Đoạn văn | Times New Roman 13, giãn dòng 1,2, căn đều hai lề, thụt đầu dòng khoảng 1 cm |
+| Tiêu đề | Chương 15 pt, đậm, in hoa; mục 13–14 pt, đậm; dùng Heading |
+| Mục lục | Tự động, tiêu đề căn giữa, đậm |
+| Hình, bảng | Đánh số theo chương; "Bảng 3.1." đặt trên bảng, "Hình 3.1." đặt dưới hình; bảng qua trang lặp dòng tiêu đề; có câu giải thích vai trò trong bài |
+| Trích dẫn | [n], danh sách ở cuối |
+| Giọng văn | Trang trọng, câu đủ chủ vị, thuật ngữ nhất quán |
 
 ### I. TÊN ĐỀ TÀI (2 trang)
+
+Ghi đầy đủ tên đề tài ngay dưới tiêu đề.
 
 | Mục | Nội dung | Nguồn |
 |---|---|---|
 | 1.1 Bài toán và mục tiêu | Đọc CV thủ công chậm, khó giải thích; mục tiêu G1–G4 | `docs/PRD.md` §1–2 |
 | 1.2 Phạm vi | Loại CV nhận được, dữ liệu D1, model chạy cục bộ | `docs/DECISIONS.md` §1 |
-| 1.3 Phân công | Công việc của từng thành viên | `docs/ROADMAP.md` |
+| 1.3 Phân công | Bảng: thành viên, công việc, đầu ra | `docs/ROADMAP.md` |
 
 ### II. CƠ SỞ LÝ THUYẾT VÀ CÔNG NGHỆ (5–6 trang)
 
@@ -45,15 +58,34 @@ Trong 3.3, mỗi bước viết một đoạn ngắn có độ dài tương đư
 |---|---|---|
 | 4.1 Dữ liệu | Quy mô D1, chia tập, phân bố nhãn | `dataset.csv` |
 | 4.2 Cách thực nghiệm | Cấu hình, 66 JD validation | `docs/EVALUATION.md` §5 |
-| 4.3 Kết quả xếp hạng | Bảng M-A…M-D, biểu đồ có khoảng tin cậy, kiểm định | `comparison.csv`, `significance.csv` |
+| 4.3 Kết quả xếp hạng | Bảng M-A…M-D, biểu đồ có khoảng tin cậy, kiểm định; Recall@20 của tầng truy xuất | `comparison.csv`, `significance.csv` |
 | 4.4 Trích dẫn và thời gian | Tỷ lệ trích dẫn khớp CV, giây/CV | `README.md` §5 |
-| 4.5 Hỏi đáp | Trước và sau bước LLM xác nhận | `qa.csv` |
+| 4.5 Hỏi đáp | Bộ 25 câu hỏi, đáp án do LLM soạn từ CV; kết quả trước và sau bước LLM xác nhận | `qa.csv` |
 | 4.6 Kiểm thử và demo | Test tự động, kịch bản 7 bước với model thật | `README.md` §2, §7 |
-| 4.7 Nhận xét | Trả lời RQ1–RQ5, ba nhận xét ở phần C | `docs/EVALUATION.md` §1 |
+| 4.7 Nhận xét | Trả lời năm câu hỏi nghiên cứu (viết đầy đủ câu hỏi, không dùng mã RQ), ba nhận xét ở phần C | `docs/EVALUATION.md` §1 |
 
 ### KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN (1 trang), TÀI LIỆU THAM KHẢO, PHỤ LỤC
 
-Phụ lục: cài đặt, danh sách API, ví dụ prompt.
+- Hướng phát triển: một đoạn ngắn, theo `docs/DECISIONS.md` §5.
+- Tài liệu tham khảo: TF-IDF và BM25, RRF, bge-m3, bge-reranker, Qwen3, RAG, nDCG, bộ dữ liệu D1. Mở và kiểm tra từng nguồn trước khi ghi.
+- Phụ lục (ngắn): cài đặt, danh sách API, ví dụ prompt.
+
+### Hình cần có
+
+| Hình | Mục | Nguồn |
+|---|---|---|
+| Sơ đồ use case | 3.1 | Vẽ từ `docs/PRD.md` §4–5 |
+| Kiến trúc các lớp | 3.2 | `docs/ARCHITECTURE.md` §1, xuất Mermaid thành ảnh |
+| ERD | 3.2 | `docs/ARCHITECTURE.md` §5 |
+| Luồng tiếp nhận CV | 3.3 | `docs/ARCHITECTURE.md` §4.1 |
+| Luồng truy xuất và xếp hạng | 3.5 | `docs/ARCHITECTURE.md` §4.3 |
+| Luồng hỏi đáp | 3.7 | `docs/ARCHITECTURE.md` §4.5 |
+| Ảnh Trang chủ, Sàng lọc, chi tiết ứng viên, Hỏi đáp | 3.8 | Ảnh demo, chỉ dùng CV hư cấu |
+| Biểu đồ P@5 và nDCG@10 có khoảng tin cậy | 4.3 | `comparison.csv` |
+
+### Kiểm tra trước khi nộp
+
+Bìa, mục lục và số trang đã cập nhật, ngắt trang, chú thích hình và bảng, số liệu khớp `README.md`, tên tệp theo yêu cầu của môn.
 
 ## B. Slide (14 trang)
 
