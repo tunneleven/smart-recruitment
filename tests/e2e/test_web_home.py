@@ -51,10 +51,10 @@ def test_web_home_leads_to_work(sample_site: Any) -> None:
 
     # Mở lại đúng lượt đã lưu; tải lại trang vẫn ở kết quả
     page.locator(".recent a").first.click()
-    page.locator(".res tbody tr").first.wait_for()
+    page.locator(".all tbody tr").first.wait_for()
     assert "run=" not in page.url
     page.reload()
-    page.locator(".res tbody tr").first.wait_for()
+    page.locator(".all tbody tr").first.wait_for()
 
     # CV có vấn đề: tới thẳng danh sách đã lọc
     page.goto(f"{page.base}/home/")

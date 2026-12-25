@@ -41,6 +41,8 @@ Bản HTML, CSS, JS không cần bước build, do API phục vụ tại `/scree
 - Đủ năm bước, chi tiết ứng viên, so sánh, xuất CSV, phản hồi và mở lại kết quả đã lưu như §2; giữ mọi nguyên tắc ở §1.
 - Chức danh và số năm lấy từ `GET /cvs/{cv_id}/extracted`; không có chức danh thì hiện mã CV.
 - `?cv_ids=a,b` (tối đa 50) chỉ xếp hạng các CV đó, dùng khi chuyển từ Hỏi đáp sang.
+- Tổng quan kết quả khi chạy cả bốn phương pháp: mỗi hàng một CV, mỗi cột một phương pháp, mỗi ô có hạng, thanh điểm và điểm. Hàng gồm mọi CV vào top k của ít nhất một phương pháp; hạng dưới k vẫn hiện. Bấm tên phương pháp để xếp theo cột đó, bấm ô để mở CV ở phương pháp đó. Trang chi tiết có hạng của CV ở cả bốn phương pháp và đổi được tại chỗ.
+- Thanh điểm dài theo người đứng đầu của chính phương pháp đó (trang nói rõ), vì thang điểm mỗi phương pháp khác nhau; con số bên cạnh là điểm thật. Danh sách của phương pháp M-D có dải ô yêu cầu, cùng thứ tự ở mọi hàng.
 - Tải lại trang vẫn giữ JD, lượt đang chạy và kết quả đang xem (`sessionStorage` chỉ chứa mã, không chứa nội dung CV).
 - Trang không tải gì từ bên ngoài. Mọi mục trong menu là trang HTML.
 - Xem thử không cần AI: `python -m app.mock.server` rồi mở `http://127.0.0.1:8600/screening/`.
