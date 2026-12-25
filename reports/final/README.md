@@ -16,6 +16,8 @@ Phạm vi đề tài là những gì mô tả dưới đây. Báo cáo viết v�
 | Thành phần | Lựa chọn |
 |---|---|
 | Ngôn ngữ, API | Python 3.11, FastAPI, Pydantic v2 |
+| Giao diện | Trang web HTML/JavaScript (`app/web/`): Trang chủ `/trang-chu/`, Sàng lọc `/sang-loc/`, Hỏi đáp `/hoi-dap/`; Streamlit (`app/pages/`) cho cả 5 trang, gồm Gán nhãn, Đánh giá, Quản trị |
+| Kiểm thử | pytest: 1.299 test tự động với model giả đều đạt; ruff, mypy sạch |
 | Cơ sở dữ liệu | SQLite (SQLAlchemy, Alembic); kho PII riêng, có mã hóa |
 | Tìm kiếm | BM25 và Qdrant, gộp bằng Reciprocal Rank Fusion (k = 60) |
 | Embedding | `BAAI/bge-m3`, 1024 chiều |
