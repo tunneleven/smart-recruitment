@@ -13,7 +13,6 @@ _OLD_PATHS = {
     "trang-chu": "home",
     "sang-loc": "screening",
     "hoi-dap": "qa",
-    "gan-nhan": "labels",
     "danh-gia": "evaluation",
     "quan-tri": "admin",
 }

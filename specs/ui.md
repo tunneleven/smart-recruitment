@@ -6,7 +6,7 @@
 
 ## 1. Nguyên tắc
 
-- Trang HTML (`app/web/`): Trang chủ, Sàng lọc, Hỏi đáp CV, Gán nhãn, Đánh giá, Quản trị. Streamlit có 5 trang, giữ làm dự phòng.
+- Trang HTML (`app/web/`): Trang chủ, Sàng lọc, Hỏi đáp CV, Đánh giá, Quản trị. Streamlit có 4 trang, giữ làm dự phòng.
 - Dòng cố định ở đầu trang Sàng lọc và Hỏi đáp: **"Kết quả chỉ để tham khảo, quyết định thuộc về nhà tuyển dụng."**
 - Chỉ hiển thị `anon_text`. Nút "Xem thông tin liên hệ" (gọi `deanonymize`) chỉ có ở trang chi tiết ứng viên, có xác nhận và ghi log.
 - Việc chạy lâu (ingestion, sàng lọc M-D, thí nghiệm) gọi endpoint tạo job rồi poll `/jobs/{job_id}` mỗi 2 giây, hiện thanh tiến độ.
@@ -67,13 +67,9 @@ Phục vụ tại `/qa/`, cùng cách làm với §2.1; trang Streamlit giữ ng
 - Chọn CV rồi tải CSV hoặc chuyển sang `/screening/?cv_ids=`, tối đa 50 CV mỗi lượt.
 - Câu hỏi và câu trả lời (đã ẩn danh) giữ trong `sessionStorage` của tab; mất khi đóng tab, bấm “Bắt đầu lại” hoặc xóa một CV.
 
-## 4. Trang Gán nhãn (`3_Gan_nhan.py`) — UC09, UC10
+## 4. Trang Gán nhãn — UC09, UC10
 
-Theo `specs/labeling.md` F8.2: trang chỉ để xem nhãn do giám khảo LLM tạo (không chấm tay); JD trái, CV phải; nhãn và lý do của A, B, C, nhãn cuối; lọc cặp lệch. Tab "Bất đồng" (F8.5): danh sách cặp A và B lệch nhau, kèm nhãn và lý do của C (nhãn cuối do C quyết, trang không cho chọn tay). Tab "Đồng thuận": kappa A–B và kappa từng giám khảo với D1 (F8.4).
-
-### 4.1. Bản HTML (`/labels/`)
-
-Cùng cách làm với §2.1. Đầu trang ghi rõ nhãn do LLM chấm, không phải người. Danh sách cặp với nhãn A, B, C và nhãn cuối; bấm vào một cặp để xem lý do, model, prompt, ngày chấm cùng JD và CV ẩn danh cạnh nhau. Cặp lệch là một bộ lọc của danh sách thay cho tab riêng. Không có thao tác chấm.
+Đã bỏ khỏi giao diện ngày 25/12/2026 vì việc gán nhãn chưa thực hiện.
 
 ## 5. Trang Đánh giá (`4_Danh_gia.py`) — UC13, UC14
 

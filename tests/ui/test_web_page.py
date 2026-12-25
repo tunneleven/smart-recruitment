@@ -29,7 +29,6 @@ def test_web_page_is_served_with_disclaimer(path: str) -> None:
 @pytest.mark.parametrize(
     ("path", "text"),
     [
-        ("/labels/", "assigned by language models (LLMs), not by people"),
         ("/evaluation/", "Compare the ranking methods"),
         ("/admin/", "The skill dictionary"),
     ],
@@ -74,7 +73,6 @@ def test_served_pages_are_in_english() -> None:
         ("/trang-chu/", "/home/"),
         ("/sang-loc/?jd=jd_1", "/screening/?jd=jd_1"),
         ("/hoi-dap/", "/qa/"),
-        ("/gan-nhan/", "/labels/"),
         ("/danh-gia/", "/evaluation/"),
         ("/quan-tri/", "/admin/"),
     ],
@@ -84,6 +82,14 @@ def test_old_paths_redirect_to_english_ones(old: str, new: str) -> None:
     response = client.get(old, follow_redirects=False)
     assert response.status_code == 307 and response.headers["location"] == new
     assert client.get("/khong-co/").status_code == 404
+
+
+def test_labeling_page_is_not_offered() -> None:
+    client = TestClient(create_app())
+    for path in ("/labels/", "/gan-nhan/"):
+        assert client.get(path).status_code == 404
+    for path in WEB.glob("*.html"):
+        assert "/labels/" not in path.read_text(encoding="utf-8"), path.name
 
 
 def test_mock_server_answers_like_api_and_marks_sample_data() -> None:

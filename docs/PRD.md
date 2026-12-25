@@ -103,11 +103,13 @@ Mỗi use case ghi tác nhân, điều kiện trước, luồng chính, ngoại 
 - **Chức năng:** F7.1–F7.10.
 
 ### UC09 — Gán nhãn cặp CV–JD
+- **Trạng thái:** chưa thực hiện, không có trong bản bàn giao (quyết định ngày 25/12/2026).
 - **Tác nhân:** Admin khởi chạy; giám khảo LLM A, B chấm.
-- **Luồng chính:** hệ thống chọn cặp (pooling) → gửi JD và CV ẩn danh cho A và B độc lập → mỗi giám khảo trả nhãn 0–3 kèm lý do → lưu nhãn kèm model, prompt_version, ngày chấm → trang Gán nhãn hiển thị để xem.
+- **Luồng chính:** hệ thống chọn cặp (pooling) → gửi JD và CV ẩn danh cho A và B độc lập → mỗi giám khảo trả nhãn 0–3 kèm lý do → lưu nhãn kèm model, prompt_version, ngày chấm.
 - **Chức năng:** F8.1, F8.2, F8.3.
 
 ### UC10 — Rà soát bất đồng nhãn
+- **Trạng thái:** như UC09.
 - **Tác nhân:** hệ thống (giám khảo C phân xử).
 - **Luồng chính:** tính kappa có trọng số giữa A và B → cặp lệch nhau gửi cho C kèm hai nhãn và lý do → nhãn của C là nhãn cuối → chia tập.
 - **Chức năng:** F8.4, F8.5, F8.6.
@@ -152,7 +154,7 @@ Mỗi use case ghi tác nhân, điều kiện trước, luồng chính, ngoại 
 | M8 Labeling | F8.1–F8.6 | `specs/labeling.md` (+ `docs/LABELING.md`) |
 | M9 Evaluation | F9.1–F9.6, F9.8 | `specs/evaluation.md` (+ `docs/EVALUATION.md`) |
 | M10 Admin | F10.1–F10.5 | `specs/admin.md` |
-| Giao diện | 6 trang HTML; 5 trang Streamlit dự phòng | `specs/ui.md` |
+| Giao diện | 5 trang HTML; 4 trang Streamlit dự phòng | `specs/ui.md` |
 
 ## 7. Yêu cầu phi chức năng
 

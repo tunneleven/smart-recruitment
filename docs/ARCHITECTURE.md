@@ -12,7 +12,6 @@ flowchart TB
         U0[Trang chủ]
         U1[Trang Sàng lọc]
         U2[Trang Hỏi đáp CV]
-        U3[Trang Gán nhãn]
         U4[Trang Đánh giá]
         U5[Trang Quản trị]
     end
@@ -282,7 +281,7 @@ Quy tắc: module chỉ gọi nhau qua hàm công khai trong `core/<module>/__in
 | Thành phần | Lựa chọn | Lý do |
 |---|---|---|
 | Ngôn ngữ | Python 3.11 | Hệ sinh thái NLP đầy đủ |
-| Giao diện | 6 trang HTML/JavaScript (`app/web/`); 5 trang Streamlit dự phòng | Không cần bước build |
+| Giao diện | 5 trang HTML/JavaScript (`app/web/`); 4 trang Streamlit dự phòng | Không cần bước build |
 | Backend | FastAPI | Tách logic khỏi UI, dễ test |
 | Đọc file | PyMuPDF (PDF, theo block), python-docx | Giữ thứ tự đoạn |
 | OCR | Tesseract (`vie+eng`) | Đọc CV dạng ảnh trên máy |

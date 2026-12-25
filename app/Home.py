@@ -23,12 +23,6 @@ PAGES = (
         "Hỏi bằng ngôn ngữ tự nhiên, câu trả lời kèm CV nguồn.",
     ),
     (
-        "pages/3_Gan_nhan.py",
-        "Gán nhãn",
-        ":material/label:",
-        "Xem nhãn do giám khảo LLM chấm và độ đồng thuận.",
-    ),
-    (
         "pages/4_Danh_gia.py",
         "Đánh giá",
         ":material/monitoring:",

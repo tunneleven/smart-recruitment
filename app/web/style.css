@@ -138,10 +138,10 @@ dialog .row{margin-top:16px;justify-content:flex-end}
 .all td{vertical-align:middle}.all th button{border:0;background:none;padding:0;font-weight:600;color:inherit}.all th button:hover{color:var(--act);text-decoration:underline}.all th.by{color:var(--ink)}.all td.by{background:#e0e8f1}.all td:nth-child(n+2):not(:last-child){width:17%}.all td:last-child{white-space:nowrap}
 .mcell{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;width:100%;border:0;background:none;padding:4px;margin:-4px;border-radius:4px;text-align:left;white-space:nowrap}.mcell:hover{background:var(--act-soft)}
 .inall{gap:6px;margin-top:8px}.inall .btn{min-height:30px;padding:0 10px;font-weight:400}
-/* Gán nhãn, Đánh giá, Quản trị */
+/* Đánh giá, Quản trị */
 .ci{white-space:nowrap}details>.tw{margin-top:10px}.tabs.bar{position:static;flex:none;min-height:43px}.wide>.stack{gap:20px}.wide section h2,.narrow section h2{margin-bottom:8px}.narrow>.stack{max-width:760px;gap:28px}.t0{background:#d5dae0}
-.filters label{min-width:240px}.labels td:last-child{width:38%}.labels th{white-space:normal}
-.judges{flex:none;max-height:40%;overflow:auto;border-bottom:1px solid var(--line);padding:4px 12px}.judges th{white-space:nowrap}.judges td:nth-child(2){white-space:nowrap}.ph{padding:12px 24px}
+.filters label{min-width:240px}
+.ph{padding:12px 24px}
 label.row select{width:auto;min-width:200px}
 .plot{margin:0;max-width:860px;display:grid;gap:10px}.pl{display:grid;grid-template-columns:200px minmax(0,1fr) 64px;gap:16px;align-items:center}.pl:not(.ax)>.num{font-weight:600}
 .track{position:relative;height:28px;background:linear-gradient(var(--line),var(--line)) center/100% 1px no-repeat}.track i{position:absolute;top:13px;height:2px;background:var(--act)}.track i::before,.track i::after{content:"";position:absolute;top:-4px;width:2px;height:10px;background:var(--act)}.track i::after{right:0}
@@ -163,7 +163,7 @@ a.link{text-decoration:none}[hidden]{display:none!important}
 .qt{display:block;width:100%;text-align:left;border:0;border-left:3px solid transparent;background:none;padding:6px 10px}.qt q{background:none}.qt:hover{background:var(--soft)}.qt[aria-pressed=true]{border-color:#dcb52f}.qt[aria-pressed=true] q{background:#f3d97f}
 #ev{margin-left:-13px}h4{margin:0;font-size:15px}.pa{display:grid;gap:8px;padding:14px 0;border-top:1px solid var(--line)}.pa p{max-width:70ch}.dash{padding-left:18px;list-style:disc}summary{cursor:pointer;color:var(--act);font-weight:600}
 @media(max-width:820px){
-.adm{grid-template-columns:minmax(0,1fr)}.adm .sk{max-height:50vh;overflow:auto}.judges{max-height:none}.judges tr{display:block;padding:6px 0;border-bottom:1px solid var(--line)}.judges th,.judges td{display:block;border:0;padding:1px 4px}.ph{padding-inline:16px}.pl{grid-template-columns:minmax(0,1fr) 56px;gap:0 12px}.pl>:first-child{grid-column:1/-1}.ax>:first-child{display:none}.two{grid-template-columns:minmax(0,1fr)}.labels.res tr,.recent.res tr{grid-template-columns:minmax(0,1fr)}.labels.res td,.labels.res td:first-child{grid-column:1;grid-row:auto;width:auto}.filters label{min-width:0;flex:1 1 100%}.home{grid-template-columns:minmax(0,1fr)}.recent.res td,.recent.res td:first-child{grid-column:1;grid-row:auto}.foot{position:sticky;bottom:0;background:var(--bg)}.ask{padding:10px 16px}#picked{padding:8px 16px}.who tr td:first-child input{width:20px;height:20px}
+.adm{grid-template-columns:minmax(0,1fr)}.adm .sk{max-height:50vh;overflow:auto}.ph{padding-inline:16px}.pl{grid-template-columns:minmax(0,1fr) 56px;gap:0 12px}.pl>:first-child{grid-column:1/-1}.ax>:first-child{display:none}.two{grid-template-columns:minmax(0,1fr)}.labels.res tr,.recent.res tr{grid-template-columns:minmax(0,1fr)}.labels.res td,.labels.res td:first-child{grid-column:1;grid-row:auto;width:auto}.filters label{min-width:0;flex:1 1 100%}.home{grid-template-columns:minmax(0,1fr)}.recent.res td,.recent.res td:first-child{grid-column:1;grid-row:auto}.foot{position:sticky;bottom:0;background:var(--bg)}.ask{padding:10px 16px}#picked{padding:8px 16px}.who tr td:first-child input{width:20px;height:20px}
 body{display:block}
 .side{padding:8px 12px;border:0;border-bottom:1px solid var(--line)}.brand{display:none}.side nav{display:flex;overflow-x:auto}.side a{width:auto;white-space:nowrap}
 .app{height:auto;min-height:100dvh}.top{flex-wrap:wrap;padding:12px 16px}

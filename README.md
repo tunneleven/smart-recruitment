@@ -31,7 +31,7 @@ Nhãn xếp hạng là nhãn công khai có sẵn của D1; đáp án của bộ
 
 ## Giao diện
 
-- `http://127.0.0.1:8000/`: trang HTML (tiếng Anh): `/home/`, `/screening/`, `/qa/`, `/labels/`, `/evaluation/`, `/admin/`.
+- `http://127.0.0.1:8000/`: trang HTML (tiếng Anh): `/home/`, `/screening/`, `/qa/`, `/evaluation/`, `/admin/`.
 - `http://127.0.0.1:8501/`: Streamlit (tiếng Việt), bản dự phòng.
 
 ## Kiểm tra nhanh

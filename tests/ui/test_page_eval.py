@@ -1,4 +1,4 @@
-"""T63 — Trang Đánh giá và hai tab mới của trang Gán nhãn."""
+"""T63 — Trang Đánh giá."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -10,7 +10,6 @@ from ui_helpers import PII, FakeAPI, assert_clean, button, page_text, values
 from app.reports import parse_cell
 
 PAGE = "pages/4_Danh_gia.py"
-LABELING = "pages/3_Gan_nhan.py"
 Open = Callable[[str], AppTest]
 
 
@@ -123,44 +122,3 @@ def test_t63_no_configs(
     page = open_page(PAGE)
     assert_clean(page)
     assert "Không tìm thấy file cấu hình" in values(page.info)
-
-
-def test_f8_4_f8_5_tabs_and_llm_statement(mock_mode: None, open_page: Open) -> None:
-    page = open_page(LABELING)
-    assert_clean(page)
-    assert [tab.label for tab in page.tabs] == ["Nhãn", "Bất đồng", "Đồng thuận"]
-    assert "không phải người" in values(page.warning)
-    assert "Số cặp bất đồng: 1" in values(page.text)
-    assert page.dataframe[0].value["Kappa A–B"][0] == "0.75"
-    assert len(page.button) == 0
-    assert PII.search(page_text(page)) is None
-
-
-def test_f8_2_labeling_against_fake_backend_empty(
-    fake_api: FakeAPI, open_page: Open
-) -> None:
-    fake_api.returns("GET", "/labeling/pairs", {"items": [], "total": 0})
-    fake_api.returns("GET", "/labeling/disagreements", [])
-    fake_api.returns(
-        "GET",
-        "/labeling/agreement",
-        {"calibration": [], "agreement": [], "ready_to_finalize": False},
-    )
-    page = open_page(LABELING)
-    assert_clean(page)
-    text = values(page.info)
-    assert "Không có cặp nhãn phù hợp" in text
-    assert "Chưa có cặp bất đồng" in text
-    assert "Chưa có lượt chấm nào" in text
-
-
-def test_ac_ui_3_labeling_errors(fake_api: FakeAPI, open_page: Open) -> None:
-    fake_api.fail("GET", "/labeling/pairs", 503, "labeling_storage_error")
-    fake_api.fail("GET", "/labeling/disagreements", 409, "d03_state_incomplete")
-    fake_api.fail("GET", "/labeling/agreement", 409, "d03_state_invalid")
-    page = open_page(LABELING)
-    assert_clean(page)
-    text = values(page.error)
-    assert "Không đọc được dữ liệu nhãn" in text
-    assert "Vòng chấm chưa đủ nhãn" in text
-    assert "Nhật ký chấm nhãn không hợp lệ" in text

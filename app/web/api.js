@@ -95,8 +95,6 @@ export const api = {
   count: async status => (await call('GET', '/cvs', { params: { status, limit: 1 } })).total,
   askSteps,
   askPerson: (cv, question) => call('POST', `/qa/cvs/${seg(cv)}`, { json: { question }, timeout: SLOW }),
-  pairs: params => call('GET', '/labeling/pairs', { params }),
-  agreement: () => call('GET', '/labeling/agreement'),
   suggestions: () => all('/skills/suggestions'),
   addSkill: body => call('POST', '/skills', { json: body }),
   saveSkill: (id, body) => call('PUT', `/skills/${seg(id)}`, { json: body }),
