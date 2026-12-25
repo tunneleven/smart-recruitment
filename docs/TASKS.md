@@ -691,7 +691,7 @@ Chỉ làm sau khi có bảng so sánh (Cổng 5), trừ khi được yêu cầu
 - [ ] **B06 — HyDE** — F4.5 (phần HyDE, khối `[HYDE_*]` trong `prompts/jd_analysis_v3.md`) · `core/retrieval/queries.py` · phụ thuộc T44 · AC4.5.1, AC4.5.2 · `pytest tests/unit/test_queries_hyde.py -q`
 - [ ] **B13 — Đánh giá trích xuất kỹ năng** — F9.7 (so LLM với rule) · `eval/extraction_eval.py` · phụ thuộc T22, B03, D04 · AC9.7.1; bảng P/R/F1 theo ngôn ngữ cho LLM và cho fallback đầy đủ · `pytest tests/unit/test_extraction_eval.py -q`
 - [ ] **B14 — Ablation** — F9.9 (bỏ BM25, HyDE, từ điển, xác minh trích dẫn) · `eval/ablation.py` · phụ thuộc T53, B06 · AC9.9.1 · `pytest tests/unit/test_ablation.py -q`
-- [ ] **B11 — Mở rộng EXT-OCR và EXT-NLI** `[quyết định: duyệt]` — **EXT-OCR đã làm theo yêu cầu trực tiếp ngày 2026-12-25; EXT-NLI ⏸ chờ trưởng nhóm duyệt, agent không tự nhận.** Chưa có trong tài liệu thiết kế · `core/ingestion/ocr.py`, `eval/ocr_robustness.py`, `core/explain/nli.py` · phụ thuộc T23, T50 · AC-OCR.1, AC-OCR.2 (`specs/ingestion.md`), tỷ lệ `weak_reason` (`specs/explanation.md`) · `pytest tests/unit/test_ocr.py -q`
+- [ ] **B11 — Mở rộng EXT-OCR và EXT-NLI** `[quyết định: duyệt]` — **EXT-OCR đã xong; EXT-NLI là hướng phát triển.** · `core/ingestion/ocr.py`, `eval/ocr_robustness.py`, `core/explain/nli.py` · phụ thuộc T23, T50 · AC-OCR.1, AC-OCR.2 (`specs/ingestion.md`), tỷ lệ `weak_reason` (`specs/explanation.md`) · `pytest tests/unit/test_ocr.py -q`
 
 ---
 

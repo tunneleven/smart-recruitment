@@ -2,12 +2,21 @@
 
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request
 from starlette.responses import RedirectResponse, Response
 from starlette.staticfiles import StaticFiles
 from starlette.types import Scope
 
 WEB_DIR = Path(__file__).resolve().parents[1] / "app/web"
+# Đường dẫn cũ -> trang.
+_OLD_PATHS = {
+    "trang-chu": "home",
+    "sang-loc": "screening",
+    "hoi-dap": "qa",
+    "gan-nhan": "labels",
+    "danh-gia": "evaluation",
+    "quan-tri": "admin",
+}
 
 
 class _PageFiles(StaticFiles):
@@ -28,13 +37,18 @@ class _PageFiles(StaticFiles):
 
 def mount_web(api: FastAPI) -> None:
     """UC05, UC08, T60 — Các trang cùng nguồn với API nên không cần CORS."""
-    api.mount("/trang-chu", _PageFiles("trang-chu.html"), name="web_home")
-    for slug in ("gan-nhan", "danh-gia", "quan-tri"):
-        api.mount(f"/{slug}", _PageFiles(f"{slug}.html"), name=f"web_{slug}")
-    api.mount("/sang-loc", _PageFiles("index.html"), name="web")
-    api.mount("/hoi-dap", _PageFiles("hoi-dap.html"), name="web_qa")
+    for page in _OLD_PATHS.values():
+        api.mount(f"/{page}", _PageFiles(f"{page}.html"), name=f"web_{page}")
 
     @api.get("/", include_in_schema=False)
     def home() -> RedirectResponse:
         """T60 — Mở địa chỉ gốc thì tới Trang chủ."""
-        return RedirectResponse("/trang-chu/")
+        return RedirectResponse("/home/")
+
+    @api.get("/{old}/", include_in_schema=False)
+    def moved(old: str, request: Request) -> RedirectResponse:
+        """T60 — Đường dẫn tiếng Việt cũ chuyển sang đường dẫn mới, giữ tham số."""
+        if old not in _OLD_PATHS:
+            raise HTTPException(status_code=404)
+        query = f"?{request.url.query}" if request.url.query else ""
+        return RedirectResponse(f"/{_OLD_PATHS[old]}/{query}")

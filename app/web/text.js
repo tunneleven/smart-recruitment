@@ -1,42 +1,44 @@
-// Nhãn tiếng Việt và các hàm thuần, không đụng tới DOM hay API.
-export const STEPS = ['Kho CV', 'Mô tả công việc (JD)', 'Yêu cầu', 'Chạy sàng lọc', 'Kết quả'];
-export const CV_STATUS = { uploaded: 'Đã tải lên, chờ xử lý', indexed: 'Đã lập chỉ mục', needs_ocr: 'Cần OCR', duplicate: 'Trùng lặp', failed: 'Lỗi xử lý', rejected: 'Bị từ chối' };
-export const CV_FLAGS = { extraction_fallback: 'Trích xuất dự phòng', anonymization_degraded: 'Ẩn danh chỉ bằng luật' };
-export const OCR = 'CV dạng ảnh, hệ thống chưa đọc được. Hãy tải bản PDF có chữ hoặc DOCX.';
-export const TYPES = { skill: 'Kỹ năng', experience: 'Kinh nghiệm', education: 'Học vấn', language: 'Ngoại ngữ', certification: 'Chứng chỉ', other: 'Khác' };
-export const PRI = { must: 'Bắt buộc', nice: 'Ưu tiên' };
-export const EXCLUDED = { age: 'tuổi', gender: 'giới tính', appearance: 'ngoại hình', marital_status: 'tình trạng hôn nhân', religion: 'tôn giáo', hometown: 'quê quán' };
-export const LANG = { vi: 'Tiếng Việt', en: 'Tiếng Anh', mixed: 'Song ngữ' };
-export const STATUS = { missing: ['Thiếu', 0], partial: ['Đạt một phần', 1], mostly_met: ['Gần đạt', 2], met: ['Đạt', 3] };
+// Nhãn tiếng Anh và các hàm thuần, không đụng tới DOM hay API.
+export const STEPS = ['CV library', 'Job description (JD)', 'Requirements', 'Run screening', 'Results'];
+export const CV_STATUS = { uploaded: 'Uploaded, waiting', indexed: 'Indexed', needs_ocr: 'Needs OCR', duplicate: 'Duplicate', failed: 'Processing failed', rejected: 'Rejected' };
+export const CV_FLAGS = { extraction_fallback: 'Fallback extraction', anonymization_degraded: 'Rule-only anonymization' };
+export const OCR = 'Scanned CV, not read yet. Upload a text PDF or DOCX, or read it with OCR if the server supports it.';
+export const TYPES = { skill: 'Skill', experience: 'Experience', education: 'Education', language: 'Language', certification: 'Certification', other: 'Other' };
+export const PRI = { must: 'Required', nice: 'Preferred' };
+export const EXCLUDED = { age: 'age', gender: 'gender', appearance: 'appearance', marital_status: 'marital status', religion: 'religion', hometown: 'hometown' };
+export const LANG = { vi: 'Vietnamese', en: 'English', mixed: 'Bilingual' };
+export const STATUS = { missing: ['Missing', 0], partial: ['Partly met', 1], mostly_met: ['Mostly met', 2], met: ['Met', 3] };
 export const METHODS = {
-  tfidf: ['Khớp từ ngữ', 'So từ trong CV với từ trong yêu cầu. Nhanh nhất.', 'M-A'],
-  dense: ['Khớp ý nghĩa', 'Tìm CV có nội dung gần nghĩa, kể cả khi dùng từ khác.', 'M-B'],
-  hybrid_ce: ['Kết hợp và đọc lại', 'Gộp hai cách trên, rồi đọc lại từng CV kỹ hơn.', 'M-C'],
-  hybrid_ce_llm: ['AI chấm từng yêu cầu', 'Như trên, thêm điểm và trích dẫn cho từng yêu cầu. Có thể mất nhiều phút.', 'M-D'],
-  all: ['Chạy cả bốn cách', 'Để so thứ hạng giữa các cách.', 'M-A đến M-D'],
+  tfidf: ['Word match', 'Compares words in the CV with words in the requirements. Fastest.', 'M-A'],
+  dense: ['Meaning match', 'Finds CVs with similar meaning, even when the words differ.', 'M-B'],
+  hybrid_ce: ['Combine and re-read', 'Combines the two methods above, then re-reads each CV more closely.', 'M-C'],
+  hybrid_ce_llm: ['AI scores each requirement', 'As above, plus a score and quotes for each requirement. Can take many minutes.', 'M-D'],
+  all: ['Run all four methods', 'To compare ranks between methods.', 'M-A to M-D'],
 };
 export const FLAGS = {
-  missing_must_have: ['Thiếu yêu cầu bắt buộc', 'CV chưa đáp ứng ít nhất một yêu cầu bắt buộc; điểm bị giảm nhưng ứng viên vẫn nằm trong danh sách.'],
-  unverified_evidence: ['Trích dẫn không xác minh', 'Có trích dẫn không tìm thấy trong CV; trích dẫn đó bị ẩn và không được tính điểm.'],
-  extraction_fallback: ['Trích xuất dự phòng', 'Thông tin CV được trích bằng luật vì mô hình ngôn ngữ lỗi.'],
-  llm_failed: ['AI không chấm được', 'Điểm lấy từ bước đọc lại.'],
-  llm_incomplete: ['AI chấm thiếu', 'AI không trả đủ điểm cho mọi yêu cầu.'],
-  years_unknown: ['Không rõ số năm', 'Không xác định được số năm kinh nghiệm; CV được giữ lại.'],
+  missing_must_have: ['Missing a required item', 'The CV does not meet at least one required item. The score is reduced, but the candidate stays in the list.'],
+  unverified_evidence: ['Unverified quote', 'A quote was not found in the CV. It is hidden and does not count toward the score.'],
+  extraction_fallback: ['Fallback extraction', 'CV details were extracted by rules because the language model failed.'],
+  llm_failed: ['AI could not score', 'The score comes from the re-reading step.'],
+  llm_incomplete: ['AI scoring incomplete', 'The AI did not return a score for every requirement.'],
+  years_unknown: ['Years unknown', 'Years of experience could not be determined. The CV was kept.'],
 };
-export const RELATIONS = { child: 'kỹ năng con', parent: 'kỹ năng cha', related: 'liên quan' };
-export const CONTACT = { name: 'Họ tên', email: 'Email', phone: 'Điện thoại', address: 'Địa chỉ', url: 'Liên kết' };
+export const RELATIONS = { child: 'more specific skill', parent: 'broader skill', sibling: 'same skill group', related: 'related' };
+export const CONTACT = { name: 'Name', email: 'Email', phone: 'Phone', address: 'Address', url: 'Link' };
 
 export const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 export const clip = (v, n) => { const t = String(v ?? '').trim().replace(/\s+/g, ' '); return t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t; };
-export const fmt = n => typeof n === 'number' ? n.toFixed(2).replace('.', ',') : '—';
-export const num = n => String(n).replace('.', ',');
+export const fmt = n => typeof n === 'number' ? n.toFixed(2) : '—';
+export const num = n => String(n);
+export const many = (n, one, more = `${one}s`) => `${n} ${+n === 1 ? one : more}`;
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export function date(iso) {
   if (typeof iso !== 'string' || !iso) return '—';
   // API trả giờ UTC; chuỗi không có múi giờ cũng là UTC.
   const d = new Date(/(Z|[+-]\d\d:?\d\d)$/.test(iso) ? iso : `${iso}Z`), two = n => String(n).padStart(2, '0');
-  return Number.isNaN(+d) ? '—' : `${two(d.getDate())}/${two(d.getMonth() + 1)}/${d.getFullYear()} ${two(d.getHours())}:${two(d.getMinutes())}`;
+  return Number.isNaN(+d) ? '—' : `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}, ${two(d.getHours())}:${two(d.getMinutes())}`;
 }
-export const listed = (names, max = 4) => names.length > max ? `${names.slice(0, max).join(', ')} và ${names.length - max} mục khác` : names.join(', ');
+export const listed = (names, max = 4) => names.length > max ? `${names.slice(0, max).join(', ')} and ${names.length - max} more` : names.join(', ');
 
 /** F6.2 — Chỉ trích dẫn đã xác minh được hiển thị (AGENTS §6 điều 7). */
 export const quotes = r => (r.evidence || []).filter(e => e.verified === true && e.quote).map(e => e.quote);
@@ -70,4 +72,4 @@ export function locate(text, quote) {
 /** F7.7 — Cùng định dạng với `admin/export.py`: BOM, CRLF, chặn công thức ở đầu ô. */
 export const csv = (head, rows) => `\ufeff${[head, ...rows].map(r => r.map(v => { let t = v == null ? '' : String(v); if (typeof v === 'string' && /^[=+\-@\t\r\n]/.test(t)) t = `'${t}`; return /[",\r\n]/.test(t) ? `"${t.replaceAll('"', '""')}"` : t; }).join(',')).join('\r\n')}\r\n`;
 /** F10.1 — Tên dễ hiểu của các dịch vụ trong `/health`. */
-export const SERVICES = { api: 'API', db: 'Cơ sở dữ liệu', ingestion: 'Bộ nạp CV', llm: 'Mô hình ngôn ngữ', embedding: 'Mô hình tìm theo ý nghĩa', vector_db: 'Kho tìm kiếm', reranker: 'Mô hình đọc lại' };
+export const SERVICES = { api: 'API', db: 'Database', ingestion: 'CV intake', llm: 'Language model', embedding: 'Meaning search model', vector_db: 'Search index', reranker: 'Re-reading model' };

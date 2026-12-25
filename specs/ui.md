@@ -6,17 +6,17 @@
 
 ## 1. Nguyên tắc
 
-- Trang HTML (`app/web/`): Trang chủ, Sàng lọc, Hỏi đáp CV, Gán nhãn, Đánh giá, Quản trị. Streamlit có 5 trang (không có Trang chủ đầy đủ), giữ làm dự phòng.
+- Trang HTML (`app/web/`): Trang chủ, Sàng lọc, Hỏi đáp CV, Gán nhãn, Đánh giá, Quản trị. Streamlit có 5 trang, giữ làm dự phòng.
 - Dòng cố định ở đầu trang Sàng lọc và Hỏi đáp: **"Kết quả chỉ để tham khảo, quyết định thuộc về nhà tuyển dụng."**
 - Chỉ hiển thị `anon_text`. Nút "Xem thông tin liên hệ" (gọi `deanonymize`) chỉ có ở trang chi tiết ứng viên, có xác nhận và ghi log.
 - Việc chạy lâu (ingestion, sàng lọc M-D, thí nghiệm) gọi endpoint tạo job rồi poll `/jobs/{job_id}` mỗi 2 giây, hiện thanh tiến độ.
 - Trang HTML dùng tiếng Anh, trang Streamlit dùng tiếng Việt; dữ liệu (JD, CV) giữ nguyên ngôn ngữ gốc.
 
-### 1.1. Trang chủ bản HTML (`/trang-chu/`, địa chỉ gốc `/` chuyển tới đây)
+### 1.1. Trang chủ bản HTML (`/home/`, địa chỉ gốc `/` chuyển tới đây)
 
 Cùng cách làm với §2.1; `app/Home.py` giữ nguyên.
 
-- Ô hỏi kho CV (chuyển sang `/hoi-dap/`, câu hỏi không nằm trên địa chỉ trang), lượt đang chạy của tab, các lượt sàng lọc gần đây, JD chưa có lượt nào.
+- Ô hỏi kho CV (chuyển sang `/qa/`, câu hỏi không nằm trên địa chỉ trang), lượt đang chạy của tab, các lượt sàng lọc gần đây, JD chưa có lượt nào.
 - Kho CV: số CV sẵn sàng và số CV cần xem lại theo từng lý do, bấm vào là tới danh sách đã lọc.
 - Tình trạng hệ thống (F10.1) nói bằng việc nào chưa làm được, không dùng tên dịch vụ.
 - Một phần tải lỗi thì các phần khác vẫn hiện.
@@ -36,14 +36,14 @@ Bố cục theo 5 bước của quy trình 5.1, dạng các khối mở/đóng:
 
 ### 2.1. Bản HTML của trang Sàng lọc (`app/web/`)
 
-Bản HTML, CSS, JS không cần bước build, do API phục vụ tại `/sang-loc/` (`api/web.py`), gọi cùng các endpoint như trang Streamlit. Trang Streamlit vẫn giữ nguyên làm dự phòng.
+Bản HTML, CSS, JS không cần bước build, do API phục vụ tại `/screening/` (`api/web.py`), gọi cùng các endpoint như trang Streamlit. Trang Streamlit vẫn giữ nguyên làm dự phòng.
 
 - Đủ năm bước, chi tiết ứng viên, so sánh, xuất CSV, phản hồi và mở lại kết quả đã lưu như §2; giữ mọi nguyên tắc ở §1.
 - Chức danh và số năm lấy từ `GET /cvs/{cv_id}/extracted`; không có chức danh thì hiện mã CV.
 - `?cv_ids=a,b` (tối đa 50) chỉ xếp hạng các CV đó, dùng khi chuyển từ Hỏi đáp sang.
 - Tải lại trang vẫn giữ JD, lượt đang chạy và kết quả đang xem (`sessionStorage` chỉ chứa mã, không chứa nội dung CV).
 - Trang không tải gì từ bên ngoài. Mọi mục trong menu là trang HTML.
-- Xem thử không cần AI: `python -m app.mock.server` rồi mở `http://127.0.0.1:8600/sang-loc/`.
+- Xem thử không cần AI: `python -m app.mock.server` rồi mở `http://127.0.0.1:8600/screening/`.
 - **Đã chốt:** hai bản cùng chạy trên một API; bản HTML là giao diện chính.
 
 ## 3. Trang Hỏi đáp CV (`2_Hoi_dap.py`) — UC08
@@ -57,19 +57,19 @@ Bản HTML, CSS, JS không cần bước build, do API phục vụ tại `/sang-
 
 ### 3.1. Bản HTML của trang Hỏi đáp CV
 
-Phục vụ tại `/hoi-dap/`, cùng cách làm với §2.1; trang Streamlit giữ nguyên làm dự phòng.
+Phục vụ tại `/qa/`, cùng cách làm với §2.1; trang Streamlit giữ nguyên làm dự phòng.
 
 - Kết quả là danh sách để làm việc: mỗi người một dòng, gồm câu kể việc đã làm hoặc trích dẫn, chia theo nhóm F7.8. Nhóm “Chỉ nhắc tới” thu gọn nhưng luôn mở được.
 - Danh sách tạm (F7.9) dùng được ngay: chọn người và mở CV trong lúc hệ thống còn xem kỹ. Dừng, mất kết nối hay tải lại trang thì danh sách đã có vẫn còn.
 - Mở một người: trích dẫn và ô hỏi riêng (F7.10) ở bên trái, CV đã ẩn danh ở bên phải, bấm trích dẫn thì tô sáng trong CV. Ý có trích dẫn không khớp nguyên văn CV thì không hiện.
-- Chọn CV rồi tải CSV hoặc chuyển sang `/sang-loc/?cv_ids=`, tối đa 50 CV mỗi lượt.
+- Chọn CV rồi tải CSV hoặc chuyển sang `/screening/?cv_ids=`, tối đa 50 CV mỗi lượt.
 - Câu hỏi và câu trả lời (đã ẩn danh) giữ trong `sessionStorage` của tab; mất khi đóng tab, bấm “Bắt đầu lại” hoặc xóa một CV.
 
 ## 4. Trang Gán nhãn (`3_Gan_nhan.py`) — UC09, UC10
 
 Theo `specs/labeling.md` F8.2: trang chỉ để xem nhãn do giám khảo LLM tạo (không chấm tay); JD trái, CV phải; nhãn và lý do của A, B, C, nhãn cuối; lọc cặp lệch. Tab "Bất đồng" (F8.5): danh sách cặp A và B lệch nhau, kèm nhãn và lý do của C (nhãn cuối do C quyết, trang không cho chọn tay). Tab "Đồng thuận": kappa A–B và kappa từng giám khảo với D1 (F8.4).
 
-### 4.1. Bản HTML (`/gan-nhan/`)
+### 4.1. Bản HTML (`/labels/`)
 
 Cùng cách làm với §2.1. Đầu trang ghi rõ nhãn do LLM chấm, không phải người. Danh sách cặp với nhãn A, B, C và nhãn cuối; bấm vào một cặp để xem lý do, model, prompt, ngày chấm cùng JD và CV ẩn danh cạnh nhau. Cặp lệch là một bộ lọc của danh sách thay cho tab riêng. Không có thao tác chấm.
 
@@ -77,11 +77,11 @@ Cùng cách làm với §2.1. Đầu trang ghi rõ nhãn do LLM chấm, không p
 
 Chọn file cấu hình, tập (val; test cần tick xác nhận "Chạy cuối cùng"), bấm chạy → job. Bảng so sánh (đọc `reports/.../comparison.csv`), biểu đồ cột nDCG@10 có khoảng tin cậy, bảng chi phí, bảng thiên lệch, bảng lỗi. Trang này đọc kết quả, không tự tính chỉ số.
 
-### 5.1. Bản HTML (`/danh-gia/`)
+### 5.1. Bản HTML (`/evaluation/`)
 
 Đọc báo cáo qua `/eval/reports`, giữ nguyên chữ số trong file; đoạn cảnh báo vòng lặp luôn ở đầu kết quả. Biểu đồ nDCG@10 dùng chấm và vạch khoảng tin cậy trên trục 0–1. Các khác biệt có p < 0,05 được nêu trước, toàn bộ phép so sánh nằm trong phần mở thêm. Chỉ số chưa đo được ghi thành một dòng, không để cột trống. Chạy thí nghiệm là một tab riêng; tập test cần tick "Chạy cuối cùng".
 
-### 5.2. Trang Quản trị bản HTML (`/quan-tri/`) — UC11, UC12
+### 5.2. Trang Quản trị bản HTML (`/admin/`) — UC11, UC12
 
 Từ điển: danh sách bên trái, sửa bên phải; tên lạ gặp trong CV (F3.4) thêm được bằng một nút. Rời khỏi kỹ năng đang sửa thì hỏi trước. Kỹ năng đang được kỹ năng khác trỏ tới thì nêu tên các kỹ năng đó. Cấu hình và prompt chỉ để xem; khóa API chỉ hiện "Đã đặt" hoặc "Chưa đặt".
 
@@ -98,6 +98,6 @@ Từ điển: danh sách bên trái, sửa bên phải; tên lạ gặp trong CV
 **AC-UI:**
 - AC-UI.1 Kịch bản demo chạy hết 7 bước không lỗi trên máy demo, với LLM local.
 - AC-UI.2 Không trang nào hiển thị email/SĐT/tên thật trừ khi bấm "Xem thông tin liên hệ".
-- AC-UI.3 Mọi lỗi từ API hiển thị thông báo tiếng Việt dễ hiểu, không hiện traceback.
+- AC-UI.3 Mọi lỗi từ API hiển thị thông báo dễ hiểu (HTML: tiếng Anh, Streamlit: tiếng Việt), không hiện traceback.
 - AC-UI.4 Trang Sàng lọc có dòng "Kết quả chỉ để tham khảo, quyết định thuộc về nhà tuyển dụng."
 - AC-UI.5 Test smoke bằng `streamlit.testing.v1.AppTest` cho mỗi trang: tải trang không lỗi với backend giả.

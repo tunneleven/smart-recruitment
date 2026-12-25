@@ -16,22 +16,22 @@ from eval.report import CIRCULARITY_WARNING
 WEB = Path(__file__).resolve().parents[2] / "app/web"
 
 
-@pytest.mark.parametrize(
-    "path", ["/", "/trang-chu/", "/sang-loc/", "/hoi-dap/", "/hoi-dap"]
-)
+@pytest.mark.parametrize("path", ["/", "/home/", "/screening/", "/qa/", "/qa"])
 def test_web_page_is_served_with_disclaimer(path: str) -> None:
     page = TestClient(create_app()).get(path)
     assert page.status_code == 200
-    assert "Kết quả chỉ để tham khảo, quyết định thuộc về nhà tuyển dụng." in page.text
+    assert (
+        "Results are for reference only. The recruiter makes the decision." in page.text
+    )
     assert page.headers["cache-control"] == "no-cache"
 
 
 @pytest.mark.parametrize(
     ("path", "text"),
     [
-        ("/gan-nhan/", "do mô hình ngôn ngữ (LLM) chấm, không phải người"),
-        ("/danh-gia/", "So sánh các phương pháp xếp hạng"),
-        ("/quan-tri/", "Từ điển kỹ năng"),
+        ("/labels/", "assigned by language models (LLMs), not by people"),
+        ("/evaluation/", "Compare the ranking methods"),
+        ("/admin/", "The skill dictionary"),
     ],
 )
 def test_internal_page_is_served(path: str, text: str) -> None:
@@ -49,12 +49,41 @@ def test_web_page_loads_nothing_from_outside() -> None:
         assert links == [], path.name
 
 
-def test_ac_ui_3_messages_match_streamlit_client() -> None:
+_VIETNAMESE = re.compile(
+    "[ăâđêôơưàáạảãèéẹẻẽìíịỉĩòóọỏõùúụủũ\u1ea0-\u1ef9]", re.IGNORECASE
+)
+
+
+def test_ac_ui_3_every_error_code_has_an_english_message() -> None:
     source = (WEB / "messages.js").read_text(encoding="utf-8")
     messages = json.loads(source[source.index("{") : source.rindex("}") + 1])
-    assert messages
-    for code, text in messages.items():
-        assert ERROR_MESSAGES[code] == text
+    assert messages.keys() <= ERROR_MESSAGES.keys()
+    assert {code for code in ERROR_MESSAGES if code.startswith("ocr_")} <= set(messages)
+    assert not [text for text in messages.values() if _VIETNAMESE.search(text)]
+
+
+def test_served_pages_are_in_english() -> None:
+    for path in WEB.glob("*.html"):
+        page = path.read_text(encoding="utf-8")
+        assert '<html lang="en">' in page and not _VIETNAMESE.search(page), path.name
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("/trang-chu/", "/home/"),
+        ("/sang-loc/?jd=jd_1", "/screening/?jd=jd_1"),
+        ("/hoi-dap/", "/qa/"),
+        ("/gan-nhan/", "/labels/"),
+        ("/danh-gia/", "/evaluation/"),
+        ("/quan-tri/", "/admin/"),
+    ],
+)
+def test_old_paths_redirect_to_english_ones(old: str, new: str) -> None:
+    client = TestClient(create_app())
+    response = client.get(old, follow_redirects=False)
+    assert response.status_code == 307 and response.headers["location"] == new
+    assert client.get("/khong-co/").status_code == 404
 
 
 def test_mock_server_answers_like_api_and_marks_sample_data() -> None:
@@ -74,4 +103,4 @@ def test_mock_server_answers_like_api_and_marks_sample_data() -> None:
 
 @pytest.mark.parametrize("path", ["../client.py", "%2e%2e/client.py"])
 def test_web_mount_does_not_leak_other_files(path: str) -> None:
-    assert TestClient(create_app()).get(f"/sang-loc/{path}").status_code == 404
+    assert TestClient(create_app()).get(f"/screening/{path}").status_code == 404

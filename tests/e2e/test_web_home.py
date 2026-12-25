@@ -21,15 +21,15 @@ def test_web_home_on_empty_real_api(tab: Any, tmp_path: Path) -> None:
     page = tab
     with serve(tmp_path / "stack") as base:
         page.goto(base.replace("/api/v1", "/"))
-        assert page.url.endswith("/trang-chu/")
-        disclaimer = "Kết quả chỉ để tham khảo, quyết định thuộc về nhà tuyển dụng."
+        assert page.url.endswith("/home/")
+        disclaimer = "Results are for reference only. The recruiter makes the decision."
         assert page.get_by_text(disclaimer).is_visible()  # AC-UI.4
-        page.get_by_role("heading", name="Bắt đầu").wait_for()
+        page.get_by_role("heading", name="Get started").wait_for()
         page.locator("#sys h2").wait_for()
         assert page.locator("#cvs .big").inner_text() == "0"
         assert "vector_db" not in page.locator("body").inner_text()
         shot(page, "tc-moi")
-        page.get_by_role("link", name="Thêm mô tả công việc").click()
+        page.get_by_role("link", name="Add a job description").click()
         page.locator("#nx").wait_for()
 
 
@@ -40,11 +40,11 @@ def test_web_home_leads_to_work(sample_site: Any) -> None:
     title = '<img src=x onerror="window.hacked=1"> Kế toán trưởng'
     jd = {"title": title, "text": "x" * 120}
     backend.handle("POST", "/jds", json=jd)
-    page.goto(f"{page.base}/trang-chu/")
+    page.goto(f"{page.base}/home/")
     page.locator(".recent tbody tr").first.wait_for()
     assert page.locator(".recent tbody tr").count() == 6
     page.locator("#jds").get_by_text("Kế toán trưởng").wait_for()
-    page.get_by_text("Mọi dịch vụ đang hoạt động.").wait_for()
+    page.get_by_text("All services are running.").wait_for()
     page.locator("#cvs .big").wait_for()
     assert page.evaluate("window.hacked") is None
     shot(page, "tc")
@@ -57,34 +57,34 @@ def test_web_home_leads_to_work(sample_site: Any) -> None:
     page.locator(".res tbody tr").first.wait_for()
 
     # CV có vấn đề: tới thẳng danh sách đã lọc
-    page.goto(f"{page.base}/trang-chu/")
-    page.get_by_text("dạng ảnh, chưa đọc được").click()
+    page.goto(f"{page.base}/home/")
+    page.get_by_text("scanned, not read yet").click()
     page.locator(".lib tbody tr").first.wait_for()
     assert page.locator("#cvf").input_value() == "needs_ocr"
 
-    page.goto(f"{page.base}/trang-chu/")
+    page.goto(f"{page.base}/home/")
     page.locator("#jds a").first.click()
     page.locator(".doc").wait_for()
     assert "Kế toán trưởng" in page.locator(".jd h2").inner_text()
 
-    page.goto(f"{page.base}/trang-chu/")
-    page.get_by_text("Xem tất cả kết quả đã lưu").click()
+    page.goto(f"{page.base}/home/")
+    page.get_by_text("See all saved results").click()
     page.locator("[data-act=openrun]").first.wait_for()
 
     # Câu hỏi sang Hỏi đáp, không nằm trên địa chỉ; tải lại không hỏi lần nữa
-    page.goto(f"{page.base}/trang-chu/")
+    page.goto(f"{page.base}/home/")
     page.fill("#q", "Ai từng dùng Airflow?")
     page.press("#q", "Enter")
-    page.get_by_text("Phù hợp (1)").wait_for()
+    page.get_by_text("Good match (1)").wait_for()
     assert "Airflow" not in page.url
     page.reload()
-    page.get_by_text("Phù hợp (1)").wait_for()
+    page.get_by_text("Good match (1)").wait_for()
     assert page.locator(".was").count() == 0
 
 
 def test_web_home_shows_running_job_and_problems(sample_site: Any) -> None:
     page = sample_site
-    page.goto(f"{page.base}/sang-loc/?jd=jd_1")
+    page.goto(f"{page.base}/screening/?jd=jd_1")
     page.locator(".doc").wait_for()
     page.click("#st3")
     state = {"status": "running", "progress": 0.4, "error": None, "result_ref": None}
@@ -96,14 +96,14 @@ def test_web_home_shows_running_job_and_problems(sample_site: Any) -> None:
     down = {"db": "ok", "ingestion": "ok", "llm": "unavailable", "embedding": "ok"}
     page.route("**/api/v1/health", lambda route: route.fulfill(json=down))
     page.route("**/api/v1/screenings*", lambda route: route.abort())
-    page.goto(f"{page.base}/trang-chu/")
+    page.goto(f"{page.base}/home/")
     page.locator("#job").get_by_text("40%").wait_for()
-    page.locator("#sys").get_by_text("Mô hình ngôn ngữ").wait_for()
-    page.locator("#runs").get_by_text("Không kết nối được API").wait_for()
+    page.locator("#sys").get_by_text("Language model").wait_for()
+    page.locator("#runs").get_by_text("Cannot reach the recruitment API").wait_for()
     page.locator("#cvs .big").wait_for()  # phần khác vẫn dùng được
     shot(page, "tc-su-co")
     page.unroute("**/api/v1/screenings*")
     page.click("[data-act=retry]")
-    page.get_by_role("heading", name="Bắt đầu").wait_for()
-    page.get_by_role("link", name="Xem tiến độ").click()
+    page.get_by_role("heading", name="Get started").wait_for()
+    page.get_by_role("link", name="See progress").click()
     page.locator("#jobp").wait_for()

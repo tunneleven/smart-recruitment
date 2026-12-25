@@ -61,7 +61,7 @@ Nội dung mở rộng so với kế hoạch dự án (dùng cho 1.2):
 | 3.5 Bốn phương pháp xếp hạng | M-A đến M-D, công thức điểm cuối | `reports/final/README.md` §3 |
 | 3.6 Giải thích kết quả | Bảng yêu cầu, xác minh trích dẫn, tóm tắt | `specs/explanation.md` |
 | 3.7 Hỏi đáp trên kho CV | Quét kho CV, LLM xác nhận, chặn câu hỏi nhạy cảm | `specs/rag_qa.md` |
-| 3.8 Giao diện | Trang chủ, Sàng lọc, Hỏi đáp, Gán nhãn, Đánh giá, Quản trị | `specs/ui.md`, ảnh chụp |
+| 3.8 Giao diện | Trang chủ, Sàng lọc, Hỏi đáp, Gán nhãn, Đánh giá, Quản trị | `specs/ui.md`, ảnh chụp bản tiếng Anh |
 
 Trong 3.3, mỗi bước viết một đoạn ngắn có độ dài tương đương. OCR là một bước của luồng: áp dụng khi PDF không có lớp chữ, chạy trên máy, sau đó CV đi tiếp qua ẩn danh như CV thường.
 

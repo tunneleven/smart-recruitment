@@ -56,8 +56,8 @@ def test_web_qa_on_real_api(tab: Any, tmp_path: Path) -> None:
             if api.get(f"{base}/jobs/{job}").json()["status"] == "done":
                 break
             time.sleep(0.1)
-        page.goto(base.replace("/api/v1", "/hoi-dap/"))
-        disclaimer = "Kết quả chỉ để tham khảo, quyết định thuộc về nhà tuyển dụng."
+        page.goto(base.replace("/api/v1", "/qa/"))
+        disclaimer = "Results are for reference only. The recruiter makes the decision."
         assert page.get_by_text(disclaimer).is_visible()  # AC-UI.4
         assert not page.locator("#sample").is_visible()
         shot(page, "hd-1-trong")
@@ -76,17 +76,17 @@ def test_web_qa_on_real_api(tab: Any, tmp_path: Path) -> None:
         page.press("#pq", "Enter")
         # Model giả không có câu trả lời riêng từng người: báo lỗi, cho hỏi lại
         page.locator(".pa [data-act=reask]").wait_for()
-        assert "phương pháp" not in page.locator(".pa").inner_text()
+        assert "method" not in page.locator(".pa").inner_text()
         assert page.input_value("#pq") == ""
         shot(page, "hd-3-mot-nguoi")
         page.click("#back")
 
         # F7.5: bị từ chối là lời giải thích, không phải lỗi; F7.4: không tìm thấy
         _ask(page, "Ứng viên nữ nào biết Java?")
-        page.get_by_text("Câu hỏi này không được trả lời.").wait_for()
+        page.get_by_text("This question cannot be answered.").wait_for()
         assert page.locator(".err").count() == 0
         _ask(page, "Ai biết COBOL?")
-        page.locator("#now").get_by_text("Không tìm thấy ứng viên").wait_for()
+        page.locator("#now").get_by_text("No matching candidates").wait_for()
         shot(page, "hd-4-nhieu-cau")
 
         # Tải lại trang vẫn còn; chọn người rồi sang Sàng lọc (F5.9)
@@ -96,7 +96,7 @@ def test_web_qa_on_real_api(tab: Any, tmp_path: Path) -> None:
         page.locator("#screen").wait_for()
         shot(page, "hd-5-chon")
         page.click("#screen")
-        page.get_by_text("Chỉ sàng lọc 1 CV đã chọn từ Hỏi đáp.").wait_for()
+        page.get_by_text("Screening only 1 CV selected in Q&A.").wait_for()
         assert "cv_ids" not in page.url
         page.go_back()
         page.locator(".who tbody tr").first.wait_for()
@@ -171,7 +171,7 @@ def script(tab: Any) -> Iterator[Script]:
     while not host.started:
         thread.join(0.01)
     port = host.servers[0].sockets[0].getsockname()[1]
-    tab.goto(f"http://127.0.0.1:{port}/hoi-dap/")
+    tab.goto(f"http://127.0.0.1:{port}/qa/")
     yield script
     script.gate.set()
     host.should_exit = True
@@ -184,7 +184,7 @@ def test_web_qa_list_is_usable_while_reading(tab: Any, script: Script) -> None:
     page = tab
     assert page.locator("#sample").is_visible()
     _ask(page, "Ai dùng Docker?")
-    page.get_by_text("Đang xem kỹ (120)").wait_for()
+    page.get_by_text("Checking closely (120)").wait_for()
     assert page.locator(".who tbody tr").count() == 50
     page.click("#more-unchecked")
     assert page.locator(".who tbody tr").count() == 100
@@ -193,9 +193,9 @@ def test_web_qa_list_is_usable_while_reading(tab: Any, script: Script) -> None:
     page.fill("#q", "đang gõ câu sau")
     shot(page, "hd-lon-tam")
     script.gate.set()
-    page.get_by_text("Phù hợp (70)").wait_for()
+    page.get_by_text("Good match (70)").wait_for()
     assert page.input_value("#q") == "đang gõ câu sau"
-    assert page.get_by_text("Đã chọn 2 CV").is_visible()
+    assert page.get_by_text("2 CVs selected").is_visible()
 
     # AGENTS §6 điều 7: ý có trích dẫn không khớp CV thì không hiện
     assert page.get_by_text("Đóng gói dịch vụ bằng Docker").count() == 1
@@ -247,29 +247,29 @@ def test_web_qa_lost_connection_stop_and_restart(tab: Any, script: Script) -> No
     page = tab
     script.last = None
     _ask(page, "Ai dùng Docker?")
-    page.get_by_text("Đang xem kỹ (120)").wait_for()
+    page.get_by_text("Checking closely (120)").wait_for()
     script.gate.set()
-    page.get_by_text("Không kết nối được API").wait_for()
-    assert page.get_by_text("Chưa xem kỹ (120)").is_visible()
+    page.get_by_text("Cannot reach the recruitment API").wait_for()
+    assert page.get_by_text("Not checked closely (120)").is_visible()
     shot(page, "hd-mat-ket-noi")
 
     script.gate.clear()
     page.click("#again")
-    page.get_by_text("Đang xem kỹ (120)").wait_for()
+    page.get_by_text("Checking closely (120)").wait_for()
     page.click("#stop")
-    page.get_by_text("Đã dừng.").wait_for()
+    page.get_by_text("Stopped.").wait_for()
     assert page.locator("#send").is_visible()
 
     # Tải lại giữa chừng: danh sách đã có vẫn còn
     page.click("#again")
-    page.get_by_text("Đang xem kỹ (120)").wait_for()
+    page.get_by_text("Checking closely (120)").wait_for()
     page.reload()
-    page.get_by_text("Trang đã được tải lại giữa chừng.").wait_for()
-    assert page.get_by_text("Chưa xem kỹ (120)").is_visible()
+    page.get_by_text("The page was reloaded before the answer finished.").wait_for()
+    assert page.get_by_text("Not checked closely (120)").is_visible()
     page.click("#fresh")
     page.click("[data-act=wipe]")
     page.locator("#ex0").wait_for()
-    assert page.evaluate("sessionStorage.getItem('hoi-dap')") is None
+    assert page.evaluate("sessionStorage.getItem('qa')") is None
 
     page.route("**/api/v1/qa/stream", lambda route: route.fulfill(status=503, body="x"))
     _ask(page, "Ai dùng Docker?")

@@ -1,4 +1,4 @@
-// F5.9, AC-UI.3 — Cửa duy nhất gọi API; mọi lỗi thành ApiError có mã và câu tiếng Việt.
+// F5.9, AC-UI.3 — Cửa duy nhất gọi API; mọi lỗi thành ApiError có mã và câu tiếng Anh.
 import { MESSAGES } from './messages.js';
 
 const BASE = '/api/v1';
@@ -7,7 +7,7 @@ export const POLL_MS = 2000;
 
 export function message(code) {
   if (Object.hasOwn(MESSAGES, code)) return MESSAGES[code];
-  return /^[a-z0-9_]{1,60}$/.test(code) ? `Hệ thống không xử lý được yêu cầu (mã lỗi: ${code}).` : 'Hệ thống không xử lý được yêu cầu.';
+  return /^[a-z0-9_]{1,60}$/.test(code) ? `The system could not process the request (error code: ${code}).` : 'The system could not process the request.';
 }
 export class ApiError extends Error {
   constructor(code) { super(message(code)); this.code = code; }
@@ -71,6 +71,7 @@ export const api = {
   skills: () => all('/skills'),
   job: id => call('GET', `/jobs/${seg(id)}`),
   cvs: () => all('/cvs'),
+  readScans: () => call('POST', '/cvs/ocr'),
   cv: id => call('GET', `/cvs/${seg(id)}`),
   extracted: id => call('GET', `/cvs/${seg(id)}/extracted`),
   upload: files => call('POST', '/cvs', { form: formOf(files.map(f => ['files', f])), timeout: SLOW }),

@@ -38,7 +38,7 @@ def page(request: Any, browser: Any, tmp_path: Path) -> Iterator[Any]:
             ),
         )
         tab.base = base
-        tab.goto(base.replace("/api/v1", "/sang-loc/"))
+        tab.goto(base.replace("/api/v1", "/screening/"))
         yield tab
         tab.close()
         assert errors == []
@@ -52,21 +52,21 @@ def wait_step(page: Any, text: str) -> None:
 
 def test_web_whole_flow(page: Any) -> None:
     text = page.locator("#content")
-    disclaimer = "Kết quả chỉ để tham khảo, quyết định thuộc về nhà tuyển dụng."
+    disclaimer = "Results are for reference only. The recruiter makes the decision."
     assert page.get_by_text(disclaimer).is_visible()  # AC-UI.4
-    text.get_by_text("Kho CV đang trống").wait_for()
+    text.get_by_text("The CV library is empty").wait_for()
     shot(page, "1-trong")
 
     # UC01: tải CV, theo dõi job, thấy CV scan
     page.set_input_files("#files", sorted((ROOT / "data/demo/cvs").iterdir()))
     page.locator(".lib tbody tr").nth(9).wait_for()
-    wait_step(page, "9 CV sẵn sàng")
-    assert text.get_by_text("CV dạng ảnh").first.is_visible()
+    wait_step(page, "9 CVs ready")
+    assert text.get_by_text("Scanned CV, not read").first.is_visible()
     shot(page, "1-kho-cv")
     page.set_input_files(
         "#files", [{"name": "anh.png", "mimeType": "image/png", "buffer": b"x"}]
     )
-    text.get_by_text("Định dạng không hỗ trợ").wait_for()
+    text.get_by_text("Unsupported format").wait_for()
 
     # UC03: JD quá ngắn bị từ chối, chữ đã gõ còn nguyên; tải tệp TXT
     page.click("#st1")
@@ -81,15 +81,15 @@ def test_web_whole_flow(page: Any) -> None:
 
     # UC04: yêu cầu nhạy cảm bị loại, sửa, chốt
     page.locator(".reqs tbody tr").first.wait_for()
-    assert text.get_by_text("Không dùng để chấm điểm:").is_visible()
+    assert text.get_by_text("Not used for scoring:").is_visible()
     shot(page, "3-yeu-cau")
     count = page.locator(".reqs tbody tr").count()
     page.click("#addreq")
     page.click("#lock")
-    text.get_by_text("Có yêu cầu chưa nhập nội dung").wait_for()
+    text.get_by_text("A requirement has no text").wait_for()
     page.locator(".reqs textarea").last.fill("Ưu tiên ứng viên nữ")
     page.click("#lock")
-    wait_step(page, "Đã chốt lần 1")
+    wait_step(page, "Locked, version 1")
     assert page.locator(".reqs tbody tr").count() == count  # F4.6
 
     # UC05: chạy cả bốn cách
@@ -98,15 +98,15 @@ def test_web_whole_flow(page: Any) -> None:
     shot(page, "4-chay")
     page.click("#run")
     page.locator(".res tbody tr").first.wait_for()
-    scores = page.locator('.res [data-l="Điểm"]').all_inner_texts()
+    scores = page.locator('.res [data-l="Score"]').all_inner_texts()
     values = [float(value.replace(",", ".")) for value in scores]
     assert values == sorted(values, reverse=True) and len(values) == 9
     shot(page, "5-ket-qua")
     page.click("#v-ranks")
-    assert text.get_by_text("So thứ hạng, không so điểm").is_visible()
+    assert text.get_by_text("Compare ranks, not scores").is_visible()
     shot(page, "5-thu-hang")
     page.click("#v-tfidf")
-    assert text.get_by_text("không chấm từng yêu cầu").is_visible()
+    assert text.get_by_text("does not score each requirement").is_visible()
     page.click("#v-hybrid_ce_llm")
 
     # UC07: trích dẫn đang xem đúng bằng đoạn tô sáng trong CV
@@ -149,7 +149,7 @@ def test_web_whole_flow(page: Any) -> None:
     # Tải lại trang vẫn ở kết quả đang xem; mở lại lượt đã lưu (F5.8)
     page.reload()
     page.locator(".res tbody tr").first.wait_for()
-    assert page.locator('.res [data-l="Điểm"]').all_inner_texts() == scores
+    assert page.locator('.res [data-l="Score"]').all_inner_texts() == scores
     page.click("#saved")
     page.locator("[data-act=openrun]").first.wait_for()
     shot(page, "luot-da-luu")
@@ -158,22 +158,22 @@ def test_web_whole_flow(page: Any) -> None:
 
     # F1.11: xóa CV thì CV biến mất khỏi kho và kết quả
     page.click("#st0")
-    victim = page.locator(".lib tbody tr", has_text="Đã lập chỉ mục").first
+    victim = page.locator(".lib tbody tr", has_text="Indexed").first
     cv_id = victim.locator("td").first.inner_text()
     victim.locator("[data-act=del]").click()
     page.click("[data-act=delyes]")
-    wait_step(page, "8 CV sẵn sàng")
+    wait_step(page, "8 CVs ready")
     assert httpx.get(f"{page.base}/cvs/{cv_id}", trust_env=False).status_code == 404
 
 
 def test_web_shows_vietnamese_errors(page: Any) -> None:
-    """AC-UI.3 — Mất kết nối hay lỗi máy chủ đều có câu tiếng Việt và nút thử lại."""
+    """AC-UI.3 — Mất kết nối hay lỗi máy chủ đều có câu thông báo và nút thử lại."""
     page.route("**/api/v1/cvs*", lambda route: route.abort())
     page.reload()
-    page.get_by_role("alert").get_by_text("Không kết nối được API").wait_for()
+    page.get_by_role("alert").get_by_text("Cannot reach the recruitment API").wait_for()
     page.unroute("**/api/v1/cvs*")
     page.click("[data-act=reloadcvs]")
-    page.get_by_text("Kho CV đang trống").wait_for()
+    page.get_by_text("The CV library is empty").wait_for()
     page.route(
         "**/api/v1/cvs*",
         lambda route: route.fulfill(status=500, body="Traceback: bí mật"),
@@ -241,7 +241,7 @@ def big(request: Any, browser: Any) -> Iterator[Any]:
     tab.set_default_timeout(15_000)
     errors: list[str] = []
     tab.on("pageerror", lambda error: errors.append(str(error)))
-    tab.goto(f"http://127.0.0.1:{port}/sang-loc/")
+    tab.goto(f"http://127.0.0.1:{port}/screening/")
     yield tab
     tab.close()
     host.should_exit = True
@@ -270,12 +270,12 @@ def test_web_long_lists_strange_text_and_lost_connection(big: Any) -> None:
     page.locator(".reqs textarea").first.fill("Biết Python tốt")
     page.click("#st1")
     page.click("[data-act=analyze]")
-    page.get_by_text("Bỏ thay đổi chưa lưu?").wait_for()
+    page.get_by_text("Discard unsaved changes?").wait_for()
     page.click("[data-act=close]")
     page.click("#st2")
     assert page.locator(".reqs textarea").first.input_value() == "Biết Python tốt"
     page.click("#draft")
-    page.get_by_text("Đã lưu bản nháp.").wait_for()
+    page.get_by_text("Draft saved.").wait_for()
 
     # Mất kết nối giữa lượt chạy: báo, cho theo dõi tiếp, vẫn ra kết quả
     page.click("#st3")
@@ -286,7 +286,7 @@ def test_web_long_lists_strange_text_and_lost_connection(big: Any) -> None:
     page.keyboard.press("Tab")
     page.route("**/api/v1/jobs/*", lambda route: route.abort())
     page.click("#run")
-    page.get_by_text("Đã ngừng theo dõi").wait_for()
+    page.get_by_text("Stopped watching").wait_for()
     shot(page, "lon-4")
     page.unroute("**/api/v1/jobs/*")
     page.click("[data-act=resume]")
@@ -295,7 +295,7 @@ def test_web_long_lists_strange_text_and_lost_connection(big: Any) -> None:
     page.click("#st1")
     page.click("#newjd")
     page.locator("#nx").press_sequentially("Tuyển kỹ sư dữ liệu", delay=20)
-    wait_step(page, "50 ứng viên")
+    wait_step(page, "50 candidates")
     page.keyboard.type(" gấp")
     assert page.input_value("#nx") == "Tuyển kỹ sư dữ liệu gấp"
 
@@ -314,7 +314,7 @@ def test_web_takes_cvs_chosen_in_qa(big: Any) -> None:
     """F5.9 — `?cv_ids=` chỉ xếp hạng các CV người dùng đã chọn; bỏ chọn được."""
     page = big
     page.goto(page.url.split("?")[0] + f"?cv_ids={data.CV01},{data.CV04}")
-    page.get_by_text("Chỉ sàng lọc 2 CV đã chọn từ Hỏi đáp.").wait_for()
+    page.get_by_text("Screening only 2 CVs selected in Q&A.").wait_for()
     page.locator('[data-act=jd][data-v="jd_1"]').click()
     page.locator(".doc").wait_for()
     page.click("#st3")
