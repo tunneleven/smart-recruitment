@@ -1,0 +1,61 @@
+// Nhãn tiếng Việt và các hàm thuần, không đụng tới DOM hay API.
+export const STEPS = ['Kho CV', 'Mô tả công việc (JD)', 'Yêu cầu', 'Chạy sàng lọc', 'Kết quả'];
+export const CV_STATUS = { uploaded: 'Đã tải lên, chờ xử lý', indexed: 'Đã lập chỉ mục', needs_ocr: 'Cần OCR', duplicate: 'Trùng lặp', failed: 'Lỗi xử lý', rejected: 'Bị từ chối' };
+export const CV_FLAGS = { extraction_fallback: 'Trích xuất dự phòng', anonymization_degraded: 'Ẩn danh chỉ bằng luật' };
+export const OCR = 'CV dạng ảnh, hệ thống chưa đọc được. Hãy tải bản PDF có chữ hoặc DOCX.';
+export const TYPES = { skill: 'Kỹ năng', experience: 'Kinh nghiệm', education: 'Học vấn', language: 'Ngoại ngữ', certification: 'Chứng chỉ', other: 'Khác' };
+export const PRI = { must: 'Bắt buộc', nice: 'Ưu tiên' };
+export const EXCLUDED = { age: 'tuổi', gender: 'giới tính', appearance: 'ngoại hình', marital_status: 'tình trạng hôn nhân', religion: 'tôn giáo', hometown: 'quê quán' };
+export const LANG = { vi: 'Tiếng Việt', en: 'Tiếng Anh', mixed: 'Song ngữ' };
+export const STATUS = { missing: ['Thiếu', 0], partial: ['Đạt một phần', 1], mostly_met: ['Gần đạt', 2], met: ['Đạt', 3] };
+export const METHODS = {
+  tfidf: ['Khớp từ ngữ', 'So từ trong CV với từ trong yêu cầu. Nhanh nhất.', 'M-A'],
+  dense: ['Khớp ý nghĩa', 'Tìm CV có nội dung gần nghĩa, kể cả khi dùng từ khác.', 'M-B'],
+  hybrid_ce: ['Kết hợp và đọc lại', 'Gộp hai cách trên, rồi đọc lại từng CV kỹ hơn.', 'M-C'],
+  hybrid_ce_llm: ['AI chấm từng yêu cầu', 'Như trên, thêm điểm và trích dẫn cho từng yêu cầu. Có thể mất nhiều phút.', 'M-D'],
+  all: ['Chạy cả bốn cách', 'Để so thứ hạng giữa các cách.', 'M-A đến M-D'],
+};
+export const FLAGS = {
+  missing_must_have: ['Thiếu yêu cầu bắt buộc', 'CV chưa đáp ứng ít nhất một yêu cầu bắt buộc; điểm bị giảm nhưng ứng viên vẫn nằm trong danh sách.'],
+  unverified_evidence: ['Trích dẫn không xác minh', 'Có trích dẫn không tìm thấy trong CV; trích dẫn đó bị ẩn và không được tính điểm.'],
+  extraction_fallback: ['Trích xuất dự phòng', 'Thông tin CV được trích bằng luật vì mô hình ngôn ngữ lỗi.'],
+  llm_failed: ['AI không chấm được', 'Điểm lấy từ bước đọc lại.'],
+  llm_incomplete: ['AI chấm thiếu', 'AI không trả đủ điểm cho mọi yêu cầu.'],
+  years_unknown: ['Không rõ số năm', 'Không xác định được số năm kinh nghiệm; CV được giữ lại.'],
+};
+export const RELATIONS = { child: 'kỹ năng con', parent: 'kỹ năng cha', related: 'liên quan' };
+export const CONTACT = { name: 'Họ tên', email: 'Email', phone: 'Điện thoại', address: 'Địa chỉ', url: 'Liên kết' };
+
+export const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+export const clip = (v, n) => { const t = String(v ?? '').trim().replace(/\s+/g, ' '); return t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t; };
+export const fmt = n => typeof n === 'number' ? n.toFixed(2).replace('.', ',') : '—';
+export const num = n => String(n).replace('.', ',');
+export function date(iso) {
+  if (typeof iso !== 'string' || !iso) return '—';
+  // API trả giờ UTC; chuỗi không có múi giờ cũng là UTC.
+  const d = new Date(/(Z|[+-]\d\d:?\d\d)$/.test(iso) ? iso : `${iso}Z`), two = n => String(n).padStart(2, '0');
+  return Number.isNaN(+d) ? '—' : `${two(d.getDate())}/${two(d.getMonth() + 1)}/${d.getFullYear()} ${two(d.getHours())}:${two(d.getMinutes())}`;
+}
+export const listed = (names, max = 4) => names.length > max ? `${names.slice(0, max).join(', ')} và ${names.length - max} mục khác` : names.join(', ');
+
+/** F6.2 — Chỉ trích dẫn đã xác minh được hiển thị (AGENTS §6 điều 7). */
+export const quotes = r => (r.evidence || []).filter(e => e.verified === true && e.quote).map(e => e.quote);
+export const isScored = r => (r.requirements || []).some(x => typeof x.score === 'number');
+export const met = (r, pri) => { const a = r.requirements.filter(x => x.priority === pri); return `${a.filter(x => x.score >= 2).length}/${a.length}`; };
+
+/**
+ * F6.5 — Tô sáng trích dẫn trong CV. Offset của API đếm theo ký tự Unicode, nên cắt
+ * trên mảng ký tự; đoạn chồng nhau được cắt tại mọi biên để thẻ không lồng sai.
+ */
+export function highlight(text, spans, rows, current) {
+  const chars = Array.from(text), ok = new Set(rows.flatMap(r => quotes(r).map(q => `${r.req_id}\n${q}`)));
+  const found = (spans || []).filter(s => Number.isInteger(s.start) && Number.isInteger(s.end) && s.start >= 0 && s.start < s.end && s.end <= chars.length && ok.has(`${s.req_id}\n${chars.slice(s.start, s.end).join('')}`));
+  const cuts = [...new Set([0, chars.length, ...found.flatMap(s => [s.start, s.end])])].sort((a, b) => a - b);
+  let html = '';
+  for (let i = 0; i + 1 < cuts.length; i++) {
+    const piece = esc(chars.slice(cuts[i], cuts[i + 1]).join('')), own = [...new Set(found.filter(s => s.start <= cuts[i] && cuts[i + 1] <= s.end).map(s => s.req_id))];
+    const title = own.map(id => rows.find(r => r.req_id === id).requirement).join('; ');
+    html += own.length ? `<mark data-act="req" data-v="${esc(own.includes(current) ? current : own[0])}" class="${own.includes(current) ? 'cur' : ''}" title="${esc(title)}">${piece}</mark>` : piece;
+  }
+  return html;
+}

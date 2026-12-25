@@ -713,6 +713,11 @@ def _route(
                     "phone": ["0900 000 000"],
                 },
             }
+        if len(parts) == 3 and parts[2] == "extracted":
+            found = data.extracted(parts[1])
+            if found is None:
+                raise _MockError(404, "extraction_not_found")
+            return 200, {"data": found, "meta": {"prompt_version": "extract_cv@3"}}
         return 200, row
     if head == "jds":
         if len(parts) == 1:

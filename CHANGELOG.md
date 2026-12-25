@@ -110,3 +110,4 @@
 - F6.4: Model chỉ viết điểm mạnh (`summary@2`); câu “Mới đạt một phần” và “Chưa thấy trong CV” do hệ thống ghi từ bảng điểm.
 - F10.1: `/health` và Home có thêm `ingestion`, báo khi máy chủ không nạp được CV.
 - T66: Test trình duyệt thử lại khi trang vẽ lại đúng lúc cuộn.
+- UC01–UC07, UC15: Bản HTML của trang Sàng lọc (`app/web/`) tại `/sang-loc/`, gọi API thật; `python -m app.mock.server` để xem với dữ liệu mẫu. Trang Streamlit giữ nguyên.

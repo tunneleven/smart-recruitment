@@ -22,6 +22,7 @@ from api.routers import (
     skills_normalize,
     system,
 )
+from api.web import mount_web
 from core.config import Settings, load_settings
 from core.db.session import SessionFactories, create_session_factories
 from core.ingestion.bm25_index import BM25Index
@@ -124,6 +125,7 @@ def create_app(
     api.include_router(screenings.router, prefix="/api/v1")
     api.include_router(qa.router, prefix="/api/v1")
     api.include_router(eval.router, prefix="/api/v1")
+    mount_web(api)
     return api
 
 

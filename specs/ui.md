@@ -25,6 +25,18 @@ Bố cục theo 5 bước của quy trình 5.1, dạng các khối mở/đóng:
    - **Mở lại kết quả đã lưu (F5.8):** khối riêng ngay trước bước 5, liệt kê lượt đã xong (mới nhất trước; lọc theo phương pháp hoặc JD đang chọn) → `GET /screenings`; mở một lượt thì hiện ở bước 5, không chạy lại model.
    - **So sánh (F6.6):** chọn 2–3 ứng viên → bảng cạnh nhau.
 
+### 2.1. Bản HTML của trang Sàng lọc (`app/web/`)
+
+Bản HTML, CSS, JS không cần bước build, do API phục vụ tại `/sang-loc/` (`api/web.py`), gọi cùng các endpoint như trang Streamlit. Trang Streamlit vẫn giữ nguyên làm dự phòng.
+
+- Đủ năm bước, chi tiết ứng viên, so sánh, xuất CSV, phản hồi và mở lại kết quả đã lưu như §2; giữ mọi nguyên tắc ở §1.
+- Chức danh và số năm lấy từ `GET /cvs/{cv_id}/extracted`; không có chức danh thì hiện mã CV.
+- `?cv_ids=a,b` (tối đa 50) chỉ xếp hạng các CV đó, dùng khi chuyển từ Hỏi đáp sang.
+- Tải lại trang vẫn giữ JD, lượt đang chạy và kết quả đang xem (`sessionStorage` chỉ chứa mã, không chứa nội dung CV).
+- Trang không tải gì từ bên ngoài. Menu dẫn tới các trang Streamlit ở cổng 8501.
+- Xem thử không cần AI: `python -m app.mock.server` rồi mở `http://127.0.0.1:8600/sang-loc/`.
+- TODO(spec): nhóm cần chốt có thay hẳn trang Streamlit bằng bản này không; khi đó sửa `docs/ARCHITECTURE.md` và nút chuyển từ Hỏi đáp.
+
 ## 3. Trang Hỏi đáp CV (`2_Hoi_dap.py`) — UC08
 
 - `st.chat_input`, lịch sử trong phiên. Câu trả lời hiển thị từng ý kèm nhãn nguồn `cv_id`; bấm nguồn mở đoạn chunk.
