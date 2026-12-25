@@ -1,6 +1,6 @@
 # Số liệu cho báo cáo
 
-Nguồn số liệu duy nhất cho báo cáo và slide. Mọi con số ở đây lấy từ lần chạy thật. Khi tài liệu khác trong repo ghi khác, dùng file này.
+Nguồn số liệu duy nhất cho báo cáo và slide. Bố cục cả hai: `OUTLINE.md`. Mọi con số ở đây lấy từ lần chạy thật. Khi tài liệu khác trong repo ghi khác, dùng file này.
 
 Phạm vi đề tài là những gì mô tả dưới đây. Báo cáo viết về những gì nhóm đã xây dựng và đo được.
 
