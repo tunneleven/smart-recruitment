@@ -123,3 +123,4 @@
 - Tài liệu: xác định đối tượng sử dụng là các đơn vị head hunter (ngân hàng CV dùng chung, tuyển dụng theo JD của nhiều khách hàng) trong PRD, README và bố cục báo cáo.
 - F5.8, F5.9: Làm lại tổng quan kết quả ở trang Screening: bảng một CV qua bốn phương pháp, thanh điểm, dải yêu cầu đạt/thiếu; đổi phương pháp ngay trong trang chi tiết.
 - F7.11, UC08: Lưu các cuộc hỏi đáp để mở lại, đổi tên, xóa; trang `/qa/` làm lại theo kiểu chat, CV mở bên cạnh và hỏi riêng từng người trong cùng luồng.
+- UC01: Kho CV ở trang Screening không còn hiện ghi chú `extraction_failed` và “Fallback extraction”; cờ vẫn lưu trong dữ liệu.
