@@ -4,7 +4,6 @@ import re
 from datetime import datetime
 from hashlib import sha256
 from pathlib import Path
-from tempfile import NamedTemporaryFile
 from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -67,10 +66,8 @@ def _file_text(file: JDFile) -> str:
     if suffix not in {".pdf", ".docx"}:
         raise JDInputError("jd_file_type_unsupported")
     try:
-        with NamedTemporaryFile(suffix=suffix) as temporary:
-            temporary.write(file.content)
-            temporary.flush()
-            return parse_cv(temporary.name).raw_text
+        # Đọc từ bộ nhớ: Windows không cho mở lại file tạm đang mở.
+        return parse_cv(file.filename, content=file.content).raw_text
     except (OSError, ParseError):
         raise JDInputError("jd_file_invalid") from None
 

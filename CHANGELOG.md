@@ -124,3 +124,4 @@
 - F5.8, F5.9: Làm lại tổng quan kết quả ở trang Screening: bảng một CV qua bốn phương pháp, thanh điểm, dải yêu cầu đạt/thiếu; đổi phương pháp ngay trong trang chi tiết.
 - Tài liệu: thêm fine-tune model trên nguồn dữ liệu lớn sẵn có vào hướng phát triển (`docs/DECISIONS.md` §5, bố cục báo cáo).
 - UC09, UC10 (F8.2): Bỏ trang Labels khỏi giao diện HTML và Streamlit vì việc gán nhãn chưa thực hiện; cập nhật tài liệu.
+- F4.1: Đọc file JD PDF/DOCX từ bộ nhớ thay cho file tạm, để tải JD lên được trên Windows.
