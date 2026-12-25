@@ -1,6 +1,6 @@
 # Spec M7 — Hỏi đáp trên kho CV (RAG Q&A)
 
-- **Chức năng:** F7.1–F7.8
+- **Chức năng:** F7.1–F7.10
 - **Use case:** UC08
 - **Phụ trách:** Tú
 - **Thư mục code:** `core/qa/`
@@ -62,6 +62,18 @@ def ask(question: str, session_id: str | None = None) -> QAAnswer: ...
 - **Lý do:** quét F7.7 chỉ đọc cơ sở dữ liệu nên có ngay sau bước phân tích câu hỏi; F7.3 và F7.8 phải chờ model.
 - **Cách làm:** `POST /qa/stream` gửi danh sách quét với mọi `verdict="unchecked"`, sau đó là câu trả lời đầy đủ. Không có danh sách quét thì chỉ gửi câu trả lời đầy đủ. `POST /qa` giữ nguyên.
 - **AC:** AC7.9.1 Danh sách được gửi khi model mới chỉ phân tích câu hỏi, có đủ các CV của câu trả lời cuối. AC7.9.2 Câu trả lời cuối giống `POST /qa`; câu bị từ chối không có danh sách. AC7.9.3 Lỗi sau khi đã gửi danh sách: UI giữ danh sách, báo lỗi và nói rõ AI chưa kiểm tra xong.
+
+### F7.10 — Hỏi về một CV (P2)
+- **Lý do:** sau khi có danh sách, người dùng cần hỏi kỹ từng người. Câu hỏi về cả kho (F7.2) chỉ đọc tối đa 3 đoạn mỗi CV.
+- **Câu trả lời:** `answer` là văn tự nhiên, trả lời thẳng câu hỏi, bằng ngôn ngữ của câu hỏi; không kể cách hệ thống tìm ra nó. Khác F7.4, câu chữ của model được hiện sau khi kiểm tra. Trích dẫn nằm riêng trong `claims[].quote`, UI chỉ mở khi người dùng muốn xem.
+- **Hỏi điểm mạnh, điểm yếu:** prompt `qa_person_review`, trả hai phần "Điểm mạnh" và "Điểm yếu" (chỉ phần được hỏi). Điểm yếu là điều hồ sơ còn thiếu hoặc chưa rõ, kèm lý do.
+- **Cách làm:** `POST /qa/cvs/{cv_id}`: F7.5 cùng các cách hỏi đặc điểm cá nhân của một người (`guard_person_terms.yaml`) → gửi CV đã ẩn danh cho LLM → code kiểm tra:
+  - câu hỏi nêu tên riêng (công nghệ, chứng chỉ, công ty) mà CV không có tên đó, bí danh hay dạng đầy đủ của chữ viết tắt → `not_found`, không gọi LLM;
+  - câu trả lời phải có ít nhất một trích dẫn được model xét là trả lời đúng câu hỏi và có thật trong CV (sửa lại số đoạn nếu model ghi nhầm);
+  - câu có con số không có trong CV hoặc nhắc đặc điểm cá nhân bị bỏ;
+  - mỗi điểm mạnh cần một trích dẫn có thật; mỗi điểm yếu cần trích dẫn, hoặc các từ khóa được cho là thiếu phải vắng trong toàn bộ CV.
+- **Giới hạn:** không khuyên nên tuyển hay loại. CV dài hơn `QA_PERSON_MAX_TOKENS` (4500) chỉ gửi các đoạn liên quan nhất. Diễn đạt của model nhỏ vẫn có thể lệch dù trích dẫn đúng. Mỗi câu hỏi độc lập, không dùng F7.6.
+- **AC:** AC7.10.1 Prompt chỉ chứa `anon_text` của CV được hỏi và mọi nguồn thuộc CV đó. AC7.10.2 "Người này bao nhiêu tuổi?", "How old is this person?" → refused, không đọc CV, không gọi LLM. AC7.10.3 Câu trả lời không có chỗ dựa → `not_found`; câu có số lạ bị bỏ riêng. AC7.10.4 CV dài: tổng token không vượt trần; không tìm thấy thì không nói cả CV không nhắc tới. AC7.10.5 CV không tồn tại → 404 `cv_not_found`; chưa lập chỉ mục → 409 `cv_not_indexed`. AC7.10.6 "10K" và "10.000" là một số; "hàng triệu" không có trong CV thì đổi thành "nhiều". AC7.10.7 Trích dẫn đúng nhưng ghi nhầm đoạn trong cùng CV được giữ, với nguồn đã sửa. AC7.10.8 Hỏi điểm mạnh và điểm yếu → hai phần; không nêu là thiếu điều CV có. AC7.10.9 Hỏi về một tên không có trong CV → `not_found`, LLM không được gọi; "PMP" khớp "Project Management Professional".
 
 ### F7.6 — Lịch sử hội thoại (P3)
 - Giữ 3–5 lượt gần nhất theo `session_id` (trong bộ nhớ hoặc SQLite); câu hỏi nối tiếp ("còn ai biết thêm Docker?") được LLM viết lại thành câu hỏi độc lập trước F7.5.

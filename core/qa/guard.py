@@ -48,12 +48,16 @@ def _load_rules(name: str) -> _Rules:
 
 _RULES = _load_rules("guard_terms.yaml")
 _UNACCENTED_RULES = _load_rules("guard_terms_unaccented.yaml")
+_PERSON_RULES = _load_rules("guard_person_terms.yaml")
+
+
+def _normalized(question: str) -> str:
+    return " ".join(normalize_text(question).clean_text.casefold().split())
 
 
 def classify_question(question: str) -> QuestionReason | None:
     """F7.5 — Lý do từ chối đầu tiên tìm thấy; None nếu câu hỏi được phép."""
-    text = normalize_text(question).clean_text.casefold()
-    text = " ".join(text.split())
+    text = _normalized(question)
     shared = classify_sensitive(text)
     if shared is not None:
         return shared
@@ -80,6 +84,17 @@ def guard_question(question: str) -> QAAnswer | None:
     """F7.5 — Câu trả lời từ chối cố định, hoặc None để đi tiếp F7.1."""
     reason = classify_question(question)
     return None if reason is None else _refusal(reason)
+
+
+def guard_person_question(question: str) -> QAAnswer | None:
+    """F7.10 — Như F7.5, thêm các cách hỏi đặc điểm cá nhân của một người."""
+    if refusal := guard_question(question):
+        return refusal
+    text = _normalized(question)
+    for reason, patterns in _PERSON_RULES.items():
+        if any(pattern.search(text) for pattern in patterns):
+            return _refusal(reason)
+    return None
 
 
 def guard_filters(filters: Mapping[str, object]) -> QAAnswer | None:

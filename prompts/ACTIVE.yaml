@@ -11,3 +11,5 @@ claim_judge: 1
 error_cause: 1
 synth_cv: 1
 qa_judge: 1
+qa_person: 1
+qa_person_review: 1

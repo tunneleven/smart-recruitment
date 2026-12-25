@@ -490,6 +490,23 @@ def _answer(question: str) -> dict[str, Any]:
     }
 
 
+def _person_answer(answer: dict[str, Any], cv_id: str) -> dict[str, Any]:
+    """F7.10 — Chỉ giữ các ý có nguồn từ CV được hỏi."""
+    body = {k: v for k, v in answer.items() if k not in {"matches", "scanned_cvs"}}
+    body["prompt_version"] = "qa_person@1"
+    if body["status"] == "refused":
+        return body
+    claims = [c for c in body["claims"] if c["sources"][0]["cv_id"] == cv_id]
+    text = " ".join(claim["text"].replace(cv_id, "Người này") for claim in claims)
+    return {
+        **body,
+        "status": "answered" if claims else "not_found",
+        "answer": text if claims else "CV của người này không nhắc tới điều đó.",
+        "claims": claims,
+        "candidates": [cv_id] if claims else [],
+    }
+
+
 def _answer_lines(answer: dict[str, Any]) -> str:
     """F7.9 — Danh sách chưa kiểm tra trước, câu trả lời đầy đủ sau."""
     steps: list[dict[str, Any]] = []
@@ -760,6 +777,8 @@ def _route(
             return 200, _export(parts[1])
     if head == "qa":
         answer = _answer(json["question"])
+        if len(parts) == 3:
+            return 200, _person_answer(answer, _cv(parts[2])["cv_id"])
         return 200, _answer_lines(answer) if len(parts) > 1 else answer
     if head == "skills":
         return 200, _skill_route(method, parts, params, json)

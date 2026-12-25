@@ -45,6 +45,7 @@ ERROR_MESSAGES: dict[str, str] = {
     "job_failed": "Tiến trình xử lý thất bại. Hãy thử chạy lại.",
     "job_timeout": "Tiến trình chạy quá thời gian theo dõi.",
     # CV
+    "cv_not_indexed": "CV này chưa được lập chỉ mục nên chưa hỏi đáp được.",
     "cv_not_found": "Không tìm thấy CV. Có thể CV đã bị xóa.",
     "ingestion_unavailable": "Dịch vụ tiếp nhận CV chưa sẵn sàng.",
     "upload_failed": "Không tải lên được. Hãy thử lại.",
@@ -534,6 +535,13 @@ def ask_steps(question: str, session_id: str) -> Iterator[dict[str, Any]]:
             raise APIClientError("invalid_response")
         yield body["answer"]
     raise APIClientError("api_unreachable")
+
+
+def ask_person(cv_id: str, question: str) -> dict[str, Any]:
+    """F7.10 — Hỏi về một CV và nhận QAAnswer."""
+    return post_json(
+        f"/qa/cvs/{_segment(cv_id)}", {"question": question}, timeout=_SLOW_TIMEOUT
+    )
 
 
 def _stream_lines(path: str, payload: object) -> Iterator[str]:

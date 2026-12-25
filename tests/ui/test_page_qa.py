@@ -264,3 +264,55 @@ def test_t62_missing_source_cv(fake_api: FakeAPI, open_page: Open) -> None:
     # Ý của CV không đọc được bị ẩn, ý của CV khác vẫn còn.
     assert "Đóng gói" not in values(page.text)
     assert "“Containerized jobs with Docker”" in values(page.text)
+
+
+def _ask_person(page: AppTest, question: str) -> AppTest:
+    page.text_input[0].set_value(question)
+    button(page, "Hỏi").click().run()
+    assert_clean(page)
+    return page
+
+
+def test_f7_10_ask_about_the_open_cv(fake_api: FakeAPI, open_page: Open) -> None:
+    page = _ask(open_page(PAGE), "Ai biết Docker?")
+    assert not page.text_input
+    _pick(page, "confirmed", 0)
+    _ask_person(page, "Người này dùng Docker chưa?")
+    path = f"/qa/cvs/{data.CV01}"
+    assert fake_api.paths("POST")[-1] == path
+    assert "Người này dùng Python" in values(page.markdown)
+    # Trích dẫn nằm trong khung mở khi cần, không chen vào câu trả lời.
+    assert "Xem trong CV" in [box.label for box in page.expander]
+    assert "“Đóng gói và triển khai dịch vụ bằng Docker”" in values(page.text)
+
+    _ask_person(page, "Người này là nam hay nữ?")
+    assert "không lọc hay so sánh" in values(page.markdown)
+    # Câu hỏi về một người không lẫn vào lịch sử hỏi cả kho.
+    assert len(page.session_state["qa_history"]) == 1
+    assert len(page.session_state["qa_person"][data.CV01]) == 2
+
+    fake_api.fail("POST", path, 503, "llm_unavailable")
+    _ask_person(page, "Còn Kafka?")
+    assert "Mô hình ngôn ngữ chưa sẵn sàng" in values(page.error)
+    button(page, "Xóa lịch sử").click().run()
+    assert "qa_person" not in page.session_state
+
+
+def test_f7_10_two_parts_are_shown_and_unknown_quotes_are_not(
+    fake_api: FakeAPI, open_page: Open
+) -> None:
+    source = {"cv_id": data.CV01, "chunk_id": f"{data.CV01}#1"}
+    claim = {"text": "x", "quote": "Câu không có trong CV", "sources": [source]}
+    answer = "Điểm mạnh:\n- Giỏi <b>Python</b>\n\nĐiểm yếu:\n- Chưa thấy dẫn dắt nhóm"
+    fake_api.returns(
+        "POST",
+        f"/qa/cvs/{data.CV01}",
+        {"status": "answered", "answer": answer, "claims": [claim]},
+    )
+    page = _pick(_ask(open_page(PAGE), "Ai biết Docker?"), "confirmed", 0)
+    _ask_person(page, "Điểm mạnh và điểm yếu?")
+    shown = [item.value for item in page.markdown]
+    assert any(v.startswith("**Điểm mạnh**") and "\n- Giỏi" in v for v in shown)
+    assert any(v.startswith("**Điểm yếu**") for v in shown)
+    assert "<b>" not in "".join(shown)
+    assert "Câu không có trong CV" not in page_text(page)

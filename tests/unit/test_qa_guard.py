@@ -13,6 +13,7 @@ from core.qa.guard import (
     REFUSAL_ANSWER,
     classify_question,
     guard_filters,
+    guard_person_question,
     guard_question,
 )
 
@@ -146,3 +147,45 @@ def test_f7_5_answer_matches_schema_and_question_is_not_logged(
 )
 def test_f7_5_vietnamese_without_accents(question: str, reason: str | None) -> None:
     assert classify_question(question) == reason
+
+
+@pytest.mark.parametrize(
+    ("question", "reason"),
+    [
+        ("Người này bao nhiêu tuổi?", "age"),
+        ("How old is this person?", "age"),
+        ("When was she born?", "age"),
+        ("Anh ấy có mấy con?", "marital_status"),
+        ("Người này có con chưa?", "marital_status"),
+        ("Người này theo đạo gì?", "religion"),
+        ("Where is he from?", "hometown"),
+        ("Ứng viên này là người ở đâu?", "hometown"),
+        ("Is this candidate healthy?", "health"),
+        ("Người này trông thế nào?", "appearance"),
+        ("Tên người này là gì?", "name"),
+        ("What is their name?", "name"),
+        ("nguoi nay co con chua", "marital_status"),
+        ("ten nguoi nay la gi", "name"),
+    ],
+)
+def test_ac7_10_2_personal_questions_are_refused(question: str, reason: str) -> None:
+    answer = guard_person_question(question)
+    assert answer is not None and answer.refusal_reason == reason
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Người này từng dẫn dắt nhóm chưa?",
+        "Người này tốt nghiệp trường nào?",
+        "Tên công ty gần nhất là gì?",
+        "Tên các dự án của người này?",
+        "Người này có con số nào về kết quả công việc không?",
+        "How old is the system they maintained?",
+        "Where did they work before 2015?",
+        "Which hospitals did this person work in?",
+        "What are their strengths?",
+    ],
+)
+def test_f7_10_work_questions_are_allowed(question: str) -> None:
+    assert guard_person_question(question) is None

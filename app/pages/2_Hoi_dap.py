@@ -13,6 +13,7 @@ from app.client import APIClientError
 from app.components import run
 from app.components.candidate import highlight_html
 from app.components.common import guard, md, page_header, show_error
+from app.components.person import render_person_questions
 
 EXAMPLES = (
     "Ai có trên 3 năm Python và từng dùng Docker?",
@@ -96,7 +97,7 @@ def _picked(key: str, group: Sequence[Mapping[str, Any]]) -> list[Mapping[str, A
     return [group[row] for row in sorted(rows) if 0 <= row < len(group)]
 
 
-def _open_cv(match: Mapping[str, Any]) -> None:
+def _open_cv(turn: int, match: Mapping[str, Any]) -> None:
     """F7.7 — CV đã ẩn danh, tô sáng các trích dẫn làm bằng chứng."""
     text = _anon_text(str(match.get("cv_id")))
     if not text:
@@ -114,12 +115,15 @@ def _open_cv(match: Mapping[str, Any]) -> None:
             st.text(f"“{quote}”")
     with st.container(height=400, border=True):
         st.html(highlight_html(text, spans))
+    render_person_questions(str(match.get("cv_id")), text, str(turn))
 
 
 def _selection(turn: int, chosen: Sequence[Mapping[str, Any]]) -> None:
     """Việc làm được với các CV đã chọn: xem từng CV và tải danh sách."""
     if not chosen:
-        st.caption("Tích ô ở đầu dòng để mở CV hoặc tải danh sách đã chọn.")
+        st.caption(
+            "Tích ô ở đầu dòng để mở CV, hỏi về từng người, sàng lọc hoặc tải danh sách."
+        )
         return
     with st.container(border=True):
         st.markdown(f"**Đã chọn {len(chosen)} CV**")
@@ -146,7 +150,7 @@ def _selection(turn: int, chosen: Sequence[Mapping[str, Any]]) -> None:
         by_id = {str(match.get("cv_id")): match for match in chosen}
         cv_id = st.selectbox("Mở CV đã ẩn danh", list(by_id), key=f"qa_view_{turn}")
         if cv_id in by_id:
-            _open_cv(by_id[cv_id])
+            _open_cv(turn, by_id[cv_id])
 
 
 def _rows(matches: Sequence[Mapping[str, Any]]) -> list[dict[str, object]]:
@@ -281,7 +285,7 @@ def _preview(slot: DeltaGenerator, answer: Mapping[str, Any]) -> None:
 
 
 def _clear() -> None:
-    for key in ("qa_history", "qa_session", "qa_open", "qa_texts"):
+    for key in ("qa_history", "qa_session", "qa_open", "qa_texts", "qa_person"):
         st.session_state.pop(key, None)
 
 

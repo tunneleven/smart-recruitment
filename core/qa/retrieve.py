@@ -114,9 +114,10 @@ def eligible_cvs(
     return found
 
 
-def _rerank(
+def rerank_chunks(
     question: str, chunks: list[ContextChunk], model: CrossEncoder, batch_size: int
 ) -> list[ContextChunk]:
+    """F7.2, F7.10 — Xếp đoạn theo điểm cross-encoder, cao trước."""
     scores: list[float] = []
     try:
         for start in range(0, len(chunks), batch_size):
@@ -172,7 +173,7 @@ def retrieve_context(
             k=settings.rrf_k,
             weights=[*weights, settings.qa_skill_weight],
         )
-    ranked = _rerank(
+    ranked = rerank_chunks(
         question,
         [chunks[chunk_id] for chunk_id, _ in fused[: settings.qa_rerank_candidates]],
         reranker,

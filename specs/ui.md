@@ -31,6 +31,7 @@ Bố cục theo 5 bước của quy trình 5.1, dạng các khối mở/đóng:
 - `status=refused` hiện khung thông báo trung tính; `not_found` hiện "Không tìm thấy ứng viên phù hợp trong dữ liệu."
 - Danh sách quét hiện trước, chỉ để đọc, trong lúc AI kiểm tra (F7.9); người dùng thao tác khác hoặc AI lỗi thì danh sách vẫn còn kèm cảnh báo chưa kiểm tra xong.
 - Danh sách CV khớp (F7.7) cho tích chọn nhiều dòng. Các CV đã chọn: mở từng CV đã ẩn danh, bằng chứng được tô sáng; tải CSV (`cv_id`, `verdict`, `total_years`, `evidence`); "Sàng lọc các CV đã chọn" (tối đa 50) chuyển sang trang Sàng lọc và chỉ xếp hạng các CV đó. Chọn là việc của người dùng; hệ thống không tự chọn.
+- Dưới CV đang mở có ô "Hỏi về người này" (F7.10); câu trả lời là văn tự nhiên, trích dẫn nằm trong khung "Xem trong CV" đóng sẵn, các câu đã hỏi giữ theo từng CV trong phiên.
 - Gợi ý 3 câu hỏi mẫu khi trang trống.
 
 ## 4. Trang Gán nhãn (`3_Gan_nhan.py`) — UC09, UC10

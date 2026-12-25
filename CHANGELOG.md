@@ -106,3 +106,4 @@
 - F7.7: Trang Hỏi đáp cho tích chọn CV trong danh sách, mở CV đã ẩn danh với bằng chứng được tô sáng, và tải CSV các CV đã chọn.
 - F5.9, F7.7: Từ Hỏi đáp có thể chuyển các CV đã chọn sang Sàng lọc; `POST /screenings` nhận `cv_ids`, chấm đủ mọi CV được chọn hoặc báo lỗi, và lưu `selected_cvs`.
 - F7.9: `POST /qa/stream` và trang Hỏi đáp hiện danh sách quét ngay sau khi phân tích câu hỏi, không chờ AI đọc CV; AI lỗi giữa chừng thì danh sách vẫn còn.
+- F7.10: Hỏi riêng về một CV đã chọn trong Hỏi đáp (`POST /qa/cvs/{cv_id}`, prompt `qa_person@1`, `qa_person_review@1`): trả lời tự nhiên từ CV đã ẩn danh, điểm mạnh và điểm yếu thành hai phần, trích dẫn mở khi cần, từ chối câu hỏi về đặc điểm cá nhân.

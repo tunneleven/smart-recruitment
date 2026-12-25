@@ -38,6 +38,7 @@ _DEFAULTS = {
     "qa_max_context_tokens": 2000,
     "llm_num_ctx": 8192,
     "llm_timeout_seconds": 240,
+    "qa_person_max_tokens": 4500,
     "qa_judge_max_cvs": 40,
     "qa_judge_batch_size": 8,
     "qa_max_question_chars": 500,

@@ -9,6 +9,8 @@
 | P-RERANK | `rerank_v1.md` | F5.7 | `schemas/rerank_llm_output.schema.json` |
 | P-QA | `qa_v2.md` | F7.1, F7.3, F7.7 | `schemas/qa_answer.schema.json` |
 | P-QA | `qa_judge_v1.md` | F7.8 | `{"items": [{"n", "evidence_shows", "fits"}]}` |
+| P-QA | `qa_person_v1.md` | F7.10 | `{"evidence", "found", "answer"}` |
+| P-QA | `qa_person_review_v1.md` | F7.10 | `{"strengths", "weaknesses"}` |
 | P-QA | `qa_rewrite_v1.md` | F7.6 | `{"question": "..."}` |
 | P-SUMMARY | `summary_v1.md` | F6.4 | `{"summary": "..."}` |
 | (đánh giá) | `label_judge_v2.md` | F8.3, F8.5 | Nhãn cặp CV–JD do giám khảo LLM chấm |

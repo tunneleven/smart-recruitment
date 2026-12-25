@@ -1,4 +1,4 @@
-"""F7.1–F7.9 — Hỏi đáp trên kho CV; không log câu hỏi hay câu trả lời."""
+"""F7.1–F7.10 — Hỏi đáp trên kho CV; không log câu hỏi hay câu trả lời."""
 
 import json
 from collections.abc import Iterator
@@ -12,6 +12,7 @@ from api.errors import APIError
 from api.routers.system import get_db, get_reranker, get_settings
 from core.ingestion.pipeline import IngestionPipeline
 from core.qa.history import ConversationHistory
+from core.qa.person import ask_person
 from core.qa.pipeline import QADeps, QAError, ask, ask_steps
 from core.schemas import QAAnswer
 
@@ -22,7 +23,10 @@ _ERRORS = {
     "embedding_unavailable": "Model embedding không sẵn sàng.",
     "reranker_unavailable": "Model cross-encoder không sẵn sàng.",
     "llm_unavailable": "Model ngôn ngữ không sẵn sàng.",
+    "cv_not_found": "Không tìm thấy CV.",
+    "cv_not_indexed": "CV chưa được lập chỉ mục nên chưa hỏi đáp được.",
 }
+_STATUS = {"cv_not_found": 404, "cv_not_indexed": 409}
 
 
 class QARequest(BaseModel):
@@ -31,6 +35,13 @@ class QARequest(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
     question: str = Field(min_length=1, pattern=r"\S")
     session_id: str | None = Field(default=None, min_length=1, max_length=100)
+
+
+class PersonRequest(BaseModel):
+    """F7.10 — Payload của POST /qa/cvs/{cv_id}."""
+
+    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
+    question: str = Field(min_length=1, pattern=r"\S")
 
 
 def get_qa_deps(request: Request) -> QADeps:
@@ -56,7 +67,7 @@ def get_qa_deps(request: Request) -> QADeps:
     )
 
 
-def _check_length(payload: QARequest, deps: QADeps) -> None:
+def _check_length(payload: QARequest | PersonRequest, deps: QADeps) -> None:
     if len(payload.question) > deps.settings.qa_max_question_chars:
         raise APIError(422, "validation_error", "Câu hỏi quá dài.")
 
@@ -107,3 +118,19 @@ def stream_question(
     except QAError as error:
         raise APIError(503, error.code, _ERRORS[error.code]) from None
     return StreamingResponse(_lines(first, steps), media_type="application/x-ndjson")
+
+
+@router.post("/cvs/{cv_id}")
+def post_person_question(
+    cv_id: str,
+    payload: PersonRequest,
+    deps: Annotated[QADeps, Depends(get_qa_deps)],
+) -> dict[str, Any]:
+    """F7.10 — Hỏi về một CV; trả QAAnswer chỉ có nguồn từ CV đó."""
+    _check_length(payload, deps)
+    try:
+        answer = ask_person(cv_id, payload.question, deps=deps)
+    except QAError as error:
+        status = _STATUS.get(error.code, 503)
+        raise APIError(status, error.code, _ERRORS[error.code]) from None
+    return answer.model_dump(mode="json")

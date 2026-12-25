@@ -174,6 +174,7 @@ Lỗi: `jd_not_found`, `screening_not_found`, `candidate_not_found` (404); `jd_n
 |---|---|---|---|
 | POST | `/qa` | `{"question", "session_id"}` → QAAnswer | F7.1–F7.6 |
 | POST | `/qa/stream` | Cùng payload → các dòng JSON (`application/x-ndjson`) | F7.9 |
+| POST | `/qa/cvs/{cv_id}` | `{"question"}` → QAAnswer về riêng CV đó, không có `matches` | F7.10 |
 
 `question` bắt buộc, không rỗng, tối đa `QA_MAX_QUESTION_CHARS` (500) ký tự; `session_id` tùy chọn (1–100 ký tự). Trả `200` cho cả ba `status`: `answered`, `not_found`, `refused`.
 
@@ -190,6 +191,7 @@ Lỗi: `jd_not_found`, `screening_not_found`, `candidate_not_found` (404); `jd_n
  "scanned_cvs": 592, "refusal_reason": null, "prompt_version": "qa@2"}
 ```
 
+- `/qa/cvs/{cv_id}`: thêm lỗi `cv_not_found` (404) và `cv_not_indexed` (409).
 - `/qa/stream`: mỗi dòng `{"answer": QAAnswer}`; dòng đầu có thể là danh sách tạm với mọi `verdict` là `unchecked`, dòng `answer` cuối giống kết quả của `/qa`. Kết thúc bằng `{"done": true}`, hoặc `{"error": {"code", "message"}}` nếu lỗi giữa chừng. Lỗi trước dòng đầu trả mã HTTP như `/qa`. Thiếu dòng kết thúc nghĩa là kết nối bị ngắt.
 - `answer` và `candidates` do hệ thống đặt từ các ý còn lại sau F7.4; câu chữ tự do của model không được trả ra.
 - `quote` là đoạn nguyên văn đã xác minh trong chunk nguồn; ý không có trích dẫn kiểm được bị bỏ (F7.4).

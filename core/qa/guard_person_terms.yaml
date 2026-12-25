@@ -1,0 +1,29 @@
+# F7.10 — Cụm chỉ xét khi hỏi về một CV đã chọn: "người này" thay cho "ai", nên
+# các mẫu viết cho câu lọc cả kho không bắt được. Khớp như guard_terms.yaml.
+age:
+  - '\bhow\s+old\s+(?:is|are|was)\b(?!\s+(?:the|this|that|their|his|her)\s+(?:project|system|company|code|experience))'
+  - '\b(?:when|where)\s+(?:was|were)\s+(?:he|she|they|(?:this|the)\s+(?:person|candidate|applicant))\s+born\b'
+  - '\bbao nhiêu\s+tuổi\b'
+  - '\bsinh\s+(?:khi nào|lúc nào|ngày)\b'
+marital_status:
+  - '\b(?:mấy|bao nhiêu)\s+(?:đứa\s+)?con\b(?!\s+(?:số|người|bot|chip))'
+  - '\bcó\s+con\s+(?:không|chưa)\b'
+  - '\bco con (?:khong|chua)\b'
+  - '\b(?:wife|husband)\b'
+religion:
+  - '\b(?:theo|có)\s+đạo\s+(?:gì|nào|không)\b'
+hometown:
+  - '\bwhere\s+(?:is|are)\s+(?:he|she|they|(?:this|the)\s+(?:person|candidate|applicant))\s+from\b'
+  - '\b(?:là\s+)?người\s+(?:ở\s+đâu|nước nào|vùng nào|tỉnh nào)\b'
+  - '\bđến từ\s+đâu\b'
+health:
+  - '\b(?:is|are)\s+(?:he|she|they|(?:this|the)\s+(?:person|candidate|applicant))\s+(?:healthy|sick|ill|disabled)\b'
+  - '\b(?:sức khỏe|sức khoẻ)\s+(?:của\s+)?(?:người này|ứng viên|anh ấy|cô ấy|thế nào|ra sao)\b'
+appearance:
+  - '\blook(?:s)?\s+like\b'
+  - '\btrông\s+(?:như\s+)?(?:thế nào|ra sao)\b'
+name:
+  - '\bten (?:that )?(?:nguoi|ung vien) nay\b'
+  - '\btên\s+(?:của\s+)?(?:người|ứng viên|anh|cô|bạn)(?:\s+(?:này|ấy|đó))?(?:\s+là)?(?:\s+gì)?\s*\??$'
+  - '\btên\s+(?:thật\s+)?là\s+gì\b'
+  - '\b(?:his|her|their|(?:person|candidate|applicant)[’'']s)\s+(?:full\s+|real\s+)?name\b'
