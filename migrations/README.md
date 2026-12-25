@@ -18,7 +18,7 @@ Mỗi tệp có `alembic_version` riêng. Hoàn tác về ban đầu (xóa bản
 
 `0003_app` thêm `job_description.provenance` (T43). Version cũ giữ SQL `NULL` và không được `prepare_jds` tái sử dụng; hạ về `0002_app` bỏ provenance đã lưu.
 
-`0007_app_qa_sessions` thêm `qa_session` và `qa_turn` (F7.11); hạ về `0006_app_cv_ocr` xóa lịch sử hỏi đáp.
+`0007_app_qa_sessions` thêm `qa_session` và `qa_turn` (F7.11); hạ về `0006_app_cv_ocr` xóa lịch sử hỏi đáp. `0008_app_qa_rating` thêm `qa_turn.rating` (F7.12).
 
 T03 chỉ hỗ trợ URL SQLite trỏ trực tiếp tới tệp (`sqlite` hoặc `sqlite+pysqlite`); không nhận `file:`/SQLite URI, URL bộ nhớ hoặc backend khác qua đường cấu hình trên đĩa. Đường dẫn được chuẩn hóa và so sánh cả đích symlink và inode của tệp hiện có để từ chối hardlink. Kiểm thử trong bộ nhớ dùng `create_memory_session_factories()` với hai engine riêng. Không dùng các phiên bộ nhớ đồng thời.
 

@@ -153,3 +153,14 @@ def test_ac7_11_7_answer_survives_a_database_without_the_tables(client, env) -> 
     QATurn.__table__.drop(env.db.app_engine)
     response = client.post(_URL, json=_ASK)
     assert response.status_code == 200 and response.json()["status"] == "answered"
+
+
+def test_ac7_12_1_rating_is_saved_and_can_be_removed(client) -> None:
+    client.post(_URL, json=_ASK)
+    url = f"{_URL}/sessions/s1/turns/{_turns(client)[0]['turn_id']}/rating"
+    for rating in ("good", "bad", None):
+        assert client.put(url, json={"rating": rating}).status_code == 204
+        assert _turns(client)[0]["rating"] == rating
+    assert client.put(url, json={"rating": "great"}).status_code == 422
+    other = url.replace("/s1/", "/s2/")
+    assert client.put(other, json={"rating": "good"}).status_code == 404

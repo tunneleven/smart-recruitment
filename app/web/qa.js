@@ -10,6 +10,8 @@ const QUICK = { 'Strengths and weaknesses': 'What are the strengths and weakness
 const GROUPS = { estimated: 'By years of experience', confirmed: 'Good match', also: 'Possibly related', unchecked: 'Not checked closely', mentioned: 'Only mentioned' };
 const ICON = {
   plus: 'M12 5v14M5 12h14', edit: 'M5 19h3L18.5 8.5l-3-3L5 16zM13.5 7.5l3 3', trash: 'M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12', close: 'M6 6l12 12M18 6L6 18', left: 'M14 6l-6 6 6 6', right: 'M10 6l6 6-6 6',
+  good: 'M7 11v9H4v-9zM7 11l4-7c1.7 0 2.5 1.1 2.2 2.6L12.5 10H18a2 2 0 0 1 2 2.3l-1 6A2 2 0 0 1 17 20H7', bad: 'M17 13V4h3v9zM17 13l-4 7c-1.7 0-2.5-1.1-2.2-2.6L11.5 14H6a2 2 0 0 1-2-2.3l1-6A2 2 0 0 1 7 4h10',
+  redo: 'M19 12a7 7 0 1 1-2.2-5.1M17.5 3v4.5H13', copy: 'M9 9h10v11H9zM15 9V4H5v11h4', check: 'M5 12.5l4.5 4.5L19 7.5',
 };
 const icon = n => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[n]}"/></svg>`;
 const ib = (id, act, name, label, v = '', off = false) => `<button class="ib" type="button"${id ? ` id="${id}"` : ''} data-act="${act}" data-v="${esc(v)}" aria-label="${esc(label)}" title="${esc(label)}"${off ? ' disabled' : ''}>${icon(name)}</button>`;
@@ -55,7 +57,7 @@ async function take(t, a) {
 }
 const PHASE = { running: 'scan', done: 'done', failed: 'lost' };
 async function fromServer(row) {
-  const t = { key: ++keys, id: row.turn_id, question: row.question, cv: row.cv_id, answer: null, phase: PHASE[row.status] || 'lost', error: row.status === 'failed' ? 'This answer was not finished.' : '', t0: Date.parse(row.created_at) };
+  const t = { key: ++keys, id: row.turn_id, question: row.question, cv: row.cv_id, answer: null, rating: row.rating || null, phase: PHASE[row.status] || 'lost', error: row.status === 'failed' ? 'This answer was not finished.' : '', t0: Date.parse(row.created_at) };
   if (row.answer) await take(t, row.answer); else if (t.phase === 'scan') t.phase = 'wait';
   return t;
 }
@@ -129,16 +131,21 @@ function prose(t) {
   for (const l of String(t || '').split('\n').map(x => x.trim()).filter(Boolean)) if (l.startsWith('- ')) items.push(l.slice(2)); else { flush(); html += l.endsWith(':') ? `<h4>${esc(l.slice(0, -1))}</h4>` : `<p>${esc(l)}</p>`; }
   flush(); return html;
 }
+/** F7.12 — Dãy nút dưới câu trả lời: đánh giá, hỏi lại, sao chép. */
+function actions(t, extra = '') {
+  const rate = (v, label) => `<button class="ib" type="button" id="${v}-${t.key}" data-act="rate" data-t="${t.key}" data-v="${v}" aria-pressed="${t.rating === v}" aria-label="${label}" title="${label}">${icon(v)}</button>`;
+  return `<div class="acts">${t.id ? rate('good', 'Good answer') + rate('bad', 'Bad answer') : ''}${ib(`redo-${t.key}`, 'redo', 'redo', 'Ask again', t.key)}${ib(`copy-${t.key}`, 'copy', t.copied ? 'check' : 'copy', t.copied ? 'Copied' : 'Copy answer', t.key)}${extra}</div>`;
+}
 function reply(t) {
   const a = t.answer, where = t.cv ? 'Reading the CV…' : t.phase === 'scan' ? 'Checking each person closely…' : 'Searching the CV library…';
   const status = busy(t) ? `<p class="mute" role="status">${dots}${where} <span data-sec="${t.key}">${wait(t)}</span> s${t.phase === 'scan' && !t.cv ? '. You can open CVs now.' : ''}</p>` : '';
   const trouble = t.phase === 'lost' ? `<p class="note">${esc(t.error || 'Stopped.')} ${a && !t.cv ? 'Not everyone below was checked closely.' : ''} <button class="link" id="again-${t.key}" data-act="again" data-v="${t.key}">Ask again</button></p>` : '';
   if (!a) return status + trouble;
-  if (a.status === 'refused') return `<div class="note"><b>This question cannot be answered.</b> ${esc(plain(a.answer))}</div>`;
-  const copy = t.phase === 'done' ? `<button class="link small" id="copy-${t.key}" data-act="copy" data-v="${t.key}">Copy answer</button>` : '';
-  if (t.cv) return t.dropped ? hiddenAnswer : `${prose(plain(a.answer))}${a.claims.length ? `<details id="d-${t.key}"${t.wide ? ' open' : ''}><summary data-more="${t.key}">See in the CV</summary>${[...new Set(a.claims.map(c => c.quote))].map((q, i) => `<button class="qt" id="q-${t.key}-${i}" data-act="quote" data-t="${t.key}" data-v="${i}"><q>${esc(q)}</q></button>`).join('')}</details>` : ''}<div class="acts">${copy}</div>`;
+  const acts = extra => t.phase === 'done' ? actions(t, extra) : '';
+  if (a.status === 'refused') return `<div class="note"><b>This question cannot be answered.</b> ${esc(plain(a.answer))}</div>${acts()}`;
+  if (t.cv) return t.dropped ? hiddenAnswer : `${prose(plain(a.answer))}${a.claims.length ? `<details id="d-${t.key}"${t.wide ? ' open' : ''}><summary data-more="${t.key}">See in the CV</summary>${[...new Set(a.claims.map(c => c.quote))].map((q, i) => `<button class="qt" id="q-${t.key}-${i}" data-act="quote" data-t="${t.key}" data-v="${i}"><q>${esc(q)}</q></button>`).join('')}</details>` : ''}${acts()}`;
   const all = people(t);
-  return `${t.dropped && !all.length ? hiddenAnswer : `<p class="lead">${esc(plain(a.answer))}</p>`}${status}${trouble}${Object.keys(GROUPS).map(g => group(t, g, all)).join('')}${t.phase === 'done' ? `<div class="acts">${copy}${typeof a.scanned_cvs === 'number' ? `<span class="mute small">Searched ${many(a.scanned_cvs, 'CV')}</span>` : ''}</div>` : ''}`;
+  return `${t.dropped && !all.length ? hiddenAnswer : `<p class="lead">${esc(plain(a.answer))}</p>`}${status}${trouble}${Object.keys(GROUPS).map(g => group(t, g, all)).join('')}${acts(typeof a.scanned_cvs === 'number' ? `<span class="mute small">Searched ${many(a.scanned_cvs, 'CV')}</span>` : '')}`;
 }
 const hiddenAnswer = '<p class="note">The quotes could not be matched with the source CVs, so the answer is hidden. Please ask again.</p>';
 function bubble(t) {
@@ -231,6 +238,8 @@ async function ask(question, cv = null) {
     }
     t.phase = t.answer && (cv || !ctl.signal.aborted) ? 'done' : 'lost';
   } catch (e) { t.phase = 'lost'; t.error = ctl.signal.aborted ? '' : problem(e); }
+  // Câu hỏi về một người trả thẳng câu trả lời, nên lấy mã lượt từ cuộc chat đã lưu để đánh giá được.
+  if (t.phase === 'done' && !t.id) try { t.id = (await api.chat(c.id)).turns.findLast(x => x.question === question && x.cv_id === cv).turn_id; } catch { /* lượt không lưu được: không có nút đánh giá */ }
   if (LIVE.ctl === ctl) Object.assign(LIVE, { ctl: null, chat: null });
   if (S.chat === c) update(); else { composer(); if (open.has(c.id)) toast(`The answer in “${clip(c.title, 40)}” is ready.`); }
 }
@@ -287,9 +296,15 @@ const ACT = {
   quoteStep: v => { const rows = evidence(), i = rows.findIndex(r => r.quote === S.quote); S.quote = rows[(i + +v + rows.length) % rows.length].quote; paintCv(true); },
   req: v => { S.quote = evidence()[+v.slice(1)].quote; paintCv(); },
   saveCv: async () => { const id = S.cv, t = await text(id); if (t) download(new Blob([t], { type: 'text/plain' }), `${id}.txt`); else toast('This CV could not be downloaded.'); },
+  rate: async (v, b) => {
+    const t = byKey(b.dataset.t), c = S.chat, old = t.rating; t.rating = old === v ? null : v; draw();
+    try { await api.rateTurn(c.id, t.id, t.rating); } catch (e) { t.rating = old; if (S.chat === c) draw(); throw e; }
+  },
+  // Câu trả lời cũ được giữ; câu mới nằm ở cuối cuộc chat.
+  redo: v => { if (LIVE.ctl) { toast('Wait for the current answer to finish.'); return undefined; } const t = byKey(v); return ask(t.question, t.cv); },
   copy: async v => {
     const t = byKey(v), lines = people(t).filter(m => m.group !== 'mentioned').map(m => `- ${called(m.cv_id)} (${m.cv_id}): ${m.line || m.quotes[0] || ''}`);
-    try { await navigator.clipboard.writeText([plain(t.answer.answer), ...lines].join('\n')); toast('Answer copied.'); } catch { toast('The browser did not allow copying.'); }
+    try { await navigator.clipboard.writeText([plain(t.answer.answer), ...lines].join('\n')); t.copied = true; draw(); setTimeout(() => { t.copied = false; draw(); }, 1500); } catch { toast('The browser did not allow copying.'); }
   },
   screen: () => { location.href = `../screening/?cv_ids=${S.chat.picked.join(',')}`; },
   csv: () => download(new Blob([csv(['cv_id', 'verdict', 'total_years', 'evidence'], S.chat.picked.map(id => { const { m, row } = latest(id); return row ? [id, row.verdict, row.total_years, (row.evidence || []).map(e => e.quote).join(' | ')] : [id, '', m ? m.years : (S.people[id] || {}).total_years, m ? m.quotes.join(' | ') : '']; }))], { type: 'text/csv' }), 'selected_cvs.csv'),

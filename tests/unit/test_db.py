@@ -443,7 +443,7 @@ def test_disk_migrations(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
         with db.app_sessions() as session:
             assert (
                 session.scalar(text("SELECT version_num FROM alembic_version"))
-                == "0007_app_qa_sessions"
+                == "0008_app_qa_rating"
             )
             assert session.get_one(CandidateCV, CV_ID).anon_text == "Python"
         with db.pii_sessions() as session:

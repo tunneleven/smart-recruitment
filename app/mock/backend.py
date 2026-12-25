@@ -579,6 +579,7 @@ def _save_turn(
             "question": body["question"],
             "status": "done",
             "answer": answer,
+            "rating": None,
             "created_at": now,
         }
     )
@@ -594,6 +595,13 @@ def _chat_route(method: str, parts: list[str], params: Any, json: Any) -> Any:
         raise _MockError(404, "qa_session_not_found")
     if method == "DELETE":
         del STATE.chats[parts[0]]
+        return 204, None
+    if method == "PUT" and len(parts) == 4:
+        turn_id = int(parts[2])
+        turns = STATE.chats[parts[0]]["turns"]
+        for turn in turns:
+            if turn["turn_id"] == turn_id:
+                turn["rating"] = json["rating"]
         return 204, None
     if method == "PUT":
         STATE.chats[parts[0]]["title"] = json["title"]

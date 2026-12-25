@@ -190,6 +190,7 @@ def read_session(sessions: sessionmaker[Session], session_id: str) -> dict[str, 
                     "question": turn.question,
                     "status": turn.status,
                     "answer": turn.answer,
+                    "rating": turn.rating,
                     "created_at": turn.created_at.isoformat(),
                 }
                 for turn in turns
@@ -216,6 +217,17 @@ def delete_session(sessions: sessionmaker[Session], session_id: str) -> None:
             raise SessionNotFoundError(session_id)
         session.execute(delete(QATurn).where(QATurn.session_id == session_id))
         session.delete(row)
+
+
+def rate_turn(
+    sessions: sessionmaker[Session], session_id: str, turn_id: int, rating: str | None
+) -> None:
+    """F7.12 — Đánh giá một câu trả lời; None là bỏ đánh giá."""
+    with sessions.begin() as session:
+        turn = session.get(QATurn, turn_id)
+        if turn is None or turn.session_id != session_id:
+            raise SessionNotFoundError(session_id)
+        turn.rating = rating
 
 
 def _without(answer: dict[str, Any], cv_id: str) -> dict[str, Any]:

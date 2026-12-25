@@ -17,7 +17,7 @@ Bản chốt ngày 25/12/2026. Khi tài liệu khác ghi khác file này, theo f
 | M4 Phân tích JD | F4.1–F4.6 (F4.5: một truy vấn cho mỗi yêu cầu, kèm tên chuẩn và bí danh kỹ năng) |
 | M5 Truy xuất, xếp hạng | F5.1–F5.11 |
 | M6 Giải thích | F6.1–F6.6 |
-| M7 Hỏi đáp | F7.1–F7.11 |
+| M7 Hỏi đáp | F7.1–F7.12 |
 | M8 Gán nhãn | F8.1–F8.6 |
 | M9 Đánh giá | F9.1–F9.6, F9.8 |
 | M10 Quản trị | F10.1–F10.5 |

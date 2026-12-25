@@ -86,6 +86,15 @@ def test_web_qa_on_real_api(tab: Any, tmp_path: Path) -> None:
         _idle(page)
         shot(page, "hd-2-danh-sach")
 
+        # F7.12: đánh giá được lưu, hỏi lại giữ câu cũ
+        page.get_by_label("Good answer").click()
+        page.locator('[id^=good-][aria-pressed="true"]').wait_for()
+        page.get_by_label("Ask again").click()
+        page.locator(".t").nth(1).locator(".ppl li").first.wait_for()
+        _idle(page)
+        assert page.get_by_label("Good answer").count() == 2
+        assert page.locator('[id^=good-][aria-pressed="true"]').count() == 1
+
         # Mở một người: CV ở bên cạnh, ô hỏi chuyển sang người đó
         page.locator(".ppl .link").first.click()
         page.locator(".cv mark.cur").first.wait_for()
@@ -118,7 +127,8 @@ def test_web_qa_on_real_api(tab: Any, tmp_path: Path) -> None:
         page.goto(url)
         _chat(page, first)
         page.locator(".ppl li").first.wait_for()
-        assert page.locator(".t").count() == 4
+        assert page.locator(".t").count() == 5
+        assert page.locator('[id^=good-][aria-pressed="true"]').count() == 1
         assert page.get_by_text("This answer was not finished.").count() == 1
 
         # Chọn người rồi sang Sàng lọc (F5.9), quay lại vẫn còn

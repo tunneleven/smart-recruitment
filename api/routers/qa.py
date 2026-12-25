@@ -1,8 +1,8 @@
-"""F7.1–F7.11 — Hỏi đáp trên kho CV; không log câu hỏi hay câu trả lời."""
+"""F7.1–F7.12 — Hỏi đáp trên kho CV; không log câu hỏi hay câu trả lời."""
 
 import json
 from collections.abc import Iterator
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import StreamingResponse
@@ -20,6 +20,7 @@ from core.qa.sessions import (
     TurnWriter,
     delete_session,
     list_sessions,
+    rate_turn,
     read_session,
     rename_session,
     restore_history,
@@ -62,6 +63,13 @@ class RenameRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
     title: str = Field(min_length=1, max_length=120, pattern=r"\S")
+
+
+class RatingRequest(BaseModel):
+    """F7.12 — Payload của PUT .../turns/{turn_id}/rating; null là bỏ đánh giá."""
+
+    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
+    rating: Literal["good", "bad"] | None
 
 
 def get_qa_deps(request: Request) -> QADeps:
@@ -189,6 +197,17 @@ def put_session(request: Request, session_id: str, payload: RenameRequest) -> No
     """F7.11 — Đổi tên một cuộc hỏi đáp."""
     try:
         rename_session(get_db(request).app_sessions, session_id, payload.title)
+    except SessionNotFoundError:
+        raise _missing() from None
+
+
+@router.put("/sessions/{session_id}/turns/{turn_id}/rating", status_code=204)
+def put_rating(
+    request: Request, session_id: str, turn_id: int, payload: RatingRequest
+) -> None:
+    """F7.12 — Lưu đánh giá của người dùng cho một câu trả lời."""
+    try:
+        rate_turn(get_db(request).app_sessions, session_id, turn_id, payload.rating)
     except SessionNotFoundError:
         raise _missing() from None
 

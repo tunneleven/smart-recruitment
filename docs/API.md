@@ -182,8 +182,9 @@ Lỗi: `jd_not_found`, `screening_not_found`, `candidate_not_found` (404); `jd_n
 | POST | `/qa/stream` | Cùng payload → các dòng JSON (`application/x-ndjson`) | F7.9 |
 | POST | `/qa/cvs/{cv_id}` | `{"question", "session_id"}` → QAAnswer về riêng CV đó, không có `matches` | F7.10 |
 | GET | `/qa/sessions` | Các cuộc đã lưu, mới dùng nhất trước: `{"items": [{"session_id", "title", "created_at", "updated_at", "turns"}], "total"}`; `limit`, `offset` | F7.11 |
-| GET | `/qa/sessions/{session_id}` | Một cuộc; `turns` là danh sách `{"turn_id", "cv_id", "question", "status", "answer", "created_at"}` | F7.11 |
+| GET | `/qa/sessions/{session_id}` | Một cuộc; `turns` là danh sách `{"turn_id", "cv_id", "question", "status", "answer", "rating", "created_at"}` | F7.11 |
 | PUT | `/qa/sessions/{session_id}` | `{"title"}` → 204 | F7.11 |
+| PUT | `/qa/sessions/{session_id}/turns/{turn_id}/rating` | `{"rating": "good" \| "bad" \| null}` → 204 | F7.12 |
 | DELETE | `/qa/sessions/{session_id}` | Xóa cuộc và mọi lượt → 204 | F7.11 |
 
 `question` bắt buộc, không rỗng, tối đa `QA_MAX_QUESTION_CHARS` (500) ký tự; `session_id` tùy chọn (1–100 ký tự). Trả `200` cho cả ba `status`: `answered`, `not_found`, `refused`.

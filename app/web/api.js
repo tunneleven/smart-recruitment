@@ -98,6 +98,7 @@ export const api = {
   chats: () => all('/qa/sessions'),
   chat: id => call('GET', `/qa/sessions/${seg(id)}`),
   renameChat: (id, title) => send('PUT', `/qa/sessions/${seg(id)}`, { json: { title } }),
+  rateTurn: (id, turn, rating) => send('PUT', `/qa/sessions/${seg(id)}/turns/${turn}/rating`, { json: { rating } }),
   removeChat: id => send('DELETE', `/qa/sessions/${seg(id)}`),
   pairs: params => call('GET', '/labeling/pairs', { params }),
   agreement: () => call('GET', '/labeling/agreement'),

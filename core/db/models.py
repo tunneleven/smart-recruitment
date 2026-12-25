@@ -419,3 +419,5 @@ class QATurn(Base):
     # Theo schemas/qa_answer.schema.json; trống khi chưa có danh sách tạm.
     answer: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
     created_at: Mapped[datetime] = mapped_column(_UTCDateTime(), default=_utc_now)
+    # F7.12: good, bad; NULL là chưa đánh giá.
+    rating: Mapped[str | None]

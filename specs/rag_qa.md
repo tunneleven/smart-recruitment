@@ -1,6 +1,6 @@
 # Spec M7 — Hỏi đáp trên kho CV (RAG Q&A)
 
-- **Chức năng:** F7.1–F7.11
+- **Chức năng:** F7.1–F7.12
 - **Use case:** UC08
 - **Phụ trách:** Tú
 - **Thư mục code:** `core/qa/`
@@ -85,6 +85,10 @@ def ask(question: str, session_id: str | None = None) -> QAAnswer: ...
 - **Cách làm:** yêu cầu có `session_id` thì câu hỏi và `QAAnswer` được lưu vào `qa_session`, `qa_turn` của CSDL chính (`core/qa/sessions.py`); câu hỏi riêng về một CV (F7.10) nằm cùng cuộc, có `cv_id`. Mở lại chỉ đọc CSDL. Danh sách tạm (F7.9) được lưu trước khi chờ model, và việc trả lời chạy tiếp khi người dùng rời trang. Hỏi tiếp một cuộc cũ thì F7.6 nạp lại các câu trước từ CSDL.
 - **Giới hạn:** ai mở được ứng dụng đều thấy mọi cuộc (hệ thống chưa có tài khoản). Câu hỏi lưu nguyên văn, không ẩn danh; không ghi vào log.
 - **AC:** AC7.11.1 Cuộc đã lưu mở lại được ở tiến trình khác, không gọi model; yêu cầu không có `session_id` thì không lưu. AC7.11.2 Ngừng đọc sau danh sách tạm thì câu trả lời đầy đủ vẫn được lưu. AC7.11.3 Lượt lỗi, hoặc đang chạy khi API tắt, có `status=failed`; hỏi lại đúng câu đó thì thay lượt lỗi. AC7.11.4 Câu hỏi về một CV nằm trong cùng cuộc, kèm `cv_id`. AC7.11.5 Đổi tên, xóa; cuộc không tồn tại → 404 `qa_session_not_found`. AC7.11.6 Xóa một CV (F1.11) thì mọi trích dẫn, kết quả và câu hỏi về CV đó biến mất khỏi các cuộc đã lưu. AC7.11.7 Không ghi được CSDL thì câu trả lời vẫn được trả.
+
+### F7.12 — Đánh giá câu trả lời (P3)
+- **Cách làm:** mỗi lượt đã lưu nhận `good`, `bad` hoặc bỏ trống. Đánh giá chỉ được lưu, không làm thay đổi câu trả lời hay thứ hạng.
+- **AC:** AC7.12.1 Đánh giá còn nguyên khi mở lại cuộc; gửi `null` thì bỏ; giá trị khác bị từ chối (422); lượt không thuộc cuộc đó → 404.
 
 ## 4. Đánh giá
 
