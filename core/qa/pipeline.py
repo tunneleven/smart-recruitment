@@ -1,7 +1,6 @@
 """F7.1–F7.6 — Điều phối một lượt hỏi đáp; F7.5 luôn chạy trước mọi bước khác."""
 
-from collections import Counter
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -18,11 +17,18 @@ from core.qa.history import ConversationHistory, Turn, rewrite_question
 from core.qa.judge import judge_matches
 from core.qa.parse import parse_question
 from core.qa.retrieve import (
+    ContextChunk,
     RetrievalError,
     eligible_cvs,
     retrieve_context,
 )
 from core.qa.scan import list_by_years, scan_cvs
+from core.qa.wording import (
+    list_headline,
+    named_terms,
+    without_masks,
+    years_headline,
+)
 from core.schemas import QAAnswer, QAMatch
 from core.skills.taxonomy import SkillTaxonomy
 
@@ -50,26 +56,17 @@ class QADeps:
 
 
 def _with_matches(
-    answer: QAAnswer, matches: list[QAMatch], total: int, min_years: float | None
+    answer: QAAnswer,
+    question: str,
+    matches: list[QAMatch],
+    total: int,
+    min_years: float | None,
 ) -> QAAnswer:
     """F7.7, F7.8 — Thêm danh sách quét toàn kho và câu mở đầu theo kết quả thật."""
     update: dict[str, object] = {"matches": matches, "scanned_cvs": total}
-    count = Counter(match.verdict for match in matches)
-    if count["confirmed"] or count["unchecked"]:
+    if any(match.verdict in {"confirmed", "unchecked"} for match in matches):
         update["status"] = "answered"
-        scope = (
-            f" có tổng kinh nghiệm ước lượng từ {min_years:g} năm hoặc chưa rõ số năm"
-            if min_years is not None
-            else ""
-        )
-        parts = [
-            f"Đã quét {total} CV{scope}: {len(matches)} CV có nhắc tới đủ điều kiện"
-        ]
-        if count["confirmed"]:
-            parts.append(f"AI xác nhận {count['confirmed']} CV")
-        if count["unchecked"]:
-            parts.append(f"{count['unchecked']} CV chưa được AI kiểm tra")
-        update["answer"] = ", ".join(parts) + "."
+        update["answer"] = list_headline(question, matches, min_years)
     elif matches and not answer.claims:
         # Có nhắc tới nhưng không CV nào đáp ứng: vẫn trả danh sách để người dùng xem.
         update["status"] = "not_found"
@@ -77,23 +74,50 @@ def _with_matches(
     return answer.model_copy(update=update)
 
 
+def _one_line_each(
+    answer: QAAnswer, conditions: list[list[str]], chunks: Sequence[ContextChunk]
+) -> QAAnswer:
+    """F7.3 — Mỗi CV một ý, ưu tiên ý có trích dẫn nhắc đúng điều được hỏi.
+
+    Ý nêu công nghệ hay công ty không có trong đoạn của chính CV đó thì bỏ: model
+    nhỏ hay lẫn việc của ứng viên này sang ứng viên khác.
+    """
+    terms = [term.casefold() for group in conditions for term in group]
+    texts: dict[str, str] = {}
+    for chunk in chunks:
+        texts[chunk.cv_id] = f"{texts.get(chunk.cv_id, '')} {chunk.text.casefold()}"
+
+    def direct(quote: str | None) -> bool:
+        return any(term in (quote or "").casefold() for term in terms)
+
+    chosen: dict[str, Any] = {}
+    for claim in sorted(answer.claims, key=lambda item: not direct(item.quote)):
+        cv_id = claim.sources[0].cv_id
+        text = without_masks(claim.text)
+        own = texts.get(cv_id, "")
+        borrowed = any(
+            name.casefold() not in own
+            for name in named_terms(text)
+            if not name.startswith("cv_")
+        )
+        if text and not borrowed and cv_id not in chosen:
+            chosen[cv_id] = claim.model_copy(update={"text": text})
+    claims = list(chosen.values())
+    update: dict[str, object] = {"claims": claims, "candidates": list(chosen)}
+    if answer.claims and not claims:
+        update |= {"status": "not_found", "answer": NOT_FOUND_ANSWER}
+    return answer.model_copy(update=update)
+
+
 def _years_answer(
-    deps: QADeps, filters: Mapping[str, Any], prompt_version: str | None
+    deps: QADeps, question: str, filters: Mapping[str, Any], prompt_version: str | None
 ) -> QAAnswer:
     """F7.7 — Câu chỉ hỏi số năm: danh sách đầy đủ, không cần truy xuất hay LLM."""
     minimum = float(filters["min_total_years"])
     others = {key: value for key, value in filters.items() if key != "min_total_years"}
     eligible = eligible_cvs(deps.sessions, others)
     matches = list_by_years(eligible, minimum)
-    unknown = sum(match.total_years is None for match in matches)
-    text = NOT_FOUND_ANSWER
-    if matches:
-        text = (
-            f"Đã quét {len(eligible.years)} CV, chỉ lọc theo số năm, không xét điều "
-            f"kiện nào khác: {len(matches) - unknown} CV có tổng kinh nghiệm ước lượng "
-            f"từ {minimum:g} năm"
-        )
-        text += f", {unknown} CV chưa rõ số năm." if unknown else "."
+    text = years_headline(question, matches, minimum) if matches else NOT_FOUND_ANSWER
     return QAAnswer(
         status="answered" if matches else "not_found",
         answer=text,
@@ -147,7 +171,7 @@ def ask_steps(
         yield refusal
         return
     if parsed.years_only:
-        answer = _years_answer(deps, parsed.filters, parsed.prompt_version)
+        answer = _years_answer(deps, question, parsed.filters, parsed.prompt_version)
         if history is not None:
             assert session_id is not None
             history.add(session_id, Turn(question=question, candidates=[]))
@@ -170,7 +194,7 @@ def ask_steps(
                 candidates=[],
                 prompt_version=parsed.prompt_version,
             )
-            yield _with_matches(empty, found, total, minimum)
+            yield _with_matches(empty, question, found, total, minimum)
     # Truy vấn model tự thêm từ nhạy cảm thì bỏ, dùng câu hỏi đã qua F7.5.
     query = question if classify_question(parsed.query) else parsed.query
     try:
@@ -191,6 +215,7 @@ def ask_steps(
             taxonomy=deps.taxonomy,
             transport=deps.llm_transport,
         )
+        answer = _one_line_each(answer, parsed.conditions, chunks)
     except RetrievalError as error:
         raise QAError(error.code) from None
     except LLMError:
@@ -203,7 +228,7 @@ def ask_steps(
             settings=settings,
             transport=deps.llm_transport,
         )
-        answer = _with_matches(answer, matches, total, minimum)
+        answer = _with_matches(answer, question, matches, total, minimum)
     # Lượt bị từ chối không được lưu, để không kéo điều kiện đó sang lượt sau.
     if history is not None:
         assert session_id is not None

@@ -194,6 +194,11 @@ def _only_years(text: str, extra: frozenset[str] = frozenset()) -> bool:
     )
 
 
+def asks_only_years(question: str) -> bool:
+    """F7.7 — Câu hỏi không có từ nào ngoài số năm và cách hỏi."""
+    return _only_years(question, _ASKING_WORDS)
+
+
 def _raw_terms(filters: object, conditions: object) -> list[str]:
     """Mọi cụm model đưa ra, trước khi lọc, để biết câu hỏi có điều kiện khác không."""
     values = filters if isinstance(filters, dict) else {}
@@ -250,7 +255,7 @@ def parse_question(
     clean, raw = _filters(reply.filters, taxonomy, _cv_lang(question))
     if _UPPER_YEARS.search(question):
         clean.pop("min_total_years", None)
-    asks_years = _only_years(question, _ASKING_WORDS)
+    asks_years = asks_only_years(question)
     years_only = "min_total_years" in clean and (
         asks_years or all(map(_only_years, _raw_terms(reply.filters, reply.conditions)))
     )

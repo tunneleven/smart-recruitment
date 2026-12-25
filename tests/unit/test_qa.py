@@ -33,6 +33,8 @@ from core.qa.parse import parse_question
 from core.qa.pipeline import QADeps, QAError, ask, ask_steps
 from core.qa.retrieve import ContextChunk, eligible_cvs, retrieve_context
 from core.qa.scan import list_by_years
+from core.qa.wording import list_headline
+from core.schemas import QAMatch
 from core.skills.taxonomy import DEFAULT_SKILLS_PATH, SkillTaxonomy
 from tests.fakes import FakeCrossEncoder, FakeEmbedding, FakeLLM
 
@@ -339,7 +341,7 @@ def test_ac7_7_1_scan_lists_matches_the_model_did_not_mention(env) -> None:
     assert (answer.status, answer.claims) == ("answered", [])
     assert [match.cv_id for match in answer.matches or []] == [CV2]
     assert answer.scanned_cvs == 2
-    assert answer.answer.startswith("Đã quét 2 CV: 1 CV")
+    assert answer.answer == "Có 1 người có nhắc tới."
     _schema().validate(answer.model_dump(mode="json"))
 
 
@@ -358,7 +360,7 @@ def test_ac7_8_1_judge_splits_matches_and_keeps_everyone(env) -> None:
     answer = ask("Ai biết React hoặc Python?", deps=env.deps)
     verdicts = {match.cv_id: match.verdict for match in answer.matches or []}
     assert verdicts == {CV1: "confirmed", CV2: "mentioned"}
-    assert "2 CV có nhắc tới đủ điều kiện, AI xác nhận 1 CV" in answer.answer
+    assert answer.answer == "Có 1 người biết React hoặc Python."
     _schema().validate(answer.model_dump(mode="json"))
     # Chỉ anon_text được gửi đi.
     prompt = llm.calls[-1]
@@ -400,7 +402,7 @@ def test_ac7_2_4_unknown_years_stay_and_are_shown(env) -> None:
     answer = ask("Ai có 3 năm React hoặc Python?", deps=env.deps)
     years = {match.cv_id: match.total_years for match in answer.matches or []}
     assert years == {CV1: 5.0, CV2: None}
-    assert "ước lượng từ 3 năm hoặc chưa rõ số năm" in answer.answer
+    assert "Số năm là tổng kinh nghiệm" in answer.answer
     assert "hệ thống ước lượng: 5)" in llm.calls[-1].user
     _schema().validate(answer.model_dump(mode="json"))
 
@@ -416,7 +418,9 @@ def test_ac7_7_5_years_only_question_lists_everyone(env) -> None:
         (CV1, 10.0, "estimated"),
         (CV2, None, "estimated"),
     ]
-    assert "1 CV có tổng kinh nghiệm ước lượng từ 5 năm, 1 CV chưa rõ" in answer.answer
+    assert answer.answer.startswith(
+        "Có 1 người có từ 5 năm kinh nghiệm. 1 người chưa rõ"
+    )
     assert len(llm.calls) == 1
     _schema().validate(answer.model_dump(mode="json"))
 
@@ -466,7 +470,7 @@ def test_ac7_8_2_judge_failure_leaves_matches_unchecked(env) -> None:
     answer = ask("Ai biết Django?", deps=env.deps)
     assert answer.status == "answered"
     assert [match.verdict for match in answer.matches or []] == ["unchecked"]
-    assert "1 CV chưa được AI kiểm tra" in answer.answer
+    assert answer.answer == "Có 1 người có nhắc tới."
 
 
 def test_ac7_8_3_only_mentions_is_not_found_but_still_listed(env) -> None:
@@ -493,8 +497,7 @@ def test_f7_7_sensitive_terms_are_never_scanned(env) -> None:
 
 def test_f7_4_headline_does_not_claim_a_complete_list() -> None:
     answer = _check(_claim()).answer
-    assert "1 ứng viên trong các đoạn CV liên quan nhất" in answer
-    assert "chưa phải danh sách đầy đủ" in answer
+    assert "có thể còn người khác" in answer
 
 
 def test_f7_2_duplicate_and_unindexed_cvs_are_not_retrieved(env) -> None:
@@ -511,7 +514,7 @@ def test_ac7_3_1_answer_matches_the_schema(env) -> None:
     answer = ask(_QUESTION, deps=env.deps)
     body = answer.model_dump(mode="json")
     _schema().validate(body)
-    assert body["status"] == "answered" and body["prompt_version"] == "qa@2"
+    assert body["status"] == "answered" and body["prompt_version"] == "qa@3"
     assert body["candidates"] == [CV1]
     assert body["claims"][0]["sources"] == [{"cv_id": CV1, "chunk_id": f"{CV1}#1"}]
 
@@ -812,3 +815,56 @@ def test_f7_9_early_failure_and_refusal_match_qa(env) -> None:
         503,
         "reranker_unavailable",
     )
+
+
+def test_ac7_3_3_one_true_line_per_person(env) -> None:
+    second = _TEXTS[CV2][0]
+    env.deps.llm_transport = _llm(
+        _conditions_reply(["React", "Python"]),
+        _answer_reply(
+            _claim(text="Có làm fintech."),
+            _claim(text="Làm React tại công ty fintech."),
+            # Kubernetes không có trong CV này nên ý bị bỏ.
+            _claim(CV2, text="Dùng Kubernetes cùng Python.", quote=second),
+        ),
+    )
+    answer = ask(_QUESTION, deps=env.deps)
+    assert [claim.text for claim in answer.claims] == ["Có làm fintech."]
+    assert answer.candidates == [CV1]
+    # Người có ý bị bỏ vẫn nằm trong danh sách.
+    assert CV2 in {match.cv_id for match in answer.matches or []}
+
+
+@pytest.mark.parametrize(
+    ("question", "verdicts", "years", "expected"),
+    [
+        ("Ai biết Kafka?", "ccm", None, "Có 2 người biết Kafka."),
+        ("ứng viên nào từng dùng SAP", "c", None, "Có 1 người từng dùng SAP."),
+        ("Tìm người biết Kafka", "cc", None, "Có 2 người phù hợp."),
+        ("Who knows Kafka?", "ccu", None, "2 people fit. 1 more person mentions it."),
+        (
+            "Ai biết Kafka?",
+            "cuu",
+            None,
+            "Có 1 người biết Kafka. Còn 2 người có nhắc tới nhưng chưa được xem kỹ.",
+        ),
+        (
+            "Ai có 3 năm React?",
+            "c",
+            3.0,
+            (
+                "Có 1 người phù hợp. Số năm là tổng kinh nghiệm, không phải của "
+                "riêng một kỹ năng."
+            ),
+        ),
+    ],
+)
+def test_f7_8_headline_reads_naturally(
+    question: str, verdicts: str, years: float | None, expected: str
+) -> None:
+    names = {"c": "confirmed", "u": "unchecked", "m": "mentioned"}
+    matches = [
+        QAMatch.model_validate({"cv_id": "x", "evidence": [], "verdict": names[key]})
+        for key in verdicts
+    ]
+    assert list_headline(question, matches, years) == expected
