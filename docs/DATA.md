@@ -7,7 +7,7 @@ Thiết kế cần 3 loại dữ liệu: cặp CV–JD có nhãn để đánh gi
 | Mã | Nguồn | Ngôn ngữ | Nội dung | Vai trò |
 |---|---|---|---|---|
 | D1 | Hugging Face `cnamuangtoun/resume-job-description-fit` | Anh | Cặp CV–JD, nhãn 3 mức No Fit / Potential Fit / Good Fit, đã chia train/test | **Đánh giá chính** của bảng so sánh 4 phương pháp |
-| D2 | Hugging Face `Philseok/resume_fit_data` | Anh | Cặp CV–JD nhỏ, cùng 3 mức nhãn | Tập kiểm tra phụ (độ ổn định kết luận) |
+| D2 | Hugging Face `Philseok/resume_fit_data` | Anh | Cặp CV–JD nhỏ, cùng 3 mức nhãn | Không dùng (bỏ khỏi phạm vi ngày 25/12/2026) |
 | D3 | VietJobs (GitHub `VinNLP/VietJobs`, bản HF `dinhieufam/VietJobs`) | Việt | Khoảng 48.000 tin tuyển dụng từ TopCV, có ngành nghề, kỹ năng | Từ điển kỹ năng tiếng Việt; nguồn JD tiếng Việt cho tập nhóm và demo |
 | D4 | Agent sinh (D01, D03) | Việt (một phần Anh) | 15 JD CNTT từ D3, 93 CV giả lập do LLM sinh, 225–375 cặp có nhãn 0–3 do giám khảo LLM chấm | Đánh giá bổ trợ trên tiếng Việt; demo |
 
@@ -15,7 +15,7 @@ Số liệu D1, D2 lấy theo mô tả trên trang dữ liệu (D1: khoảng 8.0
 
 Tài liệu thiết kế đặt quy mô tập nhãn là 300–500 cặp; nếu ngân sách gọi API không đủ, tối thiểu 150–200 cặp vẫn chạy được bảng so sánh nhưng khoảng tin cậy sẽ rộng, ghi rõ trong báo cáo.
 
-> Nhãn của tập tiếng Việt D4, nhãn kỹ năng chuẩn, nhãn PII của CV giả lập và phần chấm giải thích đều do LLM sinh ra (theo quyết định của nhóm ngày 23/12/2026, không có bước gán tay hay chấm tay). Vì hệ thống được đánh giá cũng dùng LLM, kết quả trên các nhãn này có nguy cơ vòng lặp (circularity): giám khảo và hệ thống có thể cùng thiên lệch. Bộ dữ liệu công khai tiếng Anh với nhãn có sẵn (D1, D2) là thước đo chính; số liệu trên D4 chỉ là bổ trợ.
+> Nhãn của tập tiếng Việt D4, nhãn kỹ năng chuẩn, nhãn PII của CV giả lập và phần chấm giải thích đều do LLM sinh ra (theo quyết định của nhóm ngày 23/12/2026, không có bước gán tay hay chấm tay). Vì hệ thống được đánh giá cũng dùng LLM, kết quả trên các nhãn này có nguy cơ vòng lặp (circularity): giám khảo và hệ thống có thể cùng thiên lệch. Bộ dữ liệu công khai tiếng Anh với nhãn có sẵn (D1) là thước đo chính; số liệu trên D4 chỉ là bổ trợ.
 
 ## 2. Giấy phép và đạo đức
 
@@ -36,7 +36,7 @@ Tài liệu thiết kế đặt quy mô tập nhãn là 300–500 cặp; nếu n
 7. Mỗi JD trong tập đánh giá xếp hạng các CV có nhãn với JD đó (re-ranking theo JD). Bỏ JD có < 3 CV có nhãn hoặc không có CV `Good Fit` khỏi tính P@k/MRR (vẫn giữ cho nDCG nếu có gain > 0); ghi số JD bị bỏ.
 
 ### D2 — kiểm tra phụ
-Chỉ dùng làm tập test thứ hai với cấu hình đã chốt trên D1; không tinh chỉnh gì trên D2.
+Không dùng: bỏ khỏi phạm vi theo quyết định ngày 25/12/2026. Script tải và data card giữ lại, không nạp và không chạy đánh giá.
 
 ### D3 — từ điển kỹ năng và JD tiếng Việt
 1. Lọc tin thuộc nhóm ngành CNTT/phần mềm theo trường ngành nghề.

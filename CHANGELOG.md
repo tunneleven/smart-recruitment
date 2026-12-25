@@ -110,3 +110,4 @@
 - F6.4: Model chỉ viết điểm mạnh (`summary@2`); câu “Mới đạt một phần” và “Chưa thấy trong CV” do hệ thống ghi từ bảng điểm.
 - F10.1: `/health` và Home có thêm `ingestion`, báo khi máy chủ không nạp được CV.
 - T66: Test trình duyệt thử lại khi trang vẽ lại đúng lúc cuộn.
+- Phạm vi: đánh giá chính và lượt test cuối chỉ dùng D1 (bỏ D2, quyết định ngày 25/12/2026); `prepare_jds` chuẩn bị được JD test của D1.

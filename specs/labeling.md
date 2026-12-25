@@ -8,7 +8,7 @@
 
 ## 1. Mục đích
 
-Tạo nhãn mức phù hợp 0–3 cho các cặp CV–JD của tập tiếng Việt D4 bằng hai giám khảo LLM độc lập và một lượt phân xử, lưu vết đầy đủ, và chia tập không rò rỉ. Nhãn này là bổ trợ; thước đo chính là nhãn công khai của D1, D2.
+Tạo nhãn mức phù hợp 0–3 cho các cặp CV–JD của tập tiếng Việt D4 bằng hai giám khảo LLM độc lập và một lượt phân xử, lưu vết đầy đủ, và chia tập không rò rỉ. Nhãn này là bổ trợ; thước đo chính là nhãn công khai của D1.
 
 ## 2. Chức năng
 

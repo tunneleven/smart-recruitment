@@ -2,7 +2,7 @@
 
 Quyết định của nhóm (23/12/2026): **không có bước gán tay hay chấm tay**. Mọi nhãn do agent tạo bằng giám khảo LLM theo quy trình ở §6. Hướng dẫn chấm ở §1–§5 vẫn là chuẩn chung: nó được đưa nguyên văn vào prompt giám khảo `prompts/label_judge_v2.md`, nên sửa hướng dẫn thì phải tăng version prompt. Phần chức năng phần mềm ở `specs/labeling.md`.
 
-> **Cảnh báo bắt buộc trong báo cáo:** Nhãn của tập tiếng Việt D4, nhãn kỹ năng chuẩn, nhãn PII của CV giả lập và phần chấm giải thích đều do LLM sinh ra (theo quyết định của nhóm ngày 23/12/2026, không có bước gán tay hay chấm tay). Vì hệ thống được đánh giá cũng dùng LLM, kết quả trên các nhãn này có nguy cơ vòng lặp (circularity): giám khảo và hệ thống có thể cùng thiên lệch. Bộ dữ liệu công khai tiếng Anh với nhãn có sẵn (D1, D2) là thước đo chính; số liệu trên D4 chỉ là bổ trợ.
+> **Cảnh báo bắt buộc trong báo cáo:** Nhãn của tập tiếng Việt D4, nhãn kỹ năng chuẩn, nhãn PII của CV giả lập và phần chấm giải thích đều do LLM sinh ra (theo quyết định của nhóm ngày 23/12/2026, không có bước gán tay hay chấm tay). Vì hệ thống được đánh giá cũng dùng LLM, kết quả trên các nhãn này có nguy cơ vòng lặp (circularity): giám khảo và hệ thống có thể cùng thiên lệch. Bộ dữ liệu công khai tiếng Anh với nhãn có sẵn (D1) là thước đo chính; số liệu trên D4 chỉ là bổ trợ.
 
 > **Phạm vi (24/12/2026):** gán nhãn D4 thuộc phần bổ sung tiếng Việt (`docs/ROADMAP.md`), không chặn phần chính.
 
@@ -101,7 +101,7 @@ Trần ước tính dùng ở Q01 (`python -m core.llm.judges --check`) cộng c
 | Hiệu chỉnh giám khảo | D03 | 100 cặp × 2 giám khảo × 3 vòng |
 | Chấm pool D4 | D03 | P × 2 × 3 (lần đầu + 2 vòng) + P (phân xử); P = 15 JD × 25 = 375 (≤ 20 từ M-A ∪ M-B + 5 ngẫu nhiên) |
 | Chấm giải thích, phân loại lỗi | D05 | (50 + 20) × 2 + 70 (phân xử) |
-| M-D' (nếu bật ở Q01) | T55, T73 | `TOP_N_LLM` × số JD (val D1, D4 một cấu hình; test D1, D4, D2) × `LLM_RERANK_PERMUTATIONS` |
+| M-D' (nếu bật ở Q01) | T55, T73 | `TOP_N_LLM` × số JD (val D1, D4 một cấu hình; test D1, D4) × `LLM_RERANK_PERMUTATIONS` |
 | Nhãn kỹ năng (chỉ khi làm B13) | D04 | 25 × 2 + 25; tính riêng, không cộng vào trần của lộ trình chính |
 
 Token mỗi loại lượt gọi lấy từ `est_tokens_in`, `est_tokens_out` trong `eval/judges.yaml`. Khi sổ từ chối lượt gọi giữa chừng, agent dừng đợt đó, giữ kết quả đã có và báo; người nâng trần ở `.env` (ghi lý do vào `eval/judges.yaml`) rồi agent chạy tiếp từ chỗ dừng.
