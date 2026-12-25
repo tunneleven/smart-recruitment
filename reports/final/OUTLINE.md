@@ -16,6 +16,7 @@ Mẫu của giảng viên, nếu có, được ưu tiên hơn quy cách dưới 
 | Hình, bảng | Đánh số theo chương; "Bảng 3.1." đặt trên bảng, "Hình 3.1." đặt dưới hình; bảng qua trang lặp dòng tiêu đề; có câu giải thích vai trò trong bài |
 | Trích dẫn | [n], danh sách ở cuối |
 | Giọng văn | Trang trọng, câu đủ chủ vị, thuật ngữ nhất quán |
+| Xưng hô | "Nhóm" cho việc nhóm làm hoặc lựa chọn; "hệ thống" hoặc tên thành phần khi mô tả kỹ thuật; "nhà tuyển dụng", "ứng viên" cho người dùng; không dùng "tôi", "chúng tôi", "bạn". Khi thuyết trình: "nhóm em" |
 
 ### I. TÊN ĐỀ TÀI (2 trang)
 
@@ -24,8 +25,20 @@ Ghi đầy đủ tên đề tài ngay dưới tiêu đề.
 | Mục | Nội dung | Nguồn |
 |---|---|---|
 | 1.1 Bài toán và mục tiêu | Đọc CV thủ công chậm, khó giải thích; mục tiêu G1–G4 | `docs/PRD.md` §1–2 |
-| 1.2 Phạm vi | Loại CV nhận được, dữ liệu D1, model chạy cục bộ | `docs/DECISIONS.md` §1 |
+| 1.2 Phạm vi | Loại CV nhận được, dữ liệu D1, model chạy cục bộ; bảng nội dung mở rộng so với kế hoạch | `docs/DECISIONS.md` §1, bảng dưới đây |
 | 1.3 Phân công | Bảng: thành viên, công việc, đầu ra | `docs/ROADMAP.md` |
+
+Nội dung mở rộng so với kế hoạch dự án (dùng cho 1.2):
+
+| Phần | Kế hoạch | Đã triển khai |
+|---|---|---|
+| Phương pháp xếp hạng | Hai: TF-IDF, embedding | Bốn: thêm hybrid + cross-encoder và hybrid + cross-encoder + LLM |
+| Chỉ số | Precision@k, nDCG@k | Thêm MRR, Recall@20, độ trung thực trích dẫn, khoảng tin cậy và kiểm định |
+| Giải thích | Kỹ năng phù hợp, yêu cầu chưa thấy | Thêm điểm từng yêu cầu, trích dẫn đã xác minh, tô sáng trong CV, tóm tắt, so sánh ứng viên |
+| Phân tích JD | Nhập JD | Tách yêu cầu bằng LLM, nhà tuyển dụng duyệt, loại yêu cầu nhạy cảm |
+| Khai thác kho CV | (không nêu) | Hỏi đáp bằng ngôn ngữ tự nhiên trên kho CV và về từng CV |
+| Loại CV | PDF có lớp văn bản, DOCX | Thêm OCR cho CV dạng ảnh |
+| Quản trị | (không nêu) | Từ điển kỹ năng, phiên bản prompt, nhật ký, phản hồi, xuất CSV |
 
 ### II. CƠ SỞ LÝ THUYẾT VÀ CÔNG NGHỆ (5–6 trang)
 

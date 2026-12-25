@@ -4,7 +4,7 @@ File này dành cho người và coding agent (Claude Code, Codex, Cursor…) l�
 
 ## 1. Dự án là gì
 
-Ứng dụng nhận một JD và nhiều CV (PDF có lớp chữ, DOCX), trả về danh sách ứng viên xếp hạng kèm bằng chứng trích nguyên văn từ CV cho từng yêu cầu của JD, và cho phép hỏi đáp trên kho CV (RAG). Đề tài môn *Phát triển hệ thống thông minh*: "Xây dựng hệ thống hỗ trợ tuyển dụng thông minh dựa trên kỹ thuật xử lý ngôn ngữ tự nhiên".
+Ứng dụng nhận một JD và nhiều CV (PDF có lớp chữ, DOCX), trả về danh sách ứng viên xếp hạng kèm bằng chứng trích nguyên văn từ CV cho từng yêu cầu của JD, và cho phép hỏi đáp trên kho CV (RAG). Đề tài môn *Phát triển các hệ thống thông minh*: "Xây dựng hệ thống hỗ trợ tuyển dụng thông minh dựa trên kỹ thuật xử lý ngôn ngữ tự nhiên".
 
 Kết quả chính của đề tài là **bảng so sánh 4 phương pháp xếp hạng** (M-A TF-IDF, M-B embedding, M-C hybrid + cross-encoder, M-D hybrid + cross-encoder + LLM rubric) trên cùng tập validation của D1. Hệ thống chỉ hỗ trợ, **không bao giờ tự loại hay tự chọn ứng viên**.
 

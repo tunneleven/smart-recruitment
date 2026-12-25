@@ -6,7 +6,7 @@ Phạm vi đề tài là những gì mô tả dưới đây. Báo cáo viết v�
 
 ## 1. Đề tài
 
-- Môn: Phát triển hệ thống thông minh. Nhóm 3: Nguyễn Ngọc Tú (trưởng nhóm), Lê Việt Hưng, Vũ Công Cảnh. Phân công: `docs/ROADMAP.md`, mục "Phân công".
+- Môn: Phát triển các hệ thống thông minh. Nhóm 3: Nguyễn Ngọc Tú (trưởng nhóm), Lê Việt Hưng, Vũ Công Cảnh. Phân công: `docs/ROADMAP.md`, mục "Phân công".
 - Tên: Xây dựng hệ thống hỗ trợ tuyển dụng thông minh dựa trên kỹ thuật xử lý ngôn ngữ tự nhiên.
 - Hệ thống nhận một JD và nhiều CV (PDF có lớp chữ, DOCX), xếp hạng ứng viên kèm trích dẫn từ CV cho từng yêu cầu, và hỏi đáp trên kho CV. Người tuyển dụng ra quyết định; hệ thống không tự loại ứng viên.
 - Phạm vi và quyết định đã chốt: `docs/DECISIONS.md`. Use case: UC01–UC15 trong `docs/PRD.md`; trang và test của từng use case: `reports/demo/use_cases.md`.

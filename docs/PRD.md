@@ -1,6 +1,6 @@
 # PRD — Hệ thống hỗ trợ tuyển dụng thông minh (LLM + RAG)
 
-Nhóm 3 · Môn Phát triển hệ thống thông minh · Nguồn: tài liệu thiết kế hệ thống của nhóm.
+Nhóm 3 · Môn Phát triển các hệ thống thông minh · Nguồn: tài liệu thiết kế hệ thống của nhóm.
 
 ## 1. Bối cảnh và vấn đề
 
