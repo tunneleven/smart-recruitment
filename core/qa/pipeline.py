@@ -1,7 +1,9 @@
 """F7.1–F7.6 — Điều phối một lượt hỏi đáp; F7.5 luôn chạy trước mọi bước khác."""
 
 from collections import Counter
+from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Any
 
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -20,7 +22,7 @@ from core.qa.retrieve import (
     eligible_cvs,
     retrieve_context,
 )
-from core.qa.scan import scan_cvs
+from core.qa.scan import list_by_years, scan_cvs
 from core.schemas import QAAnswer, QAMatch
 from core.skills.taxonomy import SkillTaxonomy
 
@@ -75,6 +77,34 @@ def _with_matches(
     return answer.model_copy(update=update)
 
 
+def _years_answer(
+    deps: QADeps, filters: Mapping[str, Any], prompt_version: str | None
+) -> QAAnswer:
+    """F7.7 — Câu chỉ hỏi số năm: danh sách đầy đủ, không cần truy xuất hay LLM."""
+    minimum = float(filters["min_total_years"])
+    others = {key: value for key, value in filters.items() if key != "min_total_years"}
+    eligible = eligible_cvs(deps.sessions, others)
+    matches = list_by_years(eligible, minimum)
+    unknown = sum(match.total_years is None for match in matches)
+    text = NOT_FOUND_ANSWER
+    if matches:
+        text = (
+            f"Đã quét {len(eligible.years)} CV, chỉ lọc theo số năm, không xét điều "
+            f"kiện nào khác: {len(matches) - unknown} CV có tổng kinh nghiệm ước lượng "
+            f"từ {minimum:g} năm"
+        )
+        text += f", {unknown} CV chưa rõ số năm." if unknown else "."
+    return QAAnswer(
+        status="answered" if matches else "not_found",
+        answer=text,
+        claims=[],
+        candidates=[],
+        matches=matches,
+        scanned_cvs=len(eligible.years),
+        prompt_version=prompt_version,
+    )
+
+
 def ask(question: str, session_id: str | None = None, *, deps: QADeps) -> QAAnswer:
     """F7.1–F7.6 — Trả lời có nguồn, not_found hoặc refused."""
     if refusal := guard_question(question):
@@ -105,6 +135,12 @@ def ask(question: str, session_id: str | None = None, *, deps: QADeps) -> QAAnsw
     )
     if refusal := guard_filters(parsed.raw_filters):
         return refusal
+    if parsed.years_only:
+        answer = _years_answer(deps, parsed.filters, parsed.prompt_version)
+        if history is not None:
+            assert session_id is not None
+            history.add(session_id, Turn(question=question, candidates=[]))
+        return answer
     # Truy vấn model tự thêm từ nhạy cảm thì bỏ, dùng câu hỏi đã qua F7.5.
     query = question if classify_question(parsed.query) else parsed.query
     try:

@@ -1,0 +1,189 @@
+# F7 — Bộ câu hỏi KIỂM TRA hỏi đáp (specs/rag_qa.md §4) trên kho CV D1 tiếng Anh.
+# KHÔNG dùng để chỉnh code hay prompt: chỉ chấm khi cấu hình đã chốt (AGENTS.md §6 điều 6).
+# Nếu đã sửa hệ thống theo kết quả ở đây thì phải soạn bộ câu mới.
+# Cách ghi đáp án như eval/qa_set.yaml; không câu nào trùng chủ đề với bộ đó.
+# Câu có số năm: CV chưa rõ số năm được liệt kê thì không tính sai.
+dataset: D1
+corpus_cvs: 592
+labels:
+  source: llm
+  model: claude-opus-5-6
+  prompt_version: null  # soạn trong phiên làm việc, không dùng prompt có version
+  created_at: "2026-12-25"
+  human_checked: false
+  # Đáp án lấy từ việc tìm trong anon_text rồi đọc đoạn khớp, chưa chạy hệ thống trên các
+  # câu này. Câu "trên 30 năm" ban đầu ở đây đã làm lộ lỗi ước lượng số năm (F2.6), nên
+  # chuyển sang qa_set.yaml (qa_26) và thay bằng qt_09, soạn sau khi sửa lỗi.
+  # Số năm tính tới 2026-12-25; vị trí ghi "Current" được tính tới ngày đó.
+questions:
+  - id: qt_01
+    type: skill
+    lang: en
+    question: "Who has used Snowflake, the cloud data warehouse?"
+    correct:
+      - cv_139f7a9d
+      - cv_6d095125
+      - cv_7082a4fb
+      - cv_9396c184
+      - cv_9ec670d6
+      - cv_d1ffe880
+      - cv_e4f0f29b
+      - cv_ec519227
+      - cv_ec8dba90
+      - cv_ecfc9698
+      - cv_ee68f06d
+      - cv_febdb018
+    borderline: []
+    rejected: [cv_37303795, cv_3a73d63b]
+    note: "Bị loại: chỉ nói về lược đồ bông tuyết (snowflake schema)"
+  - id: qt_02
+    type: skill
+    lang: vi
+    question: "Ai từng dùng cơ sở dữ liệu Cassandra?"
+    correct:
+      - cv_10ea0a2c
+      - cv_139f7a9d
+      - cv_72004f63
+      - cv_7c5d5bc9
+      - cv_7c9d7edb
+      - cv_9396c184
+      - cv_95bda807
+      - cv_9ec670d6
+      - cv_a761518d
+      - cv_d3948ba6
+      - cv_ec519227
+      - cv_ec8dba90
+      - cv_ecfc9698
+    borderline: [cv_0b82deb8]
+    rejected: []
+    note: "139f7a9d viết sai chính tả là Casandra; 0b82deb8 vận hành dịch vụ có dùng Cassandra"
+  - id: qt_03
+    type: skill
+    lang: en
+    question: "Who knows Ruby?"
+    correct:
+      - cv_10ea0a2c
+      - cv_620fae07
+      - cv_8a59cb17
+      - cv_95bda807
+      - cv_b4a03ed9
+      - cv_c6646a6e
+    borderline: []
+    rejected: [cv_13042842]
+    note: "13042842 làm ở công ty tên Ruby Receptionists"
+  - id: qt_04
+    type: skill
+    lang: vi
+    question: "Ai biết dùng Adobe Illustrator?"
+    correct:
+      - cv_25aa1948
+      - cv_410e946e
+      - cv_43373eb9
+      - cv_5ccdf1d5
+      - cv_64a4e860
+      - cv_ad0b6545
+      - cv_d18688d1
+    borderline: [cv_62f4437c]
+    rejected: []
+    note: "62f4437c chỉ ghi Adobe Creative Suite, không nêu Illustrator"
+  - id: qt_05
+    type: combined
+    lang: en
+    question: "Which candidates know both Angular and MongoDB?"
+    correct: [cv_0f409293, cv_1bd9678d, cv_7d18ec15, cv_7e0d7d65, cv_8cd999ae]
+    borderline: []
+    rejected: []
+  - id: qt_06
+    type: combined
+    lang: en
+    question: "Who has at least 10 years of experience and knows Power BI?"
+    correct:
+      - cv_2c93c184
+      - cv_71763c11
+      - cv_718764f1
+      - cv_7dfb8781
+      - cv_8f646e89
+      - cv_9d06f02b
+      - cv_9ec0990b
+      - cv_d18688d1
+      - cv_d25943f7
+      - cv_e27e63c1
+      - cv_ecfc9698
+      - cv_febdb018
+    borderline: [cv_ec8dba90]
+    rejected:
+      - cv_1c581943
+      - cv_1e9f1bca
+      - cv_2776bfa1
+      - cv_2a86c3a8
+      - cv_410e946e
+      - cv_7082a4fb
+      - cv_7c5d5bc9
+      - cv_9ec670d6
+      - cv_e4f0f29b
+      - cv_ec519227
+    note: "Bị loại: có Power BI nhưng tổng dưới 10 năm; ec8dba90 tự ghi 15+ năm, mốc thời gian chỉ khoảng 7 năm"
+  - id: qt_07
+    type: meaning
+    lang: en
+    question: "Who has worked as a bank teller?"
+    correct: [cv_131f6be7, cv_224a3d4f, cv_8273e903, cv_e5f0c988]
+    borderline: [cv_2298d4ef, cv_eaf746cb, cv_fe4ba026]
+    rejected: [cv_a157ab5e]
+    note: "Chưa rõ: làm việc tương tự nhưng không ghi chức danh; a157ab5e là kế toán đối chiếu sổ của giao dịch viên"
+  - id: qt_08
+    type: meaning
+    lang: vi
+    question: "Ai từng lắp đặt hoặc sửa chữa điều hòa, hệ thống HVAC?"
+    correct: [cv_0bb5161f, cv_45886dd1, cv_4b492214, cv_769d5a16]
+    borderline:
+      - cv_0a2024b6
+      - cv_16682e57
+      - cv_2b2feb32
+      - cv_2c9fe316
+      - cv_8552193e
+      - cv_9b8e832a
+      - cv_e458e259
+      - cv_f1d266e3
+    rejected: [cv_15578151, cv_264c8ac4, cv_78a925d7, cv_de23b880, cv_e5864152, cv_efd93579]
+    note: "Chưa rõ: chỉ làm phần điện, điều khiển hoặc quản lý. Bị loại: chỉ có bằng, từ khóa, phần mềm, hoặc sửa ô tô"
+  - id: qt_09
+    type: combined
+    lang: vi
+    question: "Ai có ít nhất 15 năm kinh nghiệm và từng dùng Selenium?"
+    correct:
+      - cv_15578151
+      - cv_356f51c2
+      - cv_45e11703
+      - cv_4e7ac9ac
+      - cv_62725c6b
+      - cv_72a954ee
+      - cv_7d18ec15
+      - cv_880f3c45
+      - cv_8a59cb17
+      - cv_9dd34d6a
+      - cv_c7b101cc
+      - cv_edfced38
+    borderline: [cv_131f6be7, cv_6aeecc87]
+    rejected:
+      - cv_0a7374e7
+      - cv_0e4f7856
+      - cv_13ab3851
+      - cv_18026dc2
+      - cv_52dedf29
+      - cv_742db993
+      - cv_7e0d7d65
+      - cv_8d71d60d
+      - cv_8ea319da
+      - cv_9ec815e6
+      - cv_b4a03ed9
+      - cv_bd19e293
+      - cv_ce3ca911
+    note: "Bị loại: có Selenium nhưng tổng dưới 15 năm. Chưa rõ: sát mốc 15 năm hoặc ghi ngược mốc thời gian"
+  - id: qt_10
+    type: none
+    lang: vi
+    question: "Ai từng làm tiếp viên hàng không?"
+    correct: []
+    borderline: []
+    rejected: []

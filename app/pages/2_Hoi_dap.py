@@ -66,6 +66,11 @@ def _toggle(key: tuple[int, int, int]) -> None:
 
 
 _VERDICTS = (
+    (
+        "estimated",
+        "Theo số năm ước lượng",
+        "Tính từ mốc thời gian trong CV, AI không đọc; CV chưa rõ số năm ở cuối.",
+    ),
     ("confirmed", "AI xác nhận", "AI đọc bằng chứng và thấy đáp ứng câu hỏi."),
     ("unchecked", "Chưa được AI kiểm tra", "Có nhắc tới, nhưng AI chưa đọc."),
     (

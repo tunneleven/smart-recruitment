@@ -4,6 +4,7 @@
 # correct: CV đúng. borderline: chưa rõ, không tính đúng cũng không tính sai.
 # rejected: đã đọc và thấy sai (dễ nhầm); hệ thống nêu ra thì tính là sai.
 # Loại câu: skill (một kỹ năng), combined (phải đủ mọi điều kiện), meaning (theo nghĩa),
+# years (chỉ hỏi số năm, tính tới 2026-12-25; CV chưa rõ số năm thì không tính sai),
 # none (không CV nào khớp, câu trả lời đúng là not_found).
 # Đây là tập phát triển: được dùng để chỉnh hỏi đáp, nên điểm trên tập này không phải điểm test.
 dataset: D1
@@ -293,3 +294,42 @@ questions:
     correct: []
     borderline: []
     rejected: []
+  - id: qa_26
+    type: years
+    lang: vi
+    question: "Ai có trên 30 năm kinh nghiệm?"
+    correct:
+      - cv_1036657a
+      - cv_2298d4ef
+      - cv_2c9fe316
+      - cv_2f1ed190
+      - cv_36e67de3
+      - cv_36ead567
+      - cv_5387c4da
+      - cv_629dfd02
+      - cv_6d86b5d3
+      - cv_7c5d75f0
+      - cv_83ebda27
+      - cv_98076fcd
+      - cv_aa3ec4d5
+      - cv_ad0b6545
+      - cv_cabc1128
+      - cv_cf647c2a
+      - cv_d810f05f
+      - cv_dfca15ec
+      - cv_f19fd209
+      - cv_f7a8648c
+    borderline:
+      - cv_1102d2de
+      - cv_1652bdab
+      - cv_32d6c160
+      - cv_3cc9804d
+      - cv_4430de14
+      - cv_654d55d3
+      - cv_92c0cc8b
+      - cv_a8b79927
+      - cv_c6646a6e
+      - cv_dd27017d
+      - cv_f0f8bb00
+    rejected: []
+    note: "Chưa rõ: quanh mốc 30 năm, tùy cách tính các mốc chỉ ghi năm. Ba CV cabc1128, 1102d2de, 1652bdab thêm sau khi xem kết quả hệ thống và đọc lại CV"

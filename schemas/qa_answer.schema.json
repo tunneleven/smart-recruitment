@@ -93,7 +93,7 @@
           },
           "evidence": {
             "type": "array",
-            "minItems": 1,
+            "description": "Chỉ trống khi verdict là estimated và CV không ghi mốc thời gian.",
             "items": {
               "type": "object",
               "additionalProperties": false,
@@ -115,9 +115,10 @@
             "enum": [
               "confirmed",
               "mentioned",
-              "unchecked"
+              "unchecked",
+              "estimated"
             ],
-            "description": "F7.8 — LLM xác nhận, chỉ nhắc tới, hoặc chưa kiểm tra."
+            "description": "F7.8 — LLM xác nhận, chỉ nhắc tới, hoặc chưa kiểm tra. estimated (F7.7): câu chỉ hỏi số năm, xếp theo số năm ước lượng, LLM không đọc."
           }
         }
       }

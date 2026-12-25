@@ -2,6 +2,7 @@
 
 import math
 import re
+import unicodedata
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -32,6 +33,30 @@ _CV_LANG = {
         ("en", "(?:tiếng anh|english)"),
     )
 }
+# Số năm tối đa ("dưới 3 năm") không phải `min_total_years`; model nhỏ hay nhầm.
+_UPPER_YEARS = re.compile(
+    r"(?<!no )(?<!not )(?<!không )"
+    r"(?:\b(?:dưới|ít hơn|chưa đến|chưa tới|không quá|tối đa|less than|fewer than"
+    r"|under|below|at most|up to|no more than)|<)\s*(?:\d+|\w+(?=\s+(?:years?|năm)))"
+    r"\s*(?:years?|yrs?|năm)",
+    re.IGNORECASE,
+)
+# Từ chỉ nói về số năm hoặc cách hỏi, không nêu điều kiện nào khác.
+_YEARS_TEXT = (
+    "year years yr yrs experience experienced work working professional career total "
+    "overall of over more than at least minimum plus or and in with a an the least "
+    "one two three four five six seven eight nine ten fifteen twenty thirty "
+    "năm kinh nghiệm làm việc đi tổng cộng số trên hơn ít nhất tối thiểu trở lên từ "
+    "một hai ba bốn sáu bảy tám chín mười lăm mươi"
+)
+_YEARS_WORDS = frozenset(_YEARS_TEXT.split())
+_ASKING_TEXT = (
+    "who which what candidate candidates people person applicants applicant cv cvs "
+    "resume resumes has have having had is are list show find me all everyone anyone "
+    "that ai những người nào ứng viên có liệt kê tìm cho tôi tất cả các hồ sơ là đã "
+    "được và"
+)
+_ASKING_WORDS = frozenset(_ASKING_TEXT.split())
 _MAX_TERMS = 10
 _MAX_TERM_CHARS = 100
 _MAX_CONDITIONS = 4
@@ -76,6 +101,9 @@ class ParsedQuestion(BaseModel):
     filters: dict[str, Any] = Field(default_factory=dict, repr=False)
     raw_filters: dict[str, Any] = Field(default_factory=dict, repr=False)
     conditions: list[list[str]] = Field(default_factory=list, repr=False)
+    # Câu hỏi không nêu điều kiện nào ngoài số năm (F7.7).
+    years_only: bool = False
+    prompt_version: str | None = None
 
 
 class _ParseReply(BaseModel):
@@ -158,6 +186,28 @@ def _is_invented(term: str, question: str) -> bool:
     return len(term) <= 3 and term.casefold() not in question.casefold()
 
 
+def _only_years(text: str, extra: frozenset[str] = frozenset()) -> bool:
+    """Cụm từ chỉ nói về số năm: "10+ years", "năm kinh nghiệm"."""
+    words = re.findall(r"\w+", unicodedata.normalize("NFC", text).casefold())
+    return all(
+        word.isdigit() or word in _YEARS_WORDS or word in extra for word in words
+    )
+
+
+def _raw_terms(filters: object, conditions: object) -> list[str]:
+    """Mọi cụm model đưa ra, trước khi lọc, để biết câu hỏi có điều kiện khác không."""
+    values = filters if isinstance(filters, dict) else {}
+    terms = [
+        term
+        for key in ("skill_names", "skill_ids_any", "domain_keywords")
+        for term in _terms(values.get(key))
+    ]
+    for group in conditions if isinstance(conditions, list) else []:
+        if isinstance(group, dict):
+            terms += [term for lang in ("en", "vi") for term in _terms(group.get(lang))]
+    return terms
+
+
 def _conditions(value: object, question: str) -> list[list[str]]:
     """F7.7 — Mỗi điều kiện là các cụm cùng nghĩa; bỏ cụm nhạy cảm (F7.5)."""
     groups = value if isinstance(value, list) else []
@@ -166,7 +216,9 @@ def _conditions(value: object, question: str) -> list[list[str]]:
             term
             for lang in ("en", "vi")
             for term in _terms(group.get(lang))
-            if classify_question(term) is None and not _is_invented(term, question)
+            if classify_question(term) is None
+            and not _is_invented(term, question)
+            and not _only_years(term)
         ]
         for group in groups[:_MAX_CONDITIONS]
         if isinstance(group, dict)
@@ -183,7 +235,7 @@ def parse_question(
 ) -> ParsedQuestion:
     """F7.1 — Lỗi LLM thì dùng nguyên câu hỏi, không lọc (AC7.1.2)."""
     try:
-        reply = complete_json(
+        result = complete_json(
             PROMPT_ID,
             {"question": f"<question>{prompt_text(question)}</question>"},
             _ParseReply,
@@ -191,15 +243,24 @@ def parse_question(
             source=None,
             transport=transport,
             block="PARSE",
-        ).data
+        )
     except LLMError:
         return ParsedQuestion(query=question)
+    reply = result.data
     clean, raw = _filters(reply.filters, taxonomy, _cv_lang(question))
+    if _UPPER_YEARS.search(question):
+        clean.pop("min_total_years", None)
+    asks_years = _only_years(question, _ASKING_WORDS)
+    years_only = "min_total_years" in clean and (
+        asks_years or all(map(_only_years, _raw_terms(reply.filters, reply.conditions)))
+    )
     query = reply.query if isinstance(reply.query, str) else ""
     query = query.replace("<question>", " ").replace("</question>", " ").strip()
     return ParsedQuestion(
         query=query[: settings.qa_max_question_chars] or question,
         filters=clean,
         raw_filters=raw,
-        conditions=_conditions(reply.conditions, question),
+        conditions=[] if years_only else _conditions(reply.conditions, question),
+        years_only=years_only,
+        prompt_version=result.prompt_version,
     )

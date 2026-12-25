@@ -32,6 +32,7 @@ from core.qa.guard import REFUSAL_ANSWER
 from core.qa.parse import parse_question
 from core.qa.pipeline import QADeps, QAError, ask
 from core.qa.retrieve import ContextChunk, eligible_cvs, retrieve_context
+from core.qa.scan import list_by_years
 from core.skills.taxonomy import DEFAULT_SKILLS_PATH, SkillTaxonomy
 from tests.fakes import FakeCrossEncoder, FakeEmbedding, FakeLLM
 
@@ -402,6 +403,62 @@ def test_ac7_2_4_unknown_years_stay_and_are_shown(env) -> None:
     assert "ước lượng từ 3 năm hoặc chưa rõ số năm" in answer.answer
     assert "hệ thống ước lượng: 5)" in llm.calls[-1].user
     _schema().validate(answer.model_dump(mode="json"))
+
+
+def test_ac7_7_5_years_only_question_lists_everyone(env) -> None:
+    _set_cv(env, CV1, "\nDeveloper, 01/2010 - 12/2019")
+    _set_cv(env, CV2)
+    env.deps.llm_transport = llm = _llm(_years_reply(5, "10+ years", "experience"))
+    answer = ask("Ai có trên 5 năm kinh nghiệm?", deps=env.deps)
+    assert answer.status == "answered" and answer.scanned_cvs == 2
+    # Nhiều năm đứng trước, CV chưa rõ số năm vẫn nằm trong danh sách.
+    assert [(m.cv_id, m.total_years, m.verdict) for m in answer.matches or []] == [
+        (CV1, 10.0, "estimated"),
+        (CV2, None, "estimated"),
+    ]
+    assert "1 CV có tổng kinh nghiệm ước lượng từ 5 năm, 1 CV chưa rõ" in answer.answer
+    assert len(llm.calls) == 1
+    _schema().validate(answer.model_dump(mode="json"))
+
+
+def test_f7_7_years_list_quotes_the_dates_and_drops_shorter_cvs(env) -> None:
+    dates = "01/2010 - 12/2019"
+    with env.db.app_sessions.begin() as session:
+        cv = session.get(CandidateCV, CV1)
+        cv.anon_text += f"\nDeveloper, {dates}"
+        chunk = session.get(CVChunk, f"{CV1}#5")
+        chunk.end_offset = len(cv.anon_text)
+    _set_cv(env, CV1)
+    (match,) = list_by_years(eligible_cvs(env.deps.sessions, {}), 5)
+    assert [(e.chunk_id, e.quote) for e in match.evidence] == [(f"{CV1}#5", dates)]
+
+
+def test_f7_7_years_with_another_condition_is_not_years_only(env) -> None:
+    llm = _llm(_years_reply(3, "React", "3 years"))
+    question = "Ai có 3 năm React?"
+    parsed = parse_question(question, settings=env.deps.settings, transport=llm)
+    assert not parsed.years_only
+    assert parsed.conditions == [["React"]]
+
+
+@pytest.mark.parametrize(
+    ("question", "limited"),
+    [
+        ("Ai có dưới 3 năm kinh nghiệm?", True),
+        ("Who has less than 3 years of experience?", True),
+        ("Who has at most three years?", True),
+        ("Ai có không dưới 3 năm kinh nghiệm?", False),
+        ("Who has no less than 3 years?", False),
+        ("Ai có ít nhất 3 năm kinh nghiệm?", False),
+    ],
+)
+def test_ac7_7_6_upper_limit_is_not_a_minimum(
+    env, question: str, limited: bool
+) -> None:
+    llm = _llm(_years_reply(3))
+    parsed = parse_question(question, settings=env.deps.settings, transport=llm)
+    assert ("min_total_years" not in parsed.filters) is limited
+    assert parsed.years_only is not limited
 
 
 def test_ac7_8_2_judge_failure_leaves_matches_unchecked(env) -> None:

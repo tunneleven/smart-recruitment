@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from core.config import Settings
 from core.db.models import CandidateCV, CVChunk
 from core.db.session import latest_extracted_cv
-from core.extraction.rules import estimate_years
+from core.extraction.rules import YearEstimate, estimate_years
 from core.ingestion.bm25_index import BM25Index
 from core.ingestion.sections import split_sections
 from core.ingestion.vector_index import VectorIndex
@@ -49,26 +49,31 @@ def _matched_skills(data: Mapping[str, Any], filters: Mapping[str, Any]) -> int:
 
 
 @lru_cache(maxsize=4096)
-def _estimated_years(anon_text: str, today: date) -> float | None:
+def _estimated_years(anon_text: str, today: date) -> YearEstimate:
     """Mỗi câu hỏi duyệt cả kho, nên chỉ tính một lần cho mỗi CV mỗi ngày."""
     return estimate_years(anon_text, split_sections(anon_text), today=today)
 
 
-def _years(data: Mapping[str, Any], anon_text: str) -> float | None:
+def _years(data: Mapping[str, Any], anon_text: str) -> YearEstimate:
     """Số năm đã lưu; chưa có thì ước lượng từ mốc thời gian trong CV (F2.6)."""
+    estimate = _estimated_years(anon_text, date.today())
     years = data.get("total_years")
     if isinstance(years, int | float):
-        return float(years)
-    return _estimated_years(anon_text, date.today())
+        return estimate._replace(years=float(years))
+    return estimate
 
 
 @dataclass
 class EligibleCVs:
-    """F7.2, F7.7 — Đoạn của các CV qua bộ lọc, số kỹ năng khớp và số năm mỗi CV."""
+    """F7.2, F7.7 — Đoạn của các CV qua bộ lọc, số kỹ năng khớp và số năm mỗi CV.
+
+    `year_quotes` là các mốc thời gian nguyên văn trong CV đứng sau số năm đó.
+    """
 
     chunks: dict[str, ContextChunk] = field(default_factory=dict)
     skills: dict[str, int] = field(default_factory=dict)
     years: dict[str, float | None] = field(default_factory=dict)
+    year_quotes: dict[str, tuple[str, ...]] = field(default_factory=dict)
 
 
 def eligible_cvs(
@@ -89,12 +94,13 @@ def eligible_cvs(
             text = cv.anon_text or ""
             latest = latest_extracted_cv(session, cv.cv_id)
             data: dict[str, Any] = latest.data if latest else {}
-            years = _years(data, text)
+            years, quotes = _years(data, text)
             # Như F5.11: chưa rõ số năm thì giữ CV.
             if min_years is not None and years is not None and years < min_years:
                 continue
             found.skills[cv.cv_id] = _matched_skills(data, filters)
             found.years[cv.cv_id] = years
+            found.year_quotes[cv.cv_id] = quotes
             for chunk in session.scalars(
                 select(CVChunk).where(CVChunk.cv_id == cv.cv_id)
             ):

@@ -100,3 +100,6 @@
 - F7.4: Bỏ ý trong câu trả lời không có trích dẫn kiểm được; tên kỹ năng ngắn có nguyên văn vẫn được nhận.
 - F2.6, F7.2: Ước lượng số năm kinh nghiệm cho CV không chia được mục (`fallback_min@3`); hỏi đáp lọc và hiện số năm này, CV chưa rõ vẫn được giữ.
 - F2.2, F5.7: Tăng ngữ cảnh model local lên 8192 token, giới hạn độ dài câu trả lời và chờ tối đa 240 s, để JD nhiều yêu cầu không làm Ollama treo.
+- F7.7: Câu chỉ hỏi số năm (“Ai có trên 10 năm kinh nghiệm?”) trả danh sách đầy đủ kèm mốc thời gian trong CV; câu hỏi số năm tối đa không còn bị hiểu thành tối thiểu.
+- F7 (đánh giá): Soạn `eval/qa_test_set.yaml` gồm 10 câu hỏi mới, không dùng để chỉnh hệ thống; đáp án do LLM soạn từ `anon_text`, chưa có người kiểm.
+- F2.6: Đọc được mốc thời gian viết dính sau dấu chấm câu; trước đó các vị trí cũ bị bỏ sót nên số năm ước lượng quá thấp (194 trên 592 CV của D1 tăng, không CV nào giảm).

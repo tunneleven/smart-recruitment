@@ -115,6 +115,32 @@ def test_f7_7_full_list_is_shown_without_ai_claims(
     assert not page.info or "Không tìm thấy" not in values(page.info)
 
 
+def test_ac7_7_5_years_only_list_is_shown(fake_api: FakeAPI, open_page: Open) -> None:
+    rows = [
+        ("cv_00000001", 12.5, [{"chunk_id": "cv_00000001#1", "quote": "2010 - 2022"}]),
+        ("cv_00000002", None, []),
+    ]
+    fake_api.returns(
+        "POST",
+        "/qa",
+        {
+            "status": "answered",
+            "answer": "Đã quét 592 CV, chỉ lọc theo số năm.",
+            "claims": [],
+            "matches": [
+                {"cv_id": cv, "total_years": y, "evidence": e, "verdict": "estimated"}
+                for cv, y, e in rows
+            ],
+            "scanned_cvs": 592,
+        },
+    )
+    page = _ask(open_page(PAGE), "Ai có trên 10 năm kinh nghiệm?")
+    assert [box.label for box in page.expander] == ["Theo số năm ước lượng (2)"]
+    table = page.dataframe[0].value
+    assert list(table["Số năm (ước lượng)"]) == ["khoảng 12.5", "chưa rõ"]
+    assert list(table["Bằng chứng trong CV"]) == ["2010 - 2022", ""]
+
+
 def test_ac_ui_3_qa_error(fake_api: FakeAPI, open_page: Open) -> None:
     fake_api.fail("POST", "/qa", 503, "llm_unavailable")
     page = _ask(open_page(PAGE), "Ai biết Python?")

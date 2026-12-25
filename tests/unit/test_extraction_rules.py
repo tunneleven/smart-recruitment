@@ -131,6 +131,8 @@ def test_ac2_6_2_result_passes_schema_with_empty_lists(tmp_path: Path) -> None:
         # Chữ dính do trích từ PDF.
         ("Experience09/2011to07/2015Accountant", [("2011-09", "2015-07")]),
         ("CA,05/2010-PresentCircle", [("2010-05", "present")]),
+        ("fire drills.11/2001to03/2011Engineer", [("2001-11", "2011-03")]),
+        ("reports.2006to2007Manager", [("2006", "2007")]),
         ("ticket 2019 to nowhere", []),
         ("Python 3 - 2000 users, ticket 12019-2022", []),
     ],
@@ -164,7 +166,7 @@ def test_f2_6_years_only_come_from_experience_section() -> None:
     ],
 )
 def test_ac2_6_3_estimate_years_without_sections(text: str, years: float) -> None:
-    assert estimate_years(text, [], today=_TODAY) == years
+    assert estimate_years(text, [], today=_TODAY).years == years
 
 
 def test_f2_6_stored_fallback_is_recognised_by_ingest_and_data_card(

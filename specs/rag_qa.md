@@ -48,8 +48,9 @@ def ask(question: str, session_id: str | None = None) -> QAAnswer: ...
 - **Cách làm:** khối PARSE của `qa_v2` trả `conditions`: mỗi phần tử là một điều bắt buộc, gồm các cụm cùng nghĩa bằng tiếng Anh (`en`) và tiếng Việt (`vi`). Cụm nhạy cảm bị bỏ (F7.5). Code tìm các cụm trong mọi đoạn `anon_text` của CV đã lập chỉ mục, không trùng, qua bộ lọc F7.1; giữ CV đủ mọi điều kiện.
 - **Đầu ra:** `matches[{cv_id, total_years, evidence[{chunk_id, quote}]}]`, mỗi điều kiện một trích dẫn cắt nguyên văn; `scanned_cvs`. Có CV `confirmed` hoặc `unchecked` (F7.8) thì `status="answered"`.
 - **Nới rộng:** dưới 3 CV khớp thì quét lại, thêm từ có trong ít nhất nửa số cụm và có ở không quá 10% số CV ("forklift operator", "forklift driver" → "forklift"). Bỏ cụm từ 3 ký tự trở xuống nếu câu hỏi không có.
+- **Câu chỉ hỏi số năm** ("Ai có trên 10 năm kinh nghiệm?"): không có cụm nào để tìm, nên liệt kê mọi CV có số năm ước lượng từ mức đó, nhiều năm đứng trước, CV chưa rõ số năm ở cuối. Bỏ qua F7.2–F7.4 và F7.8; `verdict="estimated"`, `evidence` là các mốc thời gian nguyên văn trong CV (trống nếu CV không ghi). `answer` nói rõ chỉ lọc theo số năm. Câu hỏi số năm tối đa ("dưới 3 năm") không đặt `min_total_years`.
 - **Giới hạn:** "có nhắc tới" không đồng nghĩa "đã làm"; UI phải nói rõ. LLM không đưa ra `conditions` thì không có danh sách quét.
-- **AC:** AC7.7.1 Liệt kê mọi CV khớp, không giới hạn top-k, kể cả CV LLM không nhắc. AC7.7.2 CV thiếu một điều kiện không nằm trong danh sách; các điều kiện có thể ở các đoạn khác nhau. AC7.7.3 `quote` là chuỗi con nguyên văn của đoạn nguồn. AC7.7.4 Không CV khớp và không còn claim → `not_found`.
+- **AC:** AC7.7.1 Liệt kê mọi CV khớp, không giới hạn top-k, kể cả CV LLM không nhắc. AC7.7.2 CV thiếu một điều kiện không nằm trong danh sách; các điều kiện có thể ở các đoạn khác nhau. AC7.7.3 `quote` là chuỗi con nguyên văn của đoạn nguồn. AC7.7.4 Không CV khớp và không còn claim → `not_found`. AC7.7.5 Câu chỉ hỏi số năm liệt kê mọi CV đủ số năm và CV chưa rõ số năm, LLM chỉ được gọi để phân tích câu hỏi. AC7.7.6 "Ai có dưới 3 năm kinh nghiệm?" không trả danh sách CV từ 3 năm trở lên.
 
 ### F7.8 — LLM kiểm tra từng CV khớp (P1)
 - **Lý do:** F7.7 tìm được gần đủ người nhưng lẫn CV chỉ nhắc tới từ khóa.
@@ -64,3 +65,5 @@ def ask(question: str, session_id: str | None = None) -> QAAnswer: ...
 ## 4. Đánh giá
 
 20–30 câu hỏi mẫu kèm danh sách CV đúng do nhóm soạn trên kho dev (`eval/qa_set.yaml`); đo tỷ lệ câu trả lời có ≥ 1 CV đúng, tỷ lệ claim có nguồn hợp lệ (sau F7.4, phải là 100%), tỷ lệ `not_found` đúng với câu không có đáp án. Chỉ số phụ, báo cáo riêng.
+
+`eval/qa_set.yaml` là tập phát triển, được dùng để chỉnh hệ thống. `eval/qa_test_set.yaml` gồm 10 câu khác chủ đề, chỉ chấm khi cấu hình đã chốt và không dùng để chỉnh; báo cáo hai tập riêng. Đáp án cả hai do LLM soạn.

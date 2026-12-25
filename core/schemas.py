@@ -292,11 +292,13 @@ class QAMatch(_SchemaModel):
     """F7.7 — Một CV có đủ điều kiện khi quét toàn kho, kèm trích dẫn nguyên văn."""
 
     cv_id: str
-    evidence: Annotated[list[_QAEvidence], Field(min_length=1)]
+    # Chỉ được trống khi verdict là estimated và CV không ghi mốc thời gian.
+    evidence: list[_QAEvidence]
     # Ước lượng của hệ thống (F2.4, F2.6); None là CV không cho biết.
     total_years: float | None = None
-    # F7.8 — LLM xác nhận, chỉ nhắc tới, hoặc chưa kiểm tra.
-    verdict: Literal["confirmed", "mentioned", "unchecked"] = "unchecked"
+    # F7.8 — LLM xác nhận, chỉ nhắc tới, hoặc chưa kiểm tra; estimated (F7.7): câu
+    # chỉ hỏi số năm, xếp theo số năm ước lượng, LLM không đọc.
+    verdict: Literal["confirmed", "mentioned", "unchecked", "estimated"] = "unchecked"
 
 
 class QAAnswer(_SchemaModel):

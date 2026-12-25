@@ -3,6 +3,7 @@
 import re
 from collections.abc import Sequence
 from datetime import date
+from typing import NamedTuple
 
 from core.extraction.fallback_min import fallback_min
 from core.extraction.years import Period, years_in
@@ -42,9 +43,10 @@ def _date_pattern(prefix: str) -> str:
 
 
 # CV từ PDF hay bị dính chữ: "Experience09/2011to07/2015Accountant",
-# "05/2010-PresentCircle"; vì vậy chỉ chặn chữ số ở trước và chữ thường ở sau.
+# "05/2010-PresentCircle", "drills.11/2001to03/2011Engineer"; vì vậy chỉ chặn chữ số
+# ở trước (kể cả "15.03.2010") và chữ thường ở sau.
 _RANGE = re.compile(
-    rf"(?<![\d/.]){_date_pattern('s')}"
+    rf"(?<![\d/])(?<!\d\.){_date_pattern('s')}"
     r"\s*(?:-|–|—|~|to|đến|tới)\s*"
     r"(?:(?P<now>nay|hiện tại|hiện nay|present|current|now)(?-i:(?![a-zà-ỹ]))"
     rf"|{_date_pattern('e')})",
@@ -84,20 +86,27 @@ def year_ranges(text: str) -> list[Period]:
     ]
 
 
-def _work_ranges(text: str) -> list[Period]:
+def _work_ranges(text: str) -> list[re.Match[str]]:
     """Khoảng thời gian trong văn bản không chia được mục, bỏ các khoảng đi học."""
-    found: list[Period] = []
+    found = []
     for match in _RANGE.finditer(text):
         around = text[max(0, match.start() - _STUDY_MARGIN) : match.end()]
         after = text[match.end() : match.end() + _STUDY_MARGIN]
         if not _STUDY.search(around) and not _STUDY.search(after):
-            found += year_ranges(match[0])
+            found.append(match)
     return found
+
+
+class YearEstimate(NamedTuple):
+    """F2.6 — Số năm ước lượng và các đoạn nguyên văn đã dùng để tính."""
+
+    years: float | None
+    quotes: tuple[str, ...] = ()
 
 
 def estimate_years(
     anon_text: str, sections: Sequence[Section], *, today: date
-) -> float | None:
+) -> YearEstimate:
     """F2.6 — Số năm làm việc ước lượng; None nếu CV không cho biết.
 
     Lấy số lớn hơn giữa mốc thời gian và số năm ứng viên tự nêu ở phần đầu CV,
@@ -108,20 +117,26 @@ def estimate_years(
         for item in sections
         if item.section == "experience"
     )
-    ranges = [
-        span
-        for span in (year_ranges(experience) if experience else _work_ranges(anon_text))
-        if (years_in([span], today=today) or 0) <= _MAX_SPAN
-    ]
-    stated = [
-        float(match[1])
-        for match in _STATED.finditer(anon_text[:_STATED_WITHIN])
-        if 0 < int(match[1]) <= _MAX_STATED
-    ]
-    known = [
-        years for years in (years_in(ranges, today=today), *stated) if years is not None
-    ]
-    return max(known, default=None)
+    matches = _RANGE.finditer(experience) if experience else _work_ranges(anon_text)
+    ranges = {
+        match[0]: span
+        for match in matches
+        for span in year_ranges(match[0])
+        if (years := years_in([span], today=today)) is not None and years <= _MAX_SPAN
+    }
+    dated = years_in(ranges.values(), today=today)
+    stated = max(
+        (
+            match
+            for match in _STATED.finditer(anon_text[:_STATED_WITHIN])
+            if 0 < int(match[1]) <= _MAX_STATED
+        ),
+        key=lambda match: int(match[1]),
+        default=None,
+    )
+    if stated is not None and (dated is None or int(stated[1]) > dated):
+        return YearEstimate(float(stated[1]), (stated[0],))
+    return YearEstimate(dated, tuple(ranges))
 
 
 def extract_by_rules(
@@ -148,5 +163,7 @@ def extract_by_rules(
     for item in data.skills:
         found.setdefault(item.skill_id, item)
     data.skills = list(found.values())
-    data.total_years = estimate_years(anon_text, sections, today=today or date.today())
+    data.total_years = estimate_years(
+        anon_text, sections, today=today or date.today()
+    ).years
     return data

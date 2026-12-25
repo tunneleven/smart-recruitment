@@ -4,7 +4,7 @@ import re
 from collections import Counter
 from collections.abc import Iterable, Sequence
 
-from core.qa.retrieve import ContextChunk
+from core.qa.retrieve import ContextChunk, EligibleCVs
 from core.schemas import QAMatch
 
 _MIN_TERM_CHARS = 2
@@ -124,6 +124,41 @@ def scan_cvs(
         for rule, terms in zip(rules, groups, strict=True)
     ]
     return matches if wider == rules else _scan(wider, by_cv)
+
+
+def list_by_years(eligible: EligibleCVs, minimum: float) -> list[QAMatch]:
+    """F7.7 — Câu chỉ hỏi số năm: mọi CV từ `minimum` năm, nhiều năm đứng trước.
+
+    CV chưa rõ số năm vẫn được giữ, ở cuối. Bằng chứng là các mốc thời gian
+    nguyên văn trong CV; không có mốc nào thì để trống.
+    """
+    by_cv: _ByCV = {}
+    for chunk in eligible.chunks.values():
+        by_cv.setdefault(chunk.cv_id, []).append(chunk)
+    kept = {
+        cv_id: years
+        for cv_id, years in eligible.years.items()
+        if years is None or years >= minimum
+    }
+    matches = []
+    for cv_id in sorted(kept, key=lambda item: (-(kept[item] or 0), item)):
+        evidence = []
+        for quote in eligible.year_quotes[cv_id]:
+            for chunk in by_cv.get(cv_id, []):
+                if quote in chunk.text:
+                    evidence.append({"chunk_id": chunk.chunk_id, "quote": quote})
+                    break
+        matches.append(
+            QAMatch.model_validate(
+                {
+                    "cv_id": cv_id,
+                    "evidence": evidence,
+                    "total_years": kept[cv_id],
+                    "verdict": "estimated",
+                }
+            )
+        )
+    return matches
 
 
 def _scan(rules: _Rules, by_cv: _ByCV) -> list[QAMatch]:
