@@ -17,7 +17,7 @@ FastAPI tự sinh OpenAPI ở `/docs` và `/openapi.json`; file này là hợp �
 
 | Method | Path | Mô tả | Chức năng |
 |---|---|---|---|
-| GET | `/health` | `{"api":"ok","db":"ok","vector_db":"ok","llm":"ok|unavailable","embedding":"ok","reranker":"ok"}` | F10.1 |
+| GET | `/health` | `{"api":"ok","db":"ok","vector_db":"ok","llm":"ok|unavailable","embedding":"ok","reranker":"ok","ingestion":"ok"}`; `ingestion: unavailable` khi máy chủ không nạp được CV (ví dụ thiếu `tokenizer.json`) | F10.1 |
 | GET | `/config` | Cấu hình đang dùng (ẩn khóa API) | F10.1 |
 | GET | `/prompts` | Danh sách prompt và version đang hoạt động | F10.2 |
 | GET | `/jobs/{job_id}` | `{"job_id","type","status":"queued|running|done|failed","progress":0..1,"result_ref","error"}` | |
@@ -144,7 +144,7 @@ Lỗi: `jd_too_short` (422), `jd_too_long` (422), `jd_version_locked` (409), `no
 
 ```json
 {"run_id": "run_20261223_001", "cv_id": "cv_0a1b2c01", "summary": "Tối đa 3 câu.",
- "model": "qwen3:4b", "prompt_version": "summary@1"}
+ "model": "qwen3:4b", "prompt_version": "summary@2"}
 ```
 
 Gọi đồng bộ model local (có thể lâu hơn 10 giây, đặt timeout phía client cho phù hợp). Kết quả được lưu, gọi lại không gọi LLM. `summary`, `model`, `prompt_version` là `null` khi LLM lỗi, đầu ra không hợp lệ, hoặc lượt không chấm từng yêu cầu (`tfidf`, `dense`, `hybrid_ce`, CV `llm_failed`); giao diện ẩn ô tóm tắt. Không có ứng viên: `404 candidate_not_found`.

@@ -12,7 +12,7 @@
 | P-QA | `qa_person_v1.md` | F7.10 | `{"evidence", "found", "answer"}` |
 | P-QA | `qa_person_review_v1.md` | F7.10 | `{"strengths", "weaknesses"}` |
 | P-QA | `qa_rewrite_v1.md` | F7.6 | `{"question": "..."}` |
-| P-SUMMARY | `summary_v1.md` | F6.4 | `{"summary": "..."}` |
+| P-SUMMARY | `summary_v2.md` | F6.4 | `{"summary": "..."}` |
 | (đánh giá) | `label_judge_v2.md` | F8.3, F8.5 | Nhãn cặp CV–JD do giám khảo LLM chấm |
 | (đánh giá) | `skill_annotate_v1.md` | F9.7 | Nhãn kỹ năng chuẩn cho CV tiếng Anh |
 | (đánh giá) | `claim_judge_v1.md` | F9.4 | Chấm đúng/sai từng câu giải thích |

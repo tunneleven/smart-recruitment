@@ -37,6 +37,7 @@ class Health(BaseModel):
     llm: Status
     embedding: Status
     reranker: Status
+    ingestion: Status
 
 
 def get_settings(request: Request) -> Settings:
@@ -139,6 +140,8 @@ def health(
         ),
         embedding=_status(_model_loaded(embed_name, models)),
         reranker=_status(reranker_ok),
+        # Thiếu tokenizer hay chỉ mục thì mọi lượt nạp CV trả 503.
+        ingestion=_status(getattr(request.app.state, "ingestion", None) is not None),
     )
 
 

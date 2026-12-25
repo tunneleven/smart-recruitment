@@ -59,7 +59,18 @@ def test_f10_1_unavailable_ollama_does_not_stop_health(client: TestClient) -> No
         "llm": "unavailable",
         "embedding": "unavailable",
         "reranker": "unavailable",
+        "ingestion": "unavailable",
     }
+
+
+def test_f10_1_health_reports_whether_cvs_can_be_ingested(client: TestClient) -> None:
+    app = client.app
+    assert isinstance(app, FastAPI)
+    app.state.ingestion = None
+    assert client.get("/api/v1/health").json()["ingestion"] == "unavailable"
+    assert client.get("/api/v1/cvs").status_code == 503
+    app.state.ingestion = object()
+    assert client.get("/api/v1/health").json()["ingestion"] == "ok"
 
 
 @pytest.mark.parametrize(("code", "status"), [(200, "ok"), (503, "unavailable")])

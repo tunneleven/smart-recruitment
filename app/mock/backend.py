@@ -653,7 +653,15 @@ def _route(
     if head == "health":
         return 200, {
             name: "ok"
-            for name in ("api", "db", "vector_db", "llm", "embedding", "reranker")
+            for name in (
+                "api",
+                "db",
+                "vector_db",
+                "llm",
+                "embedding",
+                "reranker",
+                "ingestion",
+            )
         }
     if head == "config":
         return 200, {

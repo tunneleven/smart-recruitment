@@ -138,7 +138,7 @@ def render_summary(run_id: str, cv_id: str, result: Mapping[str, Any]) -> None:
     st.subheader("Tóm tắt điểm mạnh và còn thiếu")
     with st.container(border=True):
         st.markdown(md(summary))
-    st.caption("Do mô hình ngôn ngữ viết từ các ý đã xác minh.")
+    st.caption("Điểm mạnh do mô hình ngôn ngữ viết; phần còn thiếu lấy từ bảng điểm.")
 
 
 def render_cv_text(

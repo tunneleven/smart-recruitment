@@ -50,8 +50,16 @@ def idle(page: Any) -> None:
 
 
 def shot(page: Any, number: int, expected: Any) -> None:
-    expected.first.wait_for()
-    expected.first.scroll_into_view_if_needed()
+    # Trang có thể vẽ lại đúng lúc cuộn, làm phần tử vừa tìm được bị gỡ khỏi DOM.
+    for attempt in range(5):
+        expected.first.wait_for()
+        idle(page)
+        try:
+            expected.first.scroll_into_view_if_needed(timeout=5_000)
+            break
+        except Exception:
+            if attempt == 4:
+                raise
     SHOTS.mkdir(parents=True, exist_ok=True)
     page.screenshot(path=str(SHOTS / f"buoc_{number}.png"))
 

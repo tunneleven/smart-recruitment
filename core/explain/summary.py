@@ -1,5 +1,8 @@
 """F6.4 — Tóm tắt điểm mạnh/yếu chỉ từ ý đã xác minh, tạo theo yêu cầu.
 
+Model chỉ viết một câu về yêu cầu đã đạt. Ý đạt một phần và ý chưa thấy do code ghi:
+model nhỏ hay tự suy ra điểm thiếu hoặc biến ý thiếu thành điểm mạnh.
+
 Tóm tắt không nằm trong lượt sàng lọc: mỗi CV được tóm tắt khi có người cần, nên
 số lượt gọi LLM của F5.7 giữ nguyên. LLM lỗi hoặc trả sai thì `summary=null`.
 """
@@ -22,7 +25,8 @@ from core.llm.client import (
 from core.schemas import MatchResult
 
 PROMPT_ID = "summary"
-_MAX_SENTENCES = 3
+_MAX_SENTENCES = 1
+_MAX_LISTED = 4
 _TAGS = re.compile(r"<(?=\s*/?\s*(?:verified|missing)\b)", re.IGNORECASE)
 # Token ẩn danh như [NAME], [EMAIL:2].
 _PII_TOKEN = re.compile(r"\[[A-Z][A-Z_]*(?::[\w-]+)*\]")
@@ -47,20 +51,31 @@ def _point(text: str) -> str:
     return _TAGS.sub("‹", " ".join(_PII_TOKEN.sub("", text).split()))
 
 
-def _points(result: MatchResult) -> tuple[list[str], list[str]]:
-    """F6.4 — `(đã xác minh, còn thiếu)`; dòng LLM không chấm không vào đâu cả."""
-    verified: list[str] = []
+def _points(result: MatchResult) -> tuple[list[str], list[str], list[str]]:
+    """F6.4 — `(đã đạt, đạt một phần, chưa thấy)`; dòng LLM không chấm không vào đâu."""
+    met: list[str] = []
+    partial: list[str] = []
     missing: list[str] = []
     for row in result.requirements:
         if row.score is None or "llm_incomplete" in (row.flags or []):
             continue
         quotes = [_point(item.quote) for item in row.evidence if item.verified]
-        if row.score > 0 and quotes:
+        if row.score == 3 and quotes:
             shown = "; ".join(f'"{quote}"' for quote in quotes)
-            verified.append(f"- {_point(row.requirement)}: {shown}")
+            met.append(f"- {_point(row.requirement)}: {shown}")
+        elif row.score > 0 and quotes:
+            partial.append(_point(row.requirement))
         elif row.status == "missing":
-            missing.append(f"- {_point(row.requirement)}")
-    return verified, missing
+            missing.append(_point(row.requirement))
+    return met, partial, missing
+
+
+def _listed(label: str, points: list[str]) -> str:
+    # Bỏ dấu kết câu trong yêu cầu để mỗi danh sách luôn là đúng một câu.
+    names = [_SENTENCE_END.sub("", point).strip() for point in points]
+    shown = "; ".join(names[:_MAX_LISTED])
+    rest = len(names) - _MAX_LISTED
+    return f"{label}: {shown}{f' và {rest} yêu cầu khác' if rest > 0 else ''}."
 
 
 def count_sentences(text: str) -> int:
@@ -133,12 +148,24 @@ def summarize_candidate(
                 "prompt_version": meta.get("prompt_version"),
             }
         )
-    verified, missing = _points(result)
-    if not (verified or missing):
-        return empty
+    met, partial, missing = _points(result)
+    gaps = [
+        _listed(label, points)
+        for label, points in (
+            ("Mới đạt một phần", partial),
+            ("Chưa thấy trong CV", missing),
+        )
+        if points
+    ]
+    if not met:
+        # Không có điểm mạnh nào để viết: không gọi model.
+        if not gaps:
+            return empty
+        summary = " ".join(gaps)
+        _store(run_id, cv_id, summary, None, None, sessions)
+        return empty.model_copy(update={"summary": summary})
     variables = {
-        "verified_points": "\n".join(verified) or "(không có)",
-        "missing_points": "\n".join(missing) or "(không có)",
+        "verified_points": "\n".join(met),
         "ui_lang": settings.summary_language,
     }
     try:
@@ -146,7 +173,7 @@ def summarize_candidate(
             PROMPT_ID,
             variables,
             _schema(
-                variables["verified_points"] + "\n" + variables["missing_points"],
+                variables["verified_points"],
                 settings.summary_max_chars,
             ),
             settings=settings.model_copy(update={"llm_mode": "local"}),
@@ -159,7 +186,10 @@ def summarize_candidate(
     except LLMError:
         _LOG.warning("summary_unavailable run_id=%s cv_id=%s", run_id, cv_id)
         return empty
-    summary = str(reply.data.model_dump()["summary"])
+    strengths = str(reply.data.model_dump()["summary"]).rstrip()
+    if not strengths.endswith((".", "!", "?", "…")):
+        strengths += "."
+    summary = " ".join([strengths, *gaps])
     _store(run_id, cv_id, summary, reply.model, reply.prompt_version, sessions)
     with sessions.begin() as session:
         run = session.get(ScreeningRun, run_id)
@@ -182,8 +212,8 @@ def _store(
     run_id: str,
     cv_id: str,
     summary: str,
-    model: str,
-    prompt_version: str,
+    model: str | None,
+    prompt_version: str | None,
     sessions: sessionmaker[Session],
 ) -> None:
     with sessions.begin() as session:
@@ -192,5 +222,6 @@ def _store(
         if row is None or not row.details:
             return
         row.summary = summary
-        row.summary_meta = {"model": model, "prompt_version": prompt_version}
+        if model is not None and prompt_version is not None:
+            row.summary_meta = {"model": model, "prompt_version": prompt_version}
         row.details = {**row.details, "summary": summary}

@@ -4,7 +4,7 @@ jd_analysis: 3
 rerank: 1
 qa: 2
 qa_rewrite: 1
-summary: 1
+summary: 2
 label_judge: 2
 skill_annotate: 1
 claim_judge: 1

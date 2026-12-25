@@ -4,7 +4,7 @@
 - **Use case:** UC07
 - **Phụ trách:** Cảnh (F6.1, F6.5, F6.6 hiển thị), Tú (F6.2, F6.4)
 - **Thư mục code:** `core/explain/`
-- **Phụ thuộc:** M2, M3, M5, prompt `prompts/summary_v1.md`
+- **Phụ thuộc:** M2, M3, M5, prompt `prompts/summary_v2.md`
 
 ## 1. Mục đích
 
@@ -36,7 +36,7 @@ Cho recruiter thấy vì sao một CV có điểm đó, bằng các trích dẫn
 
 ### F6.4 — Tóm tắt điểm mạnh/yếu (P2)
 - **Đầu vào:** chỉ các yêu cầu với evidence đã xác minh và các yêu cầu `missing`.
-- **Prompt:** `P-SUMMARY` (`prompts/summary_v1.md`), 2–3 câu, ngôn ngữ theo giao diện (mặc định tiếng Việt), không nêu điều không có trong đầu vào, không nhắc tên/giới tính/tuổi.
+- **Prompt:** `P-SUMMARY` (`prompts/summary_v2.md`), model viết một câu về yêu cầu đã đạt (điểm 3), ngôn ngữ theo giao diện (mặc định tiếng Việt); hệ thống tự ghi câu “Mới đạt một phần” và “Chưa thấy trong CV” từ bảng điểm, không có yêu cầu nào đạt thì không gọi model. Không nêu điều không có trong đầu vào, không nhắc tên/giới tính/tuổi.
 - **AC:** AC6.4.1 Prompt gửi đi không chứa evidence `verified=false`. AC6.4.2 Kết quả ≤ 3 câu (đếm theo dấu chấm câu). AC6.4.3 Lỗi LLM → `summary=null`, giao diện ẩn ô tóm tắt.
 
 ### F6.5 — Tô sáng trong CV (P2)

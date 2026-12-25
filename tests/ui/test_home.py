@@ -37,6 +37,7 @@ def test_f10_1_home_shows_known_service_states(monkeypatch: pytest.MonkeyPatch) 
         "llm: unavailable",
         "embedding: unavailable",
         "reranker: unavailable",
+        "ingestion: unavailable",
     ]
 
 
@@ -49,5 +50,5 @@ def test_f10_1_home_remains_readable_without_api(
     monkeypatch.setattr(httpx, "get", get)
     page = AppTest.from_file(str(HOME)).run()
     assert not page.exception
-    assert len(page.text) == 6
+    assert len(page.text) == 7
     assert all(row.value.endswith(": unavailable") for row in page.text)

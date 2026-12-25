@@ -8,7 +8,7 @@ import streamlit as st
 
 from app.components.common import DISCLAIMER, mock_banner
 
-SERVICES = ("api", "db", "vector_db", "llm", "embedding", "reranker")
+SERVICES = ("api", "db", "vector_db", "llm", "embedding", "reranker", "ingestion")
 PAGES = (
     (
         "pages/1_Sang_loc.py",
