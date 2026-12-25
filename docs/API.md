@@ -243,6 +243,11 @@ Lỗi: `validation_error` (422); `index_unavailable`, `embedding_unavailable`, `
 | POST | `/eval/compare` `{"run_ids": [...]}` | F9.6, bảng so sánh |
 | POST | `/eval/bias` `{"config": {...}}` | F9.5 (job) |
 | GET | `/eval/runs/{run_id}/errors?top=20` | F9.8 |
+| GET | `/eval/configs` | F9.1, các file cấu hình có sẵn |
+| GET | `/eval/reports` | F9.2, tên các báo cáo đã lưu |
+| GET | `/eval/reports/{name}` | F9.2–F9.8, các bảng của một báo cáo |
+
+`GET /eval/configs` → `{"items": [{"file", "config"}]}`. `GET /eval/reports` → `{"items": ["final", ...]}` (thư mục con của `reports/` có `comparison.csv`). `GET /eval/reports/{name}` → `{"report", "warning", "tables": {"comparison", "significance", "cost", "bias", "errors"}}`; ô giữ nguyên chữ trong CSV, bảng không có thì `null`; bảng gọn của `reports/final` được đổi về cột của `comparison.csv`. Không có báo cáo: `404 report_not_found`.
 
 Script CLI trong `specs/evaluation.md` gọi cùng hàm với các endpoint này.
 

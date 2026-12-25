@@ -3,50 +3,17 @@
 Cần Python Playwright và Chromium; thiếu thì bỏ qua. Không gọi Ollama hay mạng.
 """
 
-import threading
-from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
-import uvicorn
 
-from app.mock import backend, server
+from app.mock import backend
 from tests.e2e.fake_stack import serve
-from tests.e2e.web import SIZES, shot
+from tests.e2e.web import shot
 
 pytestmark = pytest.mark.slow
 RUN = {"jd_id": "jd_1", "jd_version": 1, "method": "all", "N": 20, "k": 10}
-
-
-@pytest.fixture(params=SIZES, ids=lambda size: f"{size[0]}px")
-def tab(request: Any, browser: Any) -> Iterator[Any]:
-    width, height = request.param
-    page = browser.new_page(viewport={"width": width, "height": height})
-    page.set_default_timeout(15_000)
-    errors: list[str] = []
-    page.on("pageerror", lambda error: errors.append(str(error)))
-    yield page
-    page.close()
-    assert errors == []
-
-
-@pytest.fixture
-def home(tab: Any) -> Iterator[Any]:
-    backend.reset()
-    server.seed()
-    host = uvicorn.Server(
-        uvicorn.Config(server.create_app(0), port=0, log_level="warning")
-    )
-    thread = threading.Thread(target=host.run, daemon=True)
-    thread.start()
-    while not host.started:
-        thread.join(0.01)
-    tab.base = f"http://127.0.0.1:{host.servers[0].sockets[0].getsockname()[1]}"
-    yield tab
-    host.should_exit = True
-    thread.join(10)
-    backend.reset()
 
 
 def test_web_home_on_empty_real_api(tab: Any, tmp_path: Path) -> None:
@@ -66,8 +33,8 @@ def test_web_home_on_empty_real_api(tab: Any, tmp_path: Path) -> None:
         page.locator("#nx").wait_for()
 
 
-def test_web_home_leads_to_work(home: Any) -> None:
-    page = home
+def test_web_home_leads_to_work(sample_site: Any) -> None:
+    page = sample_site
     for _ in range(7):
         backend.handle("POST", "/screenings", json=RUN)
     title = '<img src=x onerror="window.hacked=1"> Kế toán trưởng'
@@ -115,8 +82,8 @@ def test_web_home_leads_to_work(home: Any) -> None:
     assert page.locator(".was").count() == 0
 
 
-def test_web_home_shows_running_job_and_problems(home: Any) -> None:
-    page = home
+def test_web_home_shows_running_job_and_problems(sample_site: Any) -> None:
+    page = sample_site
     page.goto(f"{page.base}/sang-loc/?jd=jd_1")
     page.locator(".doc").wait_for()
     page.click("#st3")

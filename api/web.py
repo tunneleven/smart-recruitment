@@ -1,4 +1,4 @@
-"""UC01–UC08, UC15 — Phục vụ các trang HTML tĩnh trong `app/web/`."""
+"""UC01–UC15 — Phục vụ các trang HTML tĩnh trong `app/web/`."""
 
 from pathlib import Path
 
@@ -29,6 +29,8 @@ class _PageFiles(StaticFiles):
 def mount_web(api: FastAPI) -> None:
     """UC05, UC08, T60 — Các trang cùng nguồn với API nên không cần CORS."""
     api.mount("/trang-chu", _PageFiles("trang-chu.html"), name="web_home")
+    for slug in ("gan-nhan", "danh-gia", "quan-tri"):
+        api.mount(f"/{slug}", _PageFiles(f"{slug}.html"), name=f"web_{slug}")
     api.mount("/sang-loc", _PageFiles("index.html"), name="web")
     api.mount("/hoi-dap", _PageFiles("hoi-dap.html"), name="web_qa")
 

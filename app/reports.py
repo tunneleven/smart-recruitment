@@ -12,6 +12,15 @@ import yaml
 from app.client import is_mock
 
 SAMPLE_REPORT = "du-lieu-mau"
+# Chép nguyên văn từ docs/EVALUATION.md §7.
+CIRCULARITY_WARNING = (
+    "Nhãn của tập tiếng Việt D4, nhãn kỹ năng chuẩn, nhãn PII của CV giả lập và "
+    "phần chấm giải thích đều do LLM sinh ra (theo quyết định của nhóm ngày "
+    "23/12/2026, không có bước gán tay hay chấm tay). Vì hệ thống được đánh giá "
+    "cũng dùng LLM, kết quả trên các nhãn này có nguy cơ vòng lặp (circularity): "
+    "giám khảo và hệ thống có thể cùng thiên lệch. Bộ dữ liệu công khai tiếng Anh "
+    "với nhãn có sẵn (D1) là thước đo chính; số liệu trên D4 chỉ là bổ trợ."
+)
 _CI = re.compile(r"^\s*(-?[\d.]+)\s*(?:\[\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*\])?")
 
 

@@ -8,8 +8,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from api.main import create_app
+from app import reports
 from app.client import ERROR_MESSAGES
 from app.mock import backend, server
+from eval.report import CIRCULARITY_WARNING
 
 WEB = Path(__file__).resolve().parents[2] / "app/web"
 
@@ -22,6 +24,23 @@ def test_web_page_is_served_with_disclaimer(path: str) -> None:
     assert page.status_code == 200
     assert "Kết quả chỉ để tham khảo, quyết định thuộc về nhà tuyển dụng." in page.text
     assert page.headers["cache-control"] == "no-cache"
+
+
+@pytest.mark.parametrize(
+    ("path", "text"),
+    [
+        ("/gan-nhan/", "do mô hình ngôn ngữ (LLM) chấm, không phải người"),
+        ("/danh-gia/", "So sánh các phương pháp xếp hạng"),
+        ("/quan-tri/", "Từ điển kỹ năng"),
+    ],
+)
+def test_internal_page_is_served(path: str, text: str) -> None:
+    page = TestClient(create_app()).get(path)
+    assert page.status_code == 200 and text in page.text
+
+
+def test_circularity_warning_is_one_text() -> None:
+    assert reports.CIRCULARITY_WARNING == CIRCULARITY_WARNING.removeprefix("> ")
 
 
 def test_web_page_loads_nothing_from_outside() -> None:

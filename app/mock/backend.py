@@ -12,6 +12,7 @@ from urllib.parse import unquote
 import httpx
 
 from app import client
+from app import reports as report_files
 from app.mock import data
 
 METHODS = ("tfidf", "dense", "hybrid_ce", "hybrid_ce_llm")
@@ -625,6 +626,10 @@ def _skill_route(method: str, parts: list[str], params: Any, json: Any) -> Any:
 
 def _labeling(parts: list[str], params: Any, json: Any) -> Any:
     pairs = client._fixture_pairs()
+    for pair in pairs:
+        jd, cv = STATE.jds.get(pair["jd_id"]), STATE.cvs.get(pair["cv_id"])
+        pair["jd_text"] = jd["text"] if jd else pair["jd_text"]
+        pair["anon_text"] = (cv and cv["anon_text"]) or pair["anon_text"]
     if parts[1] == "pairs":
         if params.get("jd_id"):
             pairs = [p for p in pairs if p["jd_id"] == params["jd_id"]]
@@ -676,6 +681,24 @@ def _labeling(parts: list[str], params: Any, json: Any) -> Any:
 
 
 def _eval(parts: list[str], json: Any) -> Any:
+    if parts[1] == "configs":
+        found = report_files.load_configs()
+        return {"items": [{"file": k, "config": v} for k, v in found.items()]}
+    if parts[1] == "reports":
+        if len(parts) == 2:
+            return {"items": [report_files.SAMPLE_REPORT]}
+        if parts[2] != report_files.SAMPLE_REPORT:
+            raise _MockError(404, "report_not_found")
+        tables = {
+            name.removesuffix(".csv"): list(csv.DictReader(io.StringIO(text)))
+            for name, text in data.reports().items()
+        }
+        return {
+            "report": parts[2],
+            "sample": True,
+            "warning": report_files.CIRCULARITY_WARNING,
+            "tables": tables,
+        }
     if parts[1] == "bias":
         return _job("bias", "bias_mock")
     if len(parts) == 2:

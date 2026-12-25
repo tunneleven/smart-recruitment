@@ -23,7 +23,7 @@ from eval.faithfulness import citation_faithfulness
 from eval.metrics import JDMetrics, RankingMetrics, evaluate_rankings
 from eval.stats import bootstrap_ci, median, paired_bootstrap
 
-_CIRCULARITY_WARNING = (
+CIRCULARITY_WARNING = (
     "> Nhãn của tập tiếng Việt D4, nhãn kỹ năng chuẩn, nhãn PII của CV giả lập "
     "và phần chấm giải thích đều do LLM sinh ra (theo quyết định của nhóm ngày "
     "23/12/2026, không có bước gán tay hay chấm tay). Vì hệ thống được đánh giá "
@@ -538,7 +538,7 @@ def compare_runs(
     runs = [_read_run(Path(path)) for path in run_paths]
     tests, skipped = _paired_tests(runs, resamples)
     return {
-        "warning": _CIRCULARITY_WARNING.removeprefix("> "),
+        "warning": CIRCULARITY_WARNING.removeprefix("> "),
         "note": _UNLABELED_NOTE,
         "runs": [
             {
@@ -598,7 +598,7 @@ def generate_report(
             row["Split"] = _BASELINE_SPLIT
     output.mkdir(parents=True, exist_ok=True)
 
-    markdown = [_CIRCULARITY_WARNING, ""]
+    markdown = [CIRCULARITY_WARNING, ""]
     if strict_baseline:
         markdown.extend((f"Baseline M-A, M-B — split: {_BASELINE_SPLIT}.", ""))
     dataset_order = ("D1", "D2", "D4")
