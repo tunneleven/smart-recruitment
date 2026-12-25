@@ -12,7 +12,7 @@ from time import perf_counter
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -101,6 +101,29 @@ class ScreeningRun(BaseModel):
     stage_timings: dict[str, float] = Field(default_factory=dict)
     results: list[MatchResult] = Field(default_factory=list)
     runs: dict[str, str] | None = None
+
+
+class ScreeningSummary(BaseModel):
+    """F5.8 — Một dòng trong danh sách lượt đã lưu, không kèm kết quả."""
+
+    run_id: str
+    jd_id: str
+    jd_version: int
+    jd_title: str | None = None
+    method: ScreeningMethod
+    N: int
+    k: int
+    result_count: int
+    started_at: datetime
+    duration_s: float | None = None
+    filters: dict[str, Any] = Field(default_factory=dict)
+
+
+class ScreeningPage(BaseModel):
+    """F5.8 — Danh sách lượt đã lưu có phân trang."""
+
+    items: list[ScreeningSummary]
+    total: int
 
 
 @dataclass(frozen=True)
@@ -736,6 +759,67 @@ def execute_screening(
     run_id = _reserve(prepared, deps, "all")
     _save(prepared, deps, run_id, _Outcome([], {}, {}), perf_counter() - started, runs)
     return run_id
+
+
+def list_screenings(
+    *,
+    sessions: sessionmaker[Session],
+    jd_id: str | None = None,
+    method: ScreeningMethod | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> ScreeningPage:
+    """F5.8 — Các lượt đã xong, mới nhất trước; lượt con của `all` được ẩn."""
+    with sessions() as session:
+        children = {
+            child
+            for details in session.scalars(
+                select(RunRow.details).where(RunRow.method == "all")
+            )
+            for child in ((details or {}).get("runs") or {}).values()
+        }
+        counted = (
+            select(func.count())
+            .where(MatchRow.run_id == RunRow.run_id)
+            .correlate(RunRow)
+            .scalar_subquery()
+        )
+        query = (
+            select(RunRow, JobDescription.title, counted)
+            .join(
+                JobDescription,
+                (JobDescription.jd_id == RunRow.jd_id)
+                & (JobDescription.version == RunRow.jd_version),
+            )
+            .where(RunRow.details["status"].as_string() == "done")
+            .order_by(RunRow.started_at.desc(), RunRow.run_id.desc())
+        )
+        if jd_id is not None:
+            query = query.where(RunRow.jd_id == jd_id)
+        if method is not None:
+            query = query.where(RunRow.method == method)
+        rows = [
+            row for row in session.execute(query).all() if row[0].run_id not in children
+        ]
+        return ScreeningPage(
+            items=[
+                ScreeningSummary(
+                    run_id=run.run_id,
+                    jd_id=run.jd_id,
+                    jd_version=run.jd_version,
+                    jd_title=title,
+                    method=run.method,  # type: ignore[arg-type]
+                    N=run.n,
+                    k=run.k,
+                    result_count=count,
+                    started_at=run.started_at,
+                    duration_s=run.duration_s,
+                    filters=(run.details or {}).get("filters") or {},
+                )
+                for run, title, count in rows[offset : offset + limit]
+            ],
+            total=len(rows),
+        )
 
 
 def load_screening(

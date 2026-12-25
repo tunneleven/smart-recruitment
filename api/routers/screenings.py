@@ -31,7 +31,9 @@ from core.retrieval.screening import (
     ScreeningDeps,
     ScreeningError,
     ScreeningMethod,
+    ScreeningPage,
     execute_screening,
+    list_screenings,
     load_candidate,
     load_screening,
     prepare_screening,
@@ -156,6 +158,24 @@ def create_screening(
             503, "jobs_unavailable", "Không thể xếp lượt xử lý vào hàng đợi."
         ) from None
     return {"job_id": job.job_id, "status": job.status}
+
+
+@router.get("")
+def list_endpoint(
+    db: Annotated[SessionFactories, Depends(get_db)],
+    jd_id: str | None = None,
+    method: ScreeningMethod | None = None,
+    limit: Annotated[int, Query(gt=0, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> ScreeningPage:
+    """F5.8 — Danh sách lượt đã xong, mới nhất trước."""
+    return list_screenings(
+        sessions=db.app_sessions,
+        jd_id=jd_id,
+        method=method,
+        limit=limit,
+        offset=offset,
+    )
 
 
 @router.get("/{run_id}")

@@ -6,7 +6,7 @@ import streamlit as st
 
 from app import client
 from app.client import APIClientError
-from app.components import cvs, jd, results, run
+from app.components import cvs, history, jd, results, run
 from app.components.common import guard, page_header
 from app.components.jobs import follow_job, pending_job
 
@@ -69,6 +69,8 @@ with st.expander("Bước 4 · Chạy sàng lọc", expanded=current == 3):
     with guard():
         run.render_step(indexed, skill_names)
     screening_slot = st.container()
+with st.expander("Mở lại kết quả đã lưu", expanded=False), guard():
+    history.render_history(skill_names)
 with st.expander("Bước 5 · Kết quả", expanded=done[3]), guard("Hãy chạy lại ở bước 4."):
     results.render_results(skill_names)
 

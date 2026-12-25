@@ -23,6 +23,20 @@ def llm_available() -> bool:
         return True
 
 
+def describe_filters(filters: Mapping[str, Any], skill_names: Mapping[str, str]) -> str:
+    """F5.11 — Bộ lọc của một lượt bằng chữ; rỗng khi không lọc."""
+    described = []
+    if filters.get("min_total_years") is not None:
+        described.append(f"từ {filters['min_total_years']:g} năm kinh nghiệm")
+    if lang := filters.get("lang"):
+        described.append(f"ngôn ngữ {_LANGUAGES.get(lang, lang)}")
+    if skills := filters.get("skill_ids_any"):
+        described.append(
+            "kỹ năng " + ", ".join(skill_names.get(key, key) for key in skills)
+        )
+    return "; ".join(described)
+
+
 def _filter_inputs(skill_names: Mapping[str, str]) -> tuple[dict[str, Any], str]:
     """F5.11 — Bộ lọc tùy chọn; trả payload và mô tả bằng chữ để hiển thị."""
     st.markdown("**Bộ lọc tùy chọn** (để trống là xếp hạng mọi CV đã lập chỉ mục)")
@@ -51,15 +65,8 @@ def _filter_inputs(skill_names: Mapping[str, str]) -> tuple[dict[str, Any], str]
         placeholder="Mọi kỹ năng",
         key="filter_skills",
     )
-    described = []
-    if years is not None:
-        described.append(f"từ {years:g} năm kinh nghiệm")
-    if lang:
-        described.append(f"ngôn ngữ {_LANGUAGES[lang]}")
-    if skills:
-        described.append("kỹ năng " + ", ".join(skill_names[key] for key in skills))
     payload = {"min_total_years": years, "lang": lang, "skill_ids_any": list(skills)}
-    return payload, "; ".join(described)
+    return payload, describe_filters(payload, skill_names)
 
 
 def render_step(indexed: int, skill_names: Mapping[str, str]) -> None:
@@ -120,6 +127,13 @@ def render_step(indexed: int, skill_names: Mapping[str, str]) -> None:
             st.rerun()
 
 
+def show_screening(screening: dict[str, Any]) -> None:
+    """F5.8 — Đặt lượt đang xem ở bước 5 và bỏ lựa chọn của lượt trước."""
+    st.session_state["screening"] = screening
+    for key in ("detail_choice", "compare_ids", "exports"):
+        st.session_state.pop(key, None)
+
+
 def screening_done(job: dict[str, Any], context: dict[str, Any]) -> None:
     """F5.8 — Ghi nhận lượt xong."""
     run_id = job.get("result_ref")
@@ -128,9 +142,10 @@ def screening_done(job: dict[str, Any], context: dict[str, Any]) -> None:
             "Sàng lọc xong nhưng API không trả mã lượt chạy."
         )
         return
-    st.session_state["screening"] = {
-        key: context.get(key)
-        for key in ("jd_id", "jd_version", "method", "k", "filters")
-    } | {"run_id": run_id}
-    for key in ("detail_choice", "compare_ids", "exports"):
-        st.session_state.pop(key, None)
+    show_screening(
+        {
+            key: context.get(key)
+            for key in ("jd_id", "jd_version", "method", "k", "filters")
+        }
+        | {"run_id": run_id}
+    )

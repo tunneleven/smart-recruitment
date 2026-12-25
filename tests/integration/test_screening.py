@@ -27,6 +27,7 @@ from core.db.models import (
 )
 from core.db.models import MatchResult as MatchRow
 from core.db.models import RequirementScore as ScoreRow
+from core.db.models import ScreeningRun as RunRow
 from core.db.pii_models import PIIBase
 from core.db.session import create_session_factories
 from core.ingestion.bm25_index import BM25Index
@@ -460,3 +461,40 @@ def test_ac6_3_2_run_returns_related_skills_from_the_dictionary(env) -> None:
     assert "python" in (result.missing_skills or [])
     related = [item.model_dump() for item in result.related_matches or []]
     assert {"required": "python", "found": "django", "relation": "child"} in related
+
+
+def test_f5_8_list_shows_finished_runs_newest_first(api, env) -> None:
+    def ids(query: str = "") -> list[str]:
+        body = api.client.get(f"/api/v1/screenings{query}").json()
+        assert body["total"] >= len(body["items"])
+        return [row["run_id"] for row in body["items"]]
+
+    assert api.client.get("/api/v1/screenings").json() == {"items": [], "total": 0}
+    first = _run(env, "tfidf").run_id
+    parent = _run(env, "all")
+    last = _run(env, "tfidf", filters=Filters(min_total_years=1.0)).run_id
+    with env.db.app_sessions.begin() as session:
+        session.add(
+            RunRow(
+                run_id="run_20990101_001",
+                jd_id="jd_1",
+                jd_version=1,
+                method="tfidf",
+                n=20,
+                k=10,
+                details={"status": "running"},
+            )
+        )
+
+    assert ids() == [last, parent.run_id, first]
+    assert ids("?method=tfidf") == [last, first]
+    assert ids("?method=dense") == []
+    assert ids("?jd_id=jd_khac") == []
+    assert ids("?limit=1&offset=1") == [parent.run_id]
+    assert api.client.get("/api/v1/screenings?limit=1").json()["total"] == 3
+    assert api.client.get("/api/v1/screenings?method=khac").status_code == 422
+
+    row = api.client.get("/api/v1/screenings").json()["items"][0]
+    assert (row["jd_id"], row["jd_version"], row["jd_title"]) == ("jd_1", 1, "Backend")
+    assert row["result_count"] >= 1 and row["filters"]["min_total_years"] == 1.0
+    assert "results" not in row and row["started_at"]

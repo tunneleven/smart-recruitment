@@ -436,6 +436,18 @@ def create_screening(payload: dict[str, Any]) -> dict[str, Any]:
     return post_json("/screenings", payload, timeout=60)
 
 
+def list_screenings(
+    *, method: str | None = None, jd_id: str | None = None, limit: int = 200
+) -> dict[str, Any]:
+    """F5.8 — Các lượt đã lưu, mới nhất trước: `{items, total}`."""
+    body = get_json(
+        "/screenings", params={"method": method, "jd_id": jd_id, "limit": limit}
+    )
+    items = _objects(body.get("items"))
+    total = body.get("total")
+    return {"items": items, "total": total if isinstance(total, int) else len(items)}
+
+
 def get_screening(run_id: str, *, limit: int | None = None) -> dict[str, Any]:
     """F5.8 — ScreeningRun và kết quả, hoặc bảng `runs` khi method=all."""
     return get_json(

@@ -201,6 +201,29 @@ def _create_jd(
     return _jd_record(jd_id)
 
 
+_RUN_KEYS = ("jd_id", "jd_version", "N", "k", "duration_s", "filters")
+
+
+def _runs(params: Mapping[str, Any]) -> dict[str, Any]:
+    """F5.8 — Lượt đã lưu, mới nhất trước; ẩn lượt con của `all`."""
+    children = {
+        run_id for run in STATE.runs.values() for run_id in run.get("runs", {}).values()
+    }
+    rows = [
+        {
+            **{key: run[key] for key in ("run_id", "method", *_RUN_KEYS)},
+            "jd_title": STATE.jds[run["jd_id"]]["title"],
+            "result_count": len(run.get("results", [])),
+            "started_at": "2026-12-23T10:00:00+00:00",
+        }
+        for run in reversed(STATE.runs.values())
+        if run["run_id"] not in children
+        and params.get("jd_id") in (None, run["jd_id"])
+        and params.get("method") in (None, run["method"])
+    ]
+    return _page(rows, params)
+
+
 def _screen(body: dict[str, Any]) -> dict[str, Any]:
     jd = _jd(body["jd_id"])
     version = body["jd_version"]
@@ -226,6 +249,7 @@ def _screen(body: dict[str, Any]) -> dict[str, Any]:
             "models": {"embedding": "mo-hinh-mau"},
             "prompt_version": "rerank@1" if method == "hybrid_ce_llm" else None,
             "duration_s": 4.0,
+            "filters": body.get("filters") or {},
             "tokens": {"in": 0, "out": 0},
             "stage_timings": {},
             "results": [
@@ -236,7 +260,12 @@ def _screen(body: dict[str, Any]) -> dict[str, Any]:
     ref = run_ids[methods[0]]
     if body["method"] == "all":
         ref = f"run_mock_{number}_all"
-        STATE.runs[ref] = {"run_id": ref, "method": "all", "runs": run_ids}
+        STATE.runs[ref] = {
+            **{key: STATE.runs[run_ids[methods[0]]][key] for key in _RUN_KEYS},
+            "run_id": ref,
+            "method": "all",
+            "runs": run_ids,
+        }
     return _job("screening", ref)
 
 
@@ -674,7 +703,7 @@ def _route(
         return 200, _jd_payload(parts[1], int(parts[3]))
     if head == "screenings":
         if len(parts) == 1:
-            return 202, _screen(json)
+            return (200, _runs(params)) if method == "GET" else (202, _screen(json))
         run = _run(parts[1])
         if len(parts) == 2:
             result = dict(run)

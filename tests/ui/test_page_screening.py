@@ -298,3 +298,54 @@ def test_t60_home_against_fake_backend(fake_api: FakeAPI, open_page: Open) -> No
     page = open_page("Home.py")
     assert_clean(page)
     assert "api: ok" in values(page.text)
+
+
+def _run_methods(page: AppTest, *methods: str) -> AppTest:
+    _lock(page)
+    for method in methods:
+        page.selectbox(key="method").select(method).run()
+        button(page, "Chạy sàng lọc").click().run()
+    return page
+
+
+@pytest.mark.parametrize("method", ["hybrid_ce_llm", "all"])
+def test_f5_8_saved_run_reopens_in_a_new_session(
+    fake_api: FakeAPI, open_page: Open, method: str
+) -> None:
+    _run_methods(open_page(PAGE), "tfidf", method)
+    posts = len(fake_api.paths("POST"))
+
+    page = open_page(PAGE)
+    assert "screening" not in page.session_state
+    assert button(page, "Mở kết quả").disabled
+    choice = page.selectbox(key="history_choice")
+    assert len(choice.options) == 2
+    choice.select_index(0).run()
+    button(page, "Mở kết quả").click().run()
+    assert_clean(page)
+    assert page.session_state["screening"]["method"] == method
+    assert any(item.label == "Xem chi tiết" for item in page.button)
+    assert len(fake_api.paths("POST")) == posts  # không chạy lại model
+
+
+def test_f5_8_saved_runs_filter_by_method_and_jd(
+    fake_api: FakeAPI, open_page: Open
+) -> None:
+    page = _run_methods(open_page(PAGE), "tfidf", "dense")
+    page.selectbox(key="history_method").select("dense").run()
+    assert len(page.selectbox(key="history_choice").options) == 1
+    page.checkbox(key="history_only_jd").check().run()
+    sent = [
+        kw["params"]
+        for verb, path, kw in fake_api.calls
+        if (verb, path) == ("GET", "/screenings")
+    ]
+    assert sent[-1] == {"method": "dense", "jd_id": "jd_1", "limit": 200}
+
+
+def test_f5_8_saved_runs_empty_and_error(fake_api: FakeAPI, open_page: Open) -> None:
+    assert "Chưa có lượt sàng lọc nào được lưu" in values(open_page(PAGE).info)
+    fake_api.fail("GET", "/screenings", 500, "internal_error")
+    page = open_page(PAGE)
+    assert_clean(page)
+    assert values(page.error)

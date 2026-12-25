@@ -92,3 +92,4 @@
 - T41 (F4.2): prompt `jd_analysis@3` nhắc lại phần cần lấy sau JD, và Ollama bị ràng buộc theo schema danh sách (tối đa 25 yêu cầu); JD nhiều đoạn giới thiệu công ty không còn hết giờ hay lấy phúc lợi làm yêu cầu.
 - F4.2: Không còn bỏ sót yêu cầu JD khi model rút gọn trích dẫn bằng dấu ba chấm hoặc chỉ trích tên kỹ năng ngắn (`Git`, `C#`).
 - T39: bảng baseline M-A, M-B trên val của D1 (`reports/baseline/`); đánh dấu các task đã đạt nghiệm thu trong `docs/TASKS.md`.
+- F5.8: `GET /screenings` và khối “Mở lại kết quả đã lưu” ở trang Sàng lọc: xem lại lượt cũ mà không chạy lại model.

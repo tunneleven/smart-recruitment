@@ -22,6 +22,7 @@ Bố cục theo 5 bước của quy trình 5.1, dạng các khối mở/đóng:
 4. **Chạy:** chọn phương pháp (M-A, M-B, M-C, M-D, Tất cả), N (10–50), k (5–N) → `POST /screenings`.
 5. **Kết quả:** bảng top k: hạng, `cv_id`, điểm (thanh 0–1), cờ (biểu tượng + tooltip: thiếu yêu cầu bắt buộc, trích dẫn không xác minh, trích xuất fallback, LLM lỗi), kỹ năng khớp/thiếu dạng chip, 👍/👎 (F10.4). Khi chọn "Tất cả": 4 cột cạnh nhau, mỗi cột một phương pháp. Nút xuất CSV (F10.5).
    - **Chi tiết ứng viên (UC07):** bảng yêu cầu F6.1 (điểm, trạng thái màu: met xanh, mostly_met xanh nhạt, partial vàng, missing xám), trích dẫn có thể bấm để cuộn tới chỗ tô sáng trong CV (F6.5), tóm tắt F6.4, kỹ năng khớp/qua quan hệ/thiếu.
+   - **Mở lại kết quả đã lưu (F5.8):** khối riêng ngay trước bước 5, liệt kê lượt đã xong (mới nhất trước; lọc theo phương pháp hoặc JD đang chọn) → `GET /screenings`; mở một lượt thì hiện ở bước 5, không chạy lại model.
    - **So sánh (F6.6):** chọn 2–3 ứng viên → bảng cạnh nhau.
 
 ## 3. Trang Hỏi đáp CV (`2_Hoi_dap.py`) — UC08

@@ -101,6 +101,7 @@ Lỗi: `jd_too_short` (422), `jd_too_long` (422), `jd_version_locked` (409), `no
 | Method | Path | Mô tả | Chức năng |
 |---|---|---|---|
 | POST | `/screenings` | Tạo lượt sàng lọc (job) | F5.1–F5.9 |
+| GET | `/screenings` | Danh sách lượt đã lưu (`?jd_id=&method=&limit=&offset=`) | F5.8 |
 | GET | `/screenings/{run_id}` | ScreeningRun + danh sách MatchResult (sắp theo rank, `?limit=k`) | F5.8, F6.1 |
 | GET | `/screenings/{run_id}/candidates/{cv_id}` | MatchResult đầy đủ + highlight | F6.1–F6.5 |
 | POST | `/screenings/{run_id}/candidates/{cv_id}/summary` | Tạo hoặc đọc lại tóm tắt điểm mạnh/yếu | F6.4 |
@@ -118,6 +119,8 @@ Lỗi: `jd_too_short` (422), `jd_too_long` (422), `jd_version_locked` (409), `no
 Đầu ra LLM được cache theo từng CV (F5.10): chạy lại cùng CV, JD version, model và prompt thì không gọi LLM và `tokens` là 0; truy xuất, bộ lọc và điểm cuối vẫn tính lại.
 
 `method ∈ {tfidf, dense, hybrid_ce, hybrid_ce_llm, hybrid_ce_llm_api, all}`. Với `all`, kết quả `GET /screenings/{run_id}` có `{"runs": {"tfidf": run_id_a, ...}}`.
+
+`GET /screenings` → `200 {"items": [{"run_id", "jd_id", "jd_version", "jd_title", "method", "N", "k", "result_count", "started_at", "duration_s", "filters"}], "total"}`: chỉ lượt đã xong, mới nhất trước, `limit` tối đa 200. Lượt `all` là một dòng (`result_count` bằng 0); bốn lượt con không liệt kê riêng.
 
 `GET /screenings/{run_id}` → `200`
 

@@ -44,7 +44,8 @@ def idle(page: Any) -> None:
     page.wait_for_timeout(700)
     page.wait_for_function(
         "() => !document.querySelector('[data-testid=\"stSpinner\"]')"
-        " && !document.querySelector('[data-testid=\"stStatusWidget\"]')"
+        " && document.querySelector('[data-testid=\"stApp\"]')"
+        "?.getAttribute('data-test-script-state') === 'notRunning'"
     )
 
 
@@ -104,6 +105,19 @@ def test_ac_ui_1_seven_demo_steps(page: Any) -> None:
     idle(page)
     assert page.locator("mark").count() >= 1
     shot(page, 5, page.get_by_text("Tóm tắt điểm mạnh và còn thiếu"))
+
+    # Phiên mới mở lại lượt vừa chạy từ danh sách đã lưu (F5.8).
+    page.goto(f"{UI}/Sang_loc")
+    page.get_by_text("Mở lại kết quả đã lưu").click()
+    idle(page)
+    saved = page.get_by_label("Lượt đã lưu")
+    saved.scroll_into_view_if_needed()
+    idle(page)  # trang còn cuộn thì danh sách vừa mở sẽ tự đóng
+    saved.click()
+    page.get_by_role("option").first.click()
+    idle(page)
+    button(page, "Mở kết quả").click()
+    page.get_by_text("top 10 mỗi phương pháp").wait_for()
 
     page.goto(f"{UI}/Hoi_dap")
     box = page.locator('[data-testid="stChatInput"] textarea')
