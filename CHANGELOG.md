@@ -128,3 +128,4 @@
 - Tài liệu: thêm fine-tune model trên nguồn dữ liệu lớn sẵn có vào hướng phát triển (`docs/DECISIONS.md` §5, bố cục báo cáo).
 - UC09, UC10 (F8.2): Bỏ trang Labels khỏi giao diện HTML và Streamlit vì việc gán nhãn chưa thực hiện; cập nhật tài liệu.
 - F4.1: Đọc file JD PDF/DOCX từ bộ nhớ thay cho file tạm, để tải JD lên được trên Windows.
+- F6.5: Trình bày CV theo tiêu đề, công việc và từng ý ở trang Screening và CV Q&A; chỉ chia khối khi hiển thị, không đổi ký tự hay vị trí trích dẫn.

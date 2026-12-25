@@ -99,6 +99,8 @@ progress{width:100%;height:10px;accent-color:var(--act)}
 q{background:#f3d97f;padding:1px 3px}
 .gh{padding:12px 24px 6px;font-size:14px;color:var(--mute);border-bottom:1px solid var(--line)}
 .cv{background:var(--field);border:1px solid var(--line);margin:0 24px 24px;padding:20px 24px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
+.cv>div{margin:0 0 4px}.cv .c-h{font-weight:650;font-size:16px;margin:20px 0 8px;padding-bottom:4px;border-bottom:1px solid var(--line)}.cv>.c-h:first-child{margin-top:0}
+.cv .c-d{margin:14px 0 0;color:var(--mute);font-size:14px}.cv .c-j{font-weight:600;margin-bottom:6px}.cv .c-li{position:relative;padding-left:18px}.cv .c-li::before{content:"";position:absolute;left:4px;top:.68em;width:5px;height:5px;border-radius:50%;background:var(--mute)}.cv .c-b{padding-left:12px;text-indent:-12px}.cv .to{margin:0 .35em}.cv .c-j+.c-d{margin-top:0}.cv .c-li+.c-j,.cv .c-p+.c-j{margin:14px 0 0}.cv .pii{color:var(--mute)}
 .cv mark{background:none;color:inherit;border-bottom:2px solid #dcb52f;cursor:pointer;scroll-margin:120px}.cv mark.cur{background:#f3d567}
 .cmp th:first-child{position:sticky;left:0;background:var(--bg);min-width:200px;font-weight:600}.cmp thead th:first-child{background:var(--soft)}.cmp td{min-width:220px}.cmp q{display:inline-block;margin-top:4px;font-size:14px}
 dialog{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:20px 24px;width:min(720px,calc(100vw - 32px));box-shadow:0 12px 40px #0003}dialog::backdrop{background:#0006}

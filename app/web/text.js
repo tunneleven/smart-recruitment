@@ -47,20 +47,68 @@ export const isScored = r => (r.requirements || []).some(x => typeof x.score ===
 export const met = (r, pri) => { const a = r.requirements.filter(x => x.priority === pri); return `${a.filter(x => x.score >= 2).length}/${a.length}`; };
 
 /**
+ * F6.5 — Trình bày lại CV: nhiều CV mất xuống dòng khi trích văn bản. Chỉ chia khối để
+ * hiển thị, không thêm hay bớt ký tự, nên offset của trích dẫn không đổi.
+ */
+const HEAD = /^(?:(?:professional|career|executive|technical|work|core|key|computer|additional|other|skill|academic|educational|personal|relevant) )?(?:summary(?: of (?:skills|qualifications))?|profile|overview|objective|focus|background|experience|history|highlights|skills(?: (?:&|and) [a-z]+)?|qualifications|strengths|areas of expertise|expertise|education(?: and (?:training|coursework))?|training|certifications?|certificates|credentials|accomplishments|achievements|projects?|languages|interests|activities|awards)(?=[A-Z0-9[•]|\s*:?\s*$)/i;
+const HEAD_VI = /^(?:tóm tắt|giới thiệu|mục tiêu(?: nghề nghiệp)?|kinh nghiệm(?: làm việc)?|học vấn|trình độ học vấn|kỹ năng|ngoại ngữ|chứng chỉ|dự án|hoạt động|sở thích)(?=\s*:?\s*$)/i;
+const JOB = /\d{2}\/\d{4}\s?to\s?(?:\d{2}\/\d{4}|current|present)/gi;
+const LIST = /skill|highlight|strength|expertise|qualification/i;
+// Tên viết liền có chữ hoa ở giữa: không phải hai ý dính nhau.
+const JOINED = /(?:Java|Type|Coffee|Action|Post|Power|Quick|Share|Git|Linked|Dev|Data|Map|Big|Cloud|Word|Sales|Mongo|Dynamo|Info|Web|One|You|Net|Open|Team|Auto|Red|Snow|Click|Hub|Quark|Photo|Face|Block|Load|Air|Pay|Work|Peach|Lab|Mat|Visual|People|Great|Light|Front|Back|Success|Service|Test|Smart|Key|Fire|Tensor|Elastic|Active)$/;
+const LINKING = /(?:and|using|with|for|the|of|in|to|by|on|as|from|or|at|is|are)$/;
+
+export function layout(text) {
+  const blocks = []; let section = '', at = 0;
+  const add = (kind, start, end) => { if (end > start) blocks.push({ kind, start, end }); };
+  const items = (start, end, title) => {
+    const s = text.slice(start, end), many = LIST.test(section); let from = 0;
+    for (const m of s.matchAll(/[.;!?)](?=[A-Z][A-Za-z]*[ ,a-z])|[a-z]{3}(?=[A-Z][a-z]+[ ,:/&-])|[a-z]{3}(?=[A-Z][a-z]{2})|(?=[•●▪]|\*[A-Z])/g)) {
+      const cut = m.index + m[0].length, before = s.slice(Math.max(0, cut - 14), cut);
+      if (cut <= from || (/[a-z]$/.test(before) && (JOINED.test(before) || LINKING.test(before)))) continue;
+      if (/\.$/.test(before) && /(?:\b[A-Z]|\b(?:Inc|Co|Ltd|Corp|Mr|Mrs|Ms|Dr|St|Sr|Jr|vs|etc))\.$/.test(before) && !many) continue;
+      add('li', start + from, start + cut); from = cut;
+    }
+    const tail = s.slice(from).trim();
+    add(title && tail.length < 80 && /,$/.test(tail) ? 'j' : from || s.trim().length > 200 || many ? 'li' : 'p', start + from, end);
+  };
+  for (const line of text.split(/(?<=\n)/)) {
+    const body = line.replace(/\s+$/, ''), end = at + line.length; let start = at; at = end;
+    const head = HEAD.exec(body) || HEAD_VI.exec(body);
+    if (head && /^[A-ZĐÀ-Ỹ]/.test(head[0])) { section = head[0]; const whole = !body.slice(head[0].length).replace(/[\s:]/g, ''); add('h', start, whole ? end : start + head[0].length); if (whole) continue; start += head[0].length; }
+    if (/^\s*[-•*●▪]\s/.test(text.slice(start, end))) { add('b', start, end); continue; }
+    const jobs = [...text.slice(start, end).matchAll(JOB)];
+    if (!jobs.length) { if (body.length > 160 || head) items(start, end); else add('p', start, end); continue; }
+    if (jobs[0].index) items(start, start + jobs[0].index, true);
+    jobs.forEach((m, i) => {
+      const from = start + m.index, stop = i + 1 < jobs.length ? start + jobs[i + 1].index : end, rest = text.slice(from + m[0].length, stop);
+      const place = /^.{3,140}?,\s?(?:[A-Z]{2}|\[[A-Z:0-9]+\])\s?,/.exec(rest);
+      add('d', from, from + m[0].length); const cut = from + m[0].length + (place ? place[0].length : 0);
+      add('j', from + m[0].length, cut); items(cut, stop, i + 1 < jobs.length);
+    });
+  }
+  return blocks;
+}
+
+/**
  * F6.5 — Tô sáng trích dẫn trong CV. Offset của API đếm theo ký tự Unicode, nên cắt
  * trên mảng ký tự; đoạn chồng nhau được cắt tại mọi biên để thẻ không lồng sai.
  */
 export function highlight(text, spans, rows, current) {
   const chars = Array.from(text), ok = new Set(rows.flatMap(r => quotes(r).map(q => `${r.req_id}\n${q}`)));
   const found = (spans || []).filter(s => Number.isInteger(s.start) && Number.isInteger(s.end) && s.start >= 0 && s.start < s.end && s.end <= chars.length && ok.has(`${s.req_id}\n${chars.slice(s.start, s.end).join('')}`));
-  const cuts = [...new Set([0, chars.length, ...found.flatMap(s => [s.start, s.end])])].sort((a, b) => a - b);
-  let html = '';
-  for (let i = 0; i + 1 < cuts.length; i++) {
-    const piece = esc(chars.slice(cuts[i], cuts[i + 1]).join('')), own = [...new Set(found.filter(s => s.start <= cuts[i] && cuts[i + 1] <= s.end).map(s => s.req_id))];
-    const title = own.map(id => rows.find(r => r.req_id === id).requirement).join('; ');
-    html += own.length ? `<mark data-act="req" data-v="${esc(own.includes(current) ? current : own[0])}" class="${own.includes(current) ? 'cur' : ''}" title="${esc(title)}">${piece}</mark>` : piece;
-  }
-  return html;
+  const units = []; { let u = 0; chars.forEach((c, i) => { units[u] = i; u += c.length; }); units[u] = chars.length; }
+  const inside = (from, to) => {
+    const cuts = [...new Set([from, to, ...found.flatMap(s => [s.start, s.end])])].filter(c => c >= from && c <= to).sort((a, b) => a - b);
+    let html = '';
+    for (let i = 0; i + 1 < cuts.length; i++) {
+      const piece = esc(chars.slice(cuts[i], cuts[i + 1]).join('')).replace(/\[[A-Z]+(?::[A-Za-z0-9.-]+)*\]/g, '<span class="pii">$&</span>'), own = [...new Set(found.filter(s => s.start <= cuts[i] && cuts[i + 1] <= s.end).map(s => s.req_id))];
+      const title = own.map(id => rows.find(r => r.req_id === id).requirement).join('; ');
+      html += own.length ? `<mark data-act="req" data-v="${esc(own.includes(current) ? current : own[0])}" class="${own.includes(current) ? 'cur' : ''}" title="${esc(title)}">${piece}</mark>` : piece;
+    }
+    return html;
+  };
+  return layout(text).map(b => `<div class="c-${b.kind}">${b.kind === 'd' ? inside(units[b.start], units[b.end]).replace(/(\d)to(?=\d|[A-Z]|current|present)/i, '$1<span class="to">to</span>') : inside(units[b.start], units[b.end])}</div>`).join('');
 }
 
 /** Tìm trích dẫn nguyên văn, bỏ qua khác biệt khoảng trắng và hoa thường; vị trí đếm theo ký tự Unicode. */
