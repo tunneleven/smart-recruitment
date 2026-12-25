@@ -425,7 +425,7 @@ def _answer(question: str) -> dict[str, Any]:
         "claims": [],
         "candidates": [],
         "refusal_reason": None,
-        "prompt_version": "qa@1",
+        "prompt_version": "qa@2",
     }
     if _SENSITIVE.search(question):
         return {
@@ -462,6 +462,18 @@ def _answer(question: str) -> dict[str, Any]:
         "answer": f"Có {len(claims)} ứng viên phù hợp trong các đoạn tìm được.",
         "claims": claims,
         "candidates": [c["sources"][0]["cv_id"] for c in claims],  # type: ignore[index]
+        "matches": [
+            {
+                "cv_id": c["sources"][0]["cv_id"],  # type: ignore[index]
+                "evidence": [
+                    {"chunk_id": c["sources"][0]["chunk_id"], "quote": c["quote"]}  # type: ignore[index]
+                ],
+                "total_years": None,
+                "verdict": "confirmed",
+            }
+            for c in claims
+        ],
+        "scanned_cvs": len(STATE.cvs),
     }
 
 

@@ -1,12 +1,13 @@
-"""F10.5 — Xuất kết quả sàng lọc ra CSV UTF-8 có BOM, chỉ dữ liệu ẩn danh.
+"""F10.5, F7.7 — Xuất kết quả sàng lọc và danh sách hỏi đáp ra CSV UTF-8 có BOM, chỉ dữ liệu ẩn danh.
 
 Không đọc bảng phản hồi hay PIIMap. Ô văn bản bắt đầu bằng ký tự mà bảng tính coi
 là công thức được chèn dấu nháy đơn.
 """
 
 import csv
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from io import StringIO
+from typing import Any
 
 from core.schemas import MatchResult
 
@@ -32,6 +33,7 @@ REQUIREMENT_COLUMNS = (
     "reason",
     "flags",
 )
+MATCH_COLUMNS = ("cv_id", "verdict", "total_years", "evidence")
 _FORMULA_START = ("=", "+", "-", "@", "\t", "\r", "\n")
 
 
@@ -90,5 +92,23 @@ def export_requirements(results: Sequence[MatchResult]) -> str:
             )
             for result in results
             for row in result.requirements
+        ),
+    )
+
+
+def export_matches(matches: Iterable[Mapping[str, Any]]) -> str:
+    """F7.7 — Các CV người dùng chọn ở trang Hỏi đáp (`QAAnswer.matches`)."""
+    return _csv(
+        MATCH_COLUMNS,
+        (
+            (
+                match.get("cv_id"),
+                match.get("verdict"),
+                match.get("total_years"),
+                " | ".join(
+                    str(item.get("quote", "")) for item in match.get("evidence") or []
+                ),
+            )
+            for match in matches
         ),
     )

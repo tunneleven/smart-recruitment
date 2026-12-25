@@ -103,3 +103,4 @@
 - F7.7: Câu chỉ hỏi số năm (“Ai có trên 10 năm kinh nghiệm?”) trả danh sách đầy đủ kèm mốc thời gian trong CV; câu hỏi số năm tối đa không còn bị hiểu thành tối thiểu.
 - F7 (đánh giá): Soạn `eval/qa_test_set.yaml` gồm 10 câu hỏi mới, không dùng để chỉnh hệ thống; đáp án do LLM soạn từ `anon_text`, chưa có người kiểm.
 - F2.6: Đọc được mốc thời gian viết dính sau dấu chấm câu; trước đó các vị trí cũ bị bỏ sót nên số năm ước lượng quá thấp (194 trên 592 CV của D1 tăng, không CV nào giảm).
+- F7.7: Trang Hỏi đáp cho tích chọn CV trong danh sách, mở CV đã ẩn danh với bằng chứng được tô sáng, và tải CSV các CV đã chọn.

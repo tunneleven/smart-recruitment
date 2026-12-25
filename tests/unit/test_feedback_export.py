@@ -1,7 +1,8 @@
 """B09 — Phản hồi recruiter (F10.4) và xuất CSV (F10.5), chỉ dùng model giả."""
 
+import csv
 import json
-from io import BytesIO
+from io import BytesIO, StringIO
 
 import pandas as pd
 import pytest
@@ -10,6 +11,7 @@ from sqlalchemy import select
 from admin.export import (
     REQUIREMENT_COLUMNS,
     SUMMARY_COLUMNS,
+    export_matches,
     export_requirements,
     export_summary,
 )
@@ -136,3 +138,23 @@ def test_f10_5_unverified_quotes_are_not_exported() -> None:
     ]
     text = export_requirements([MatchResult.model_validate(data)])
     assert "trích dẫn bịa đặt" not in text
+
+
+def test_f7_7_export_selected_matches_escapes_formulas() -> None:
+    rows = [
+        {
+            "cv_id": "cv_00000001",
+            "verdict": "confirmed",
+            "total_years": 6.5,
+            "evidence": [{"quote": "=HYPERLINK(1)"}, {"quote": "Kafka, Spark"}],
+        },
+        {"cv_id": "cv_00000002", "verdict": "estimated", "total_years": None},
+    ]
+    text = export_matches(rows)
+    assert text.startswith("\ufeff")
+    parsed = list(csv.reader(StringIO(text.removeprefix("\ufeff"))))
+    assert parsed == [
+        ["cv_id", "verdict", "total_years", "evidence"],
+        ["cv_00000001", "confirmed", "6.5", "'=HYPERLINK(1) | Kafka, Spark"],
+        ["cv_00000002", "estimated", "", ""],
+    ]

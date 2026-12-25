@@ -3,7 +3,15 @@
 from collections.abc import Callable
 
 from streamlit.testing.v1 import AppTest
-from ui_helpers import PII, FakeAPI, assert_clean, button, page_text, values
+from ui_helpers import (
+    PII,
+    FakeAPI,
+    assert_clean,
+    button,
+    html_bodies,
+    page_text,
+    values,
+)
 
 from app.mock import data
 
@@ -141,6 +149,56 @@ def test_ac7_7_5_years_only_list_is_shown(fake_api: FakeAPI, open_page: Open) ->
     assert list(table["Bằng chứng trong CV"]) == ["2010 - 2022", ""]
 
 
+def _pick(page: AppTest, verdict: str, *rows: int) -> AppTest:
+    page.session_state[f"qa_pick_0_{verdict}"] = {
+        "selection": {"rows": list(rows), "columns": [], "cells": []}
+    }
+    page.run()
+    assert_clean(page)
+    return page
+
+
+def test_f7_7_selected_cvs_can_be_opened_and_downloaded(
+    fake_api: FakeAPI, open_page: Open
+) -> None:
+    text = "Kỹ sư <b>dữ liệu</b>\nUsed Kafka daily\n[NAME]"
+    rows = [("confirmed", 1), ("confirmed", 2), ("mentioned", 3)]
+    matches = [
+        {
+            "cv_id": f"cv_{number:08x}",
+            "evidence": [{"chunk_id": f"cv_{number:08x}#1", "quote": "Used Kafka"}],
+            "verdict": verdict,
+            "total_years": None,
+        }
+        for verdict, number in rows
+    ]
+    fake_api.returns("GET", "/cvs/cv_00000002", {"anon_text": text})
+    fake_api.fail("GET", "/cvs/cv_00000003", 404, "cv_not_found")
+    fake_api.returns(
+        "POST",
+        "/qa",
+        {"status": "answered", "answer": "x", "claims": [], "matches": matches},
+    )
+    page = _ask(open_page(PAGE), "Ai biết Kafka?")
+    # Chưa chọn thì không đọc CV nào và không có nút tải.
+    assert not page.get("download_button")
+    assert not [path for path in fake_api.paths("GET") if path.startswith("/cvs/")]
+
+    _pick(page, "confirmed", 1)
+    assert "Đã chọn 1 CV" in values(page.markdown)
+    assert len(page.get("download_button")) == 1
+    body = html_bodies(page)
+    assert "<mark" in body and ">Used Kafka</mark>" in body
+    assert "<b>" not in body  # chữ trong CV luôn được thoát
+
+    _pick(page, "mentioned", 0)
+    view = page.selectbox(key="qa_view_0")
+    assert view.options == ["cv_00000002", "cv_00000003"]
+    view.set_value("cv_00000003").run()
+    assert_clean(page)
+    assert "Không đọc được CV" in values(page.warning)
+
+
 def test_ac_ui_3_qa_error(fake_api: FakeAPI, open_page: Open) -> None:
     fake_api.fail("POST", "/qa", 503, "llm_unavailable")
     page = _ask(open_page(PAGE), "Ai biết Python?")
@@ -151,5 +209,5 @@ def test_t62_missing_source_cv(fake_api: FakeAPI, open_page: Open) -> None:
     fake_api.fail("GET", f"/cvs/{data.CV01}", 404, "cv_not_found")
     page = _ask(open_page(PAGE), "Ai biết Python?")
     # Ý của CV không đọc được bị ẩn, ý của CV khác vẫn còn.
-    assert "Đóng gói" not in page_text(page)
+    assert "Đóng gói" not in values(page.text)
     assert "“Containerized jobs with Docker”" in values(page.text)

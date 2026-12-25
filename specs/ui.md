@@ -29,6 +29,7 @@ Bố cục theo 5 bước của quy trình 5.1, dạng các khối mở/đóng:
 
 - `st.chat_input`, lịch sử trong phiên. Câu trả lời hiển thị từng ý kèm nhãn nguồn `cv_id`; bấm nguồn mở đoạn chunk.
 - `status=refused` hiện khung thông báo trung tính; `not_found` hiện "Không tìm thấy ứng viên phù hợp trong dữ liệu."
+- Danh sách CV khớp (F7.7) cho tích chọn nhiều dòng. Các CV đã chọn: mở từng CV đã ẩn danh, bằng chứng được tô sáng; tải CSV (`cv_id`, `verdict`, `total_years`, `evidence`). Chọn là việc của người dùng; hệ thống không tự chọn.
 - Gợi ý 3 câu hỏi mẫu khi trang trống.
 
 ## 4. Trang Gán nhãn (`3_Gan_nhan.py`) — UC09, UC10

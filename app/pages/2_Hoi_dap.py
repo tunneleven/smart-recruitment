@@ -6,8 +6,10 @@ from typing import Any
 
 import streamlit as st
 
+from admin.export import export_matches
 from app import client
 from app.client import APIClientError
+from app.components.candidate import highlight_html
 from app.components.common import guard, md, page_header, show_error
 
 EXAMPLES = (
@@ -85,12 +87,62 @@ def _years(value: object) -> str:
     return f"khoảng {value:g}" if isinstance(value, int | float) else "chưa rõ"
 
 
-def _matches(matches: Sequence[Mapping[str, Any]]) -> None:
+def _picked(key: str, group: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    """Các dòng người dùng tích trong một bảng."""
+    state = st.session_state.get(key) or {}
+    rows = (state.get("selection") or {}).get("rows") or []
+    return [group[row] for row in sorted(rows) if 0 <= row < len(group)]
+
+
+def _open_cv(match: Mapping[str, Any]) -> None:
+    """F7.7 — CV đã ẩn danh, tô sáng các trích dẫn làm bằng chứng."""
+    text = _anon_text(str(match.get("cv_id")))
+    if not text:
+        st.warning("Không đọc được CV; CV có thể đã bị xóa.")
+        return
+    quotes = [str(item.get("quote") or "") for item in match.get("evidence") or []]
+    spans = [
+        {"start": start, "end": start + len(quote), "req_id": "tìm thấy"}
+        for quote in quotes
+        if quote and (start := text.find(quote)) != -1
+    ]
+    if spans:
+        st.markdown("**Bằng chứng:**")
+        for quote in quotes:
+            st.text(f"“{quote}”")
+    with st.container(height=400, border=True):
+        st.html(highlight_html(text, spans))
+
+
+def _selection(turn: int, chosen: Sequence[Mapping[str, Any]]) -> None:
+    """Việc làm được với các CV đã chọn: xem từng CV và tải danh sách."""
+    if not chosen:
+        st.caption("Tích ô ở đầu dòng để mở CV hoặc tải danh sách đã chọn.")
+        return
+    with st.container(border=True):
+        st.markdown(f"**Đã chọn {len(chosen)} CV**")
+        st.download_button(
+            "Tải CSV các CV đã chọn",
+            export_matches(chosen),
+            file_name="cv_da_chon.csv",
+            mime="text/csv",
+            icon=":material/download:",
+            key=f"qa_export_{turn}",
+        )
+        by_id = {str(match.get("cv_id")): match for match in chosen}
+        cv_id = st.selectbox("Mở CV đã ẩn danh", list(by_id), key=f"qa_view_{turn}")
+        if cv_id in by_id:
+            _open_cv(by_id[cv_id])
+
+
+def _matches(turn: int, matches: Sequence[Mapping[str, Any]]) -> None:
     """F7.7, F7.8 — Mọi CV khớp theo nhóm; trích dẫn do API cắt từ anon_text."""
+    chosen: list[Mapping[str, Any]] = []
     for verdict, title, note in _VERDICTS:
         group = [m for m in matches if m.get("verdict", "unchecked") == verdict]
         if not group:
             continue
+        key = f"qa_pick_{turn}_{verdict}"
         with st.expander(f"{title} ({len(group)})", expanded=verdict != "mentioned"):
             st.caption(note)
             st.dataframe(
@@ -107,7 +159,13 @@ def _matches(matches: Sequence[Mapping[str, Any]]) -> None:
                 ],
                 hide_index=True,
                 width="stretch",
+                key=key,
+                on_select="rerun",
+                selection_mode="multi-row",
             )
+        chosen += _picked(key, group)
+    if matches:
+        _selection(turn, chosen)
 
 
 def _answer(turn: int, answer: Mapping[str, Any]) -> None:
@@ -120,7 +178,7 @@ def _answer(turn: int, answer: Mapping[str, Any]) -> None:
         return
     if status == "not_found":
         st.info(NOT_FOUND, icon=":material/search_off:")
-        _matches(answer.get("matches") or [])
+        _matches(turn, answer.get("matches") or [])
         return
     # Ý không có nguồn hoặc trích dẫn không đối chiếu được thì không hiện (F7.4).
     claims = [
@@ -142,7 +200,7 @@ def _answer(turn: int, answer: Mapping[str, Any]) -> None:
         return
     st.markdown(md(answer.get("answer", "")))
     if matches:
-        _matches(matches)
+        _matches(turn, matches)
         if claims:
             st.markdown("**AI đọc các đoạn liên quan nhất:**")
     for index, (claim, quote) in enumerate(claims):
