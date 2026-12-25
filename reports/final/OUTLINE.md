@@ -80,7 +80,7 @@ Trong 3.3, mỗi bước viết một đoạn ngắn có độ dài tương đư
 
 ### KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN (1 trang), TÀI LIỆU THAM KHẢO, PHỤ LỤC
 
-- Hướng phát triển: một đoạn ngắn, theo `docs/DECISIONS.md` §5.
+- Hướng phát triển: fine-tune model trên nguồn dữ liệu lớn sẵn có, rồi các mục còn lại theo `docs/DECISIONS.md` §5.
 - Tài liệu tham khảo: TF-IDF và BM25, RRF, bge-m3, bge-reranker, Qwen3, RAG, nDCG, bộ dữ liệu D1. Mở và kiểm tra từng nguồn trước khi ghi.
 - Phụ lục (ngắn): cài đặt, danh sách API, ví dụ prompt.
 

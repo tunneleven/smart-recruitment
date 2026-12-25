@@ -73,4 +73,4 @@ Prompt đang dùng: `prompts/ACTIVE.yaml`.
 
 ## 5. Hướng phát triển
 
-Bộ dữ liệu tiếng Việt có nhãn (D4), đánh giá trích xuất kỹ năng (F9.7), ablation (F9.9), truy vấn HyDE, kiểm tra câu giải thích bằng NLI (EXT-NLI).
+Fine-tune model (embedding, cross-encoder) trên nguồn dữ liệu lớn sẵn có; bộ dữ liệu tiếng Việt có nhãn (D4); thử với ngân hàng CV lớn hơn; chức năng quản lý khách hàng; đánh giá trích xuất kỹ năng (F9.7), ablation (F9.9), truy vấn HyDE, kiểm tra câu giải thích bằng NLI (EXT-NLI).
