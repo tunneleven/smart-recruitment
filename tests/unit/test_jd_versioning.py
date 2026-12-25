@@ -595,7 +595,9 @@ def _default_route(
 ) -> FakeLLM:
     """Thay đúng lớp transport mặc định, không gọi mạng."""
     fake = _fake(reported_model)
-    monkeypatch.setattr("core.llm.client.OllamaTransport", lambda _url: fake)
+    monkeypatch.setattr(
+        "core.llm.client.OllamaTransport", lambda _url, **_options: fake
+    )
     return fake
 
 

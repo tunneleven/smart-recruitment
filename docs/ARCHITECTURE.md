@@ -346,6 +346,7 @@ qua model local `bge-m3` của Ollama, với `tokenizer.json` của cùng model 
 | `CITATION_FUZZ_THRESHOLD` | 90 | F6.2 |
 | `MUST_HAVE_PENALTY` | 0.7 | F5.8 |
 | `LLM_MAX_RETRIES` | 2 | F2.2 |
+| `LLM_NUM_CTX`, `LLM_TIMEOUT_SECONDS` | 8192, 240 | Ngữ cảnh chung cho prompt và câu trả lời của model local (câu trả lời tối đa một nửa), và thời gian chờ một lượt gọi. JD 22 yêu cầu cần hơn 4096 token; tràn thì Ollama 0.13.5 treo thay vì báo lỗi |
 | `JUDGE_MODEL_A`, `JUDGE_MODEL_B`, `JUDGE_MODEL_C` | (bắt buộc khi chấm nhãn) | Giám khảo LLM, khác họ với `LLM_MODEL`; kiểm bằng bảng họ model trong `core/llm/judges.py` (T07) |
 | `JUDGE_API_KEY` | rỗng | Khóa API cho giám khảo; chỉ gửi văn bản đã ẩn danh hoặc giả lập |
 | `GENERATOR_MODEL` | (bắt buộc khi sinh D4) | Model sinh CV giả lập |

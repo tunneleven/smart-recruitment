@@ -84,6 +84,9 @@ class Settings(BaseSettings):
     citation_fuzz_threshold: int = 90
     must_have_penalty: float = 0.7
     llm_max_retries: int = 2
+    # Prompt và câu trả lời dùng chung chỗ này; tràn thì Ollama 0.13.5 treo.
+    llm_num_ctx: int = Field(default=8192, ge=2048)
+    llm_timeout_seconds: float = Field(default=240, gt=0)
     llm_rerank_permutations: int = Field(default=1, ge=1, le=6)
 
     # F5.4, F5.5 — trọng số danh sách RRF và số chunk giữ cho mỗi (CV, yêu cầu).

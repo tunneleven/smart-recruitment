@@ -23,7 +23,8 @@ T = TypeVar("T", bound=BaseModel)
 Source = Literal["upload", "public_dataset", "synthetic"]
 _FENCE = re.compile(r"```(?:json)?[ \t]*\r?\n(.*?)\r?\n?```", re.IGNORECASE | re.DOTALL)
 _SAFE_FIELD = re.compile(r"[a-zA-Z_][a-zA-Z0-9_]*")
-_OLLAMA_TIMEOUT = httpx.Timeout(90.0, connect=5.0)
+_DEFAULT_NUM_CTX = 8192
+_DEFAULT_TIMEOUT_SECONDS = 240.0
 
 
 OLLAMA_FORMAT_KEY = "x-ollama-format"
@@ -155,9 +156,22 @@ class OllamaTransport:
     """F2.2 — Ollama `/api/chat` ở JSON mode, validate schema ở client."""
 
     def __init__(
-        self, base_url: str, *, http_transport: httpx.BaseTransport | None = None
+        self,
+        base_url: str,
+        *,
+        num_ctx: int = _DEFAULT_NUM_CTX,
+        timeout_seconds: float = _DEFAULT_TIMEOUT_SECONDS,
+        http_transport: httpx.BaseTransport | None = None,
     ) -> None:
         self._url = base_url.rstrip("/") + "/api/chat"
+        self._timeout = httpx.Timeout(timeout_seconds, connect=5.0)
+        # Trần câu trả lời để không lấp đầy ngữ cảnh: Ollama 0.13.5 treo khi tràn,
+        # còn chạm trần thì chỉ là JSON dở và đi theo nhánh thử lại bình thường.
+        self._options = {
+            "temperature": 0,
+            "num_ctx": num_ctx,
+            "num_predict": num_ctx // 2,
+        }
         self._http_transport = http_transport
 
     def complete(
@@ -171,7 +185,7 @@ class OllamaTransport:
     ) -> CompletionResponse:
         """F2.2 — Gửi đúng một HTTP request JSON có timeout hữu hạn."""
         with httpx.Client(
-            timeout=_OLLAMA_TIMEOUT,
+            timeout=self._timeout,
             transport=self._http_transport,
             trust_env=False,
             follow_redirects=False,
@@ -188,7 +202,7 @@ class OllamaTransport:
                     # đủ; module nghiệp vụ có thể kèm một schema rút gọn.
                     "format": json_schema.get(OLLAMA_FORMAT_KEY, "json"),
                     "stream": False,
-                    "options": {"temperature": 0},
+                    "options": self._options,
                     # Tắt pha suy nghĩ của Qwen3 khi cần sinh JSON có cấu trúc.
                     **({"think": False} if model.startswith("qwen3:") else {}),
                 },
@@ -350,7 +364,13 @@ def complete_json(
         if paid_transport is not None:
             raise LLMError("paid_transport_forbidden_in_local_mode")
         backend = (
-            transport if transport is not None else OllamaTransport(settings.ollama_url)
+            transport
+            if transport is not None
+            else OllamaTransport(
+                settings.ollama_url,
+                num_ctx=settings.llm_num_ctx,
+                timeout_seconds=settings.llm_timeout_seconds,
+            )
         )
 
     retries = settings.llm_max_retries if max_retries is None else max_retries

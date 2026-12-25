@@ -345,7 +345,12 @@ def test_f10_2_sections_and_file_references(monkeypatch: pytest.MonkeyPatch) -> 
 def test_f10_3_ollama_request_and_usage(
     capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    settings = _settings(ollama_url="http://ollama.invalid:11434", llm_model="qwen3:4b")
+    settings = _settings(
+        ollama_url="http://ollama.invalid:11434",
+        llm_model="qwen3:4b",
+        llm_num_ctx=6000,
+        llm_timeout_seconds=120,
+    )
 
     def handle(request: httpx.Request) -> httpx.Response:
         assert (
@@ -364,7 +369,12 @@ def test_f10_3_ollama_request_and_usage(
         assert body["think"] is False
         assert body["format"] == "json"  # Schema không kèm bản rút gọn.
         assert body["model"] == settings.llm_model and body["stream"] is False
-        assert body["options"] == {"temperature": 0}
+        assert body["options"] == {
+            "temperature": 0,
+            "num_ctx": 6000,
+            "num_predict": 3000,
+        }
+        assert request.extensions["timeout"]["read"] == 120
         assert [msg["role"] for msg in body["messages"]] == ["system", "user"]
         assert VARS["cv_text"] in body["messages"][1]["content"]
         assert all(0 < value <= 120 for value in request.extensions["timeout"].values())
@@ -378,8 +388,10 @@ def test_f10_3_ollama_request_and_usage(
             },
         )
 
-    def mock_ollama(url: str) -> OllamaTransport:
-        return OllamaTransport(url, http_transport=httpx.MockTransport(handle))
+    def mock_ollama(url: str, **options: Any) -> OllamaTransport:
+        return OllamaTransport(
+            url, http_transport=httpx.MockTransport(handle), **options
+        )
 
     monkeypatch.setattr("core.llm.client.OllamaTransport", mock_ollama)
     result = complete_json(

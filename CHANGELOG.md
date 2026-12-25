@@ -93,3 +93,4 @@
 - F4.2: Không còn bỏ sót yêu cầu JD khi model rút gọn trích dẫn bằng dấu ba chấm hoặc chỉ trích tên kỹ năng ngắn (`Git`, `C#`).
 - T39: bảng baseline M-A, M-B trên val của D1 (`reports/baseline/`); đánh dấu các task đã đạt nghiệm thu trong `docs/TASKS.md`.
 - F5.8: `GET /screenings` và khối “Mở lại kết quả đã lưu” ở trang Sàng lọc: xem lại lượt cũ mà không chạy lại model.
+- F2.2, F5.7: Tăng ngữ cảnh model local lên 8192 token, giới hạn độ dài câu trả lời và chờ tối đa 240 s, để JD nhiều yêu cầu không làm Ollama treo.
