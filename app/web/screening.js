@@ -3,7 +3,7 @@ import { api, ApiError, message, POLL_MS } from './api.js';
 import { $, dialog, download, load, problem, toast } from './shell.js';
 import { clip, CONTACT, CV_FLAGS, CV_STATUS, date, esc, EXCLUDED, FLAGS, fmt, highlight, isScored, LANG, listed, many, met, METHODS, num, OCR, PRI, quotes, RELATIONS, STATUS, STEPS, TYPES } from './text.js';
 
-const LLM = 'hybrid_ce_llm', PAGE = 100, MAX_CHOSEN = 50, KEEP = 'screening';
+const LLM = 'hybrid_ce_llm', PAGE = 100, MAX_CHOSEN = 50, KEEP = 'screening', MAX_RANK = 200;
 const S = {
   step: 0, cvs: null, cvError: '', cvFilter: '', cvShown: PAGE, upload: null, uploading: false, ingest: null,
   jds: null, jdError: '', jdFind: '', jd: null, creating: false, form: { title: '', text: '', file: null }, busy: '',
@@ -20,7 +20,9 @@ const scoring = rows => rows.filter(r => !r.excluded_reason);
 const say = (kind, text) => { S.msg = [kind, text]; };
 
 // ---------- lượt đang xem ----------
+/** Mọi người phương pháp đã xếp hạng; danh sách chỉ hiện top k, hạng dưới k dùng để so giữa các phương pháp. */
 const rows = () => S.lists[S.method] || [];
+const top = m => (S.lists[m] || []).slice(0, S.run.k || MAX_RANK);
 const runId = () => S.run && (S.run.runs ? S.run.runs[S.method] : S.run.run_id);
 const key = cv => `${runId()}|${cv}`;
 /** Chức danh trong CV; không có thì dùng mã CV để vẫn phân biệt được từng người. */
@@ -34,20 +36,20 @@ function label(r) {
   return q && q.skill_id ? [q.skill_id, ...(q.alt_skill_ids || [])].map(skill).join(' or ') : clip(r.requirement, 60);
 }
 const flagTag = f => { const [t, help] = FLAGS[f] || [f, '']; return `<span class="flag" title="${esc(help)}">${esc(t)}</span>`; };
-function reason(r) {
+function reason(r, max = 4) {
   if (r.flags.includes('llm_failed')) return 'The AI could not score this CV. The score comes from the re-reading step.';
   if (!isScored(r)) {
     const have = names(r.matched_skills), lack = names(r.missing_skills);
-    return `Has: ${esc(listed(have) || 'no JD skills found')}.${lack.length ? ` Not found: ${esc(listed(lack))}.` : ''}`;
+    return `Has: ${esc(listed(have, max) || 'no JD skills found')}.${lack.length ? ` Not found: ${esc(listed(lack, max))}.` : ''}`;
   }
   const lacking = p => r.requirements.filter(x => x.priority === p && x.score === 0).map(label);
   const must = lacking('must'), nice = lacking('nice'), total = r.requirements.filter(x => x.priority === 'must').length;
-  return (must.length ? `<span class="flag">${must.length > 1 && must.length === total ? `Missing all ${total} required items.` : `Missing required: ${esc(listed(must))}.`}</span>` : 'All required items are at least partly met.') + (nice.length ? ` Missing preferred: ${esc(listed(nice))}.` : '');
+  return (must.length ? `<span class="flag">${must.length > 1 && must.length === total ? `Missing all ${total} required items.` : `Missing required: ${esc(listed(must, max))}.`}</span>` : 'All required items are at least partly met.') + (nice.length ? ` Missing preferred: ${esc(listed(nice, max))}.` : '');
 }
 
 // ---------- vẽ ----------
 function steps() {
-  const j = S.jd, count = S.run ? rows().length || Math.max(0, ...Object.values(S.lists).map(l => l.length)) : 0;
+  const j = S.jd, count = S.run ? top(S.method).length || Math.max(0, ...Object.keys(S.lists).map(m => top(m).length)) : 0;
   const done = [indexed() > 0, !!(j && j.draft), !!(j && j.locked), !!S.run, !!S.run];
   const text = [S.ingest ? `Indexing ${Math.round(S.ingest.p * 100)}%` : S.cvs ? `${many(indexed(), 'CV')} ready` : S.cvError ? 'Could not load' : 'Loading', j ? j.title : 'Not selected', j && j.locked ? `Locked, version ${j.locked.version}` : 'Not locked', S.job ? `Running ${Math.round(S.job.p * 100)}%` : S.run ? 'Finished' : 'Not run', S.run ? many(count, 'candidate') : 'None yet'];
   const had = document.activeElement && document.activeElement.id;
@@ -141,29 +143,59 @@ function vRes() {
   if (!run) return [`<p class="mute">${S.job ? 'Running. Results will appear here when it finishes.' : 'No results yet. Finish steps 1 to 3, then click “Run screening” in step 4, or open saved results.'}</p>`, '<button class="btn pri" data-act="step" data-v="3">Back to step 4</button>'];
   if (S.view === 'compare') return vCmp();
   if (S.view === 'detail') return vDet();
-  const all = !!run.runs, order = all ? Object.keys(METHODS).filter(k => run.runs[k]).reverse() : [];
-  const seg = all ? `<div class="seg" role="group" aria-label="Method shown">${[...order, 'ranks'].map(k => `<button class="btn ${S.method === k ? 'on' : ''}" id="v-${k}" data-act="method" data-v="${k}" aria-pressed="${S.method === k}">${k === 'ranks' ? 'Compare ranks' : METHODS[k][0]}</button>`).join('')}</div>` : '';
+  const all = !!run.runs, seg = all ? `<div class="seg" role="group" aria-label="Method shown">${['ranks', ...methods()].map(k => `<button class="btn ${S.method === k ? 'on' : ''}" id="v-${k}" data-act="method" data-v="${k}" aria-pressed="${S.method === k}">${k === 'ranks' ? 'All methods' : METHODS[k][0]}</button>`).join('')}</div>` : '';
   const head = `<div class="row between"><div><h2>${esc(run.title)}</h2><p class="mute small">${all ? '' : `${esc((METHODS[run.method] || [run.method])[0])}. `}Requirements version ${run.jd_version}. Run ${date(run.at)}.${run.filters ? ` Filtered: ${esc(run.filters)}.` : ''}${run.selected ? ` Ranked only ${many(run.selected, 'preselected CV')}.` : ''}</p></div>${seg}</div>`;
-  if (S.method === 'ranks') {
-    const ms = [...order].reverse(), ids = [...new Set(order.flatMap(m => S.lists[m].map(r => r.cv_id)))];
-    return [`<div class="stack">${head}<div class="tw"><table><thead><tr><th>Candidate</th>${ms.map(m => `<th>${METHODS[m][0]}</th>`).join('')}</tr></thead><tbody>${ids.map(id => `<tr><td><b>${esc(who(id))}</b><br><span class="mute small">${esc(sub(id))}</span></td>${ms.map(m => { const r = S.lists[m].find(x => x.cv_id === id); return `<td class="num">${r ? `<b>Rank ${r.rank}</b> <span class="mute">${fmt(r.final_score)}</span>` : '—'}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div><p class="mute small">Compare ranks, not scores: the four methods do not score on the same scale. A dash means the candidate is not in the top ${run.k} for that method.</p></div>`, ''];
-  }
-  const rs = rows(), llm = rs.some(isScored), [a, b] = rs;
+  if (S.method === 'ranks') return [`<div class="stack">${head}${vRanks()}</div>`, ''];
+  const rs = top(S.method), llm = rs.some(isScored), [a, b] = rs;
   if (!rs.length) return [`<div class="stack">${head}<p class="mute">This run has no candidates. Check the CV library or the filters.</p></div>`, ''];
-  let top = '';
+  let lead = '';
   if (llm && b && isScored(a) && isScored(b)) {
     const better = a.requirements.filter(x => { const y = b.requirements.find(z => z.req_id === x.req_id); return y && x.score > y.score; }).map(label);
-    top = `<p><b>${esc(a.cv_id)} ranks first:</b> meets ${met(a, 'must')} required items${better.length ? `, ahead of rank 2 on ${esc(listed(better, 5))}` : ''}.</p>`;
+    lead = `<p><b>${esc(a.cv_id)} ranks first:</b> meets ${met(a, 'must')} required items${better.length ? `, ahead of rank 2 on ${esc(listed(better, 2))}` : ''}.</p>`;
   }
+  const order = llm ? reqOrder(rs) : [], best = topScore(rs);
   const line = r => {
-    const id = esc(r.cv_id), fb = S.feedback[key(r.cv_id)], ok = isScored(r), picked = S.cmp.includes(r.cv_id);
-    return `<tr data-act="open" data-v="${id}"><td class="rank num">${r.rank}</td><td><button class="link" id="o-${id}" data-act="open" data-v="${id}">${esc(who(r.cv_id))}</button><br><span class="mute small">${esc(sub(r.cv_id))}</span></td>${llm ? ['must', 'nice'].map(p => `<td class="num" data-l="${PRI[p]}">${ok && r.requirements.some(x => x.priority === p) ? `${met(r, p)} met` : '—'}</td>`).join('') : ''}<td>${reason(r)}${r.flags.filter(f => f !== 'llm_failed' && !(f === 'missing_must_have' && ok)).map(f => `<br>${flagTag(f)}`).join('')}${fb === undefined ? '' : `<br><span class="mute small">Your feedback: ${fb ? 'agree' : 'disagree'}</span>`}</td><td class="r num" data-l="Score">${fmt(r.final_score)}</td><td><label><input type="checkbox" id="c-${id}" data-cmp="${id}"${picked ? ' checked' : S.cmp.length > 2 ? ' disabled' : ''}> Select</label></td></tr>`;
+    const id = esc(r.cv_id), fb = S.feedback[key(r.cv_id)], ok = isScored(r), picked = S.cmp.includes(r.cv_id), notes = r.flags.filter(f => f !== 'llm_failed' && !(f === 'missing_must_have' && ok)).map(flagTag);
+    return `<tr data-act="open" data-v="${id}"><td>${rankChip(r.rank)}</td><td><button class="link" id="o-${id}" data-act="open" data-v="${id}">${esc(who(r.cv_id))}</button><br><span class="mute small">${esc(sub(r.cv_id))}</span></td><td class="sc">${scoreBar(r, best)}</td>${llm ? `<td>${ok ? strip(r, order) : '<span class="mute">Not scored</span>'}</td>` : ''}<td class="why">${gaps(r)}${notes.length ? `<br>${notes.join(', ')}` : ''}${fb === undefined ? '' : `<br><span class="mute small">Your feedback: ${fb ? 'agree' : 'disagree'}</span>`}</td><td><label class="pickc"><input type="checkbox" id="c-${id}" aria-label="Select ${id} to compare" data-cmp="${id}"${picked ? ' checked' : S.cmp.length > 2 ? ' disabled' : ''}> <span>Compare</span></label></td></tr>`;
   };
   const info = [typeof run.duration_s === 'number' && `Took ${run.duration_s.toFixed(1)} s.`, run.prompt_version && `Prompt ${run.prompt_version}.`, Object.values(run.models || {}).filter(Boolean).length && `Models: ${Object.values(run.models).filter(Boolean).join(', ')}.`].filter(Boolean).join(' ');
-  return [`<div class="stack">${head}${top}<div class="tw res"><table><thead><tr><th>Rank</th><th>Candidate</th>${llm ? '<th>Required</th><th>Preferred</th>' : ''}<th style="width:42%">Reason</th><th class="r">Score (0–1)</th><th>Compare</th></tr></thead><tbody>${rs.map(line).join('')}</tbody></table></div>
-<p class="mute small">${llm ? '“Met” counts both Met and Mostly met. Missing a required item lowers the score; the candidate stays in the list.' : 'This method does not score each requirement. It only compares skills found and not found.'}${info ? `<br>${esc(info)}` : ''}</p></div>`,
+  return [`<div class="stack">${head}${lead}<div class="tw res"><table><thead><tr><th>Rank</th><th>Candidate</th><th>Score</th>${llm ? '<th>Requirements met</th>' : ''}<th>${llm ? 'Missing required' : 'Skills'}</th><th>Compare</th></tr></thead><tbody>${rs.map(line).join('')}</tbody></table></div>
+${llm ? `<p class="key small mute">${Object.values(STATUS).reverse().map(([t, n]) => `<span><i class="q q${n}"></i>${t}</span>`).join('')}<span>Each mark is one requirement, in the same order on every row.</span></p>` : ''}<p class="mute small">Score bars are relative to rank 1 in this method; the number is the actual score (0–1). ${llm ? 'Counts include Met and Mostly met. Missing a required item lowers the score; the candidate stays in the list.' : 'This method does not score each requirement. It only compares skills found and not found.'}${info ? `<br>${esc(info)}` : ''}</p></div>`,
   `<p>${S.cmp.length ? `${many(S.cmp.length, 'candidate')} selected` : 'Select 2 or 3 candidates to compare.'}</p><button class="btn" id="csv" data-act="csv">Export CSV</button><button class="btn pri" id="cmp" data-act="compare"${S.cmp.length < 2 ? ' disabled' : ''}>Compare</button>`];
 }
+
+// ---------- tổng quan ----------
+/** Bản ngắn của reason() cho danh sách; phần còn lại xem ở dải yêu cầu và trang chi tiết. */
+function gaps(r) {
+  if (!isScored(r)) return reason(r, 3);
+  const must = r.requirements.filter(x => x.priority === 'must' && x.score === 0).map(label);
+  return must.length ? `<span class="flag">${esc(must[0])}</span>${must.length > 1 ? ` <span class="mute">and ${must.length - 1} more</span>` : ''}` : '<span class="mute">None</span>';
+}
+const methods = () => Object.keys(METHODS).filter(m => S.run.runs && S.run.runs[m]);
+const topScore = rs => Math.max(0, ...rs.map(r => r.final_score));
+const rankChip = n => `<span class="rank num${n === 1 ? ' r1' : n < 4 ? ' r3' : ''}"><span class="sr">Rank </span>${n}</span>`;
+/** Thanh dài theo người đứng đầu của chính phương pháp đó: thang điểm mỗi phương pháp khác nhau. */
+const scoreBar = (r, best) => `<span class="sbar"><i style="width:${best > 0 ? Math.max(0, Math.min(100, r.final_score / best * 100)) : 0}%"></i></span> <span class="num">${fmt(r.final_score)}</span>`;
+/** Thứ tự yêu cầu chung cho mọi hàng: bắt buộc trước, rồi ưu tiên. */
+function reqOrder(rs) {
+  const seen = new Map(rs.flatMap(r => r.requirements).map(x => [x.req_id, x]));
+  return ['must', 'nice'].map(p => [p, [...seen.values()].filter(x => x.priority === p).map(x => x.req_id)]).filter(([, ids]) => ids.length);
+}
+const strip = (r, order) => `<span class="reqline">${order.map(([p, ids]) => `<span><span class="marks" aria-hidden="true">${ids.map(id => { const x = r.requirements.find(y => y.req_id === id), [t, n] = (x && STATUS[x.status]) || ['Not scored', 'x']; return `<i class="q q${n}" title="${esc(x ? `${label(x)}: ${t}` : t)}"></i>`; }).join('')}</span><span class="small num">${met(r, p)} ${PRI[p].toLowerCase()}</span></span>`).join('')}</span>`;
+/** F5.9 — Mỗi hàng một người, mỗi cột một phương pháp: thấy ngay một CV được xếp khác nhau ra sao. */
+function vRanks() {
+  const ms = methods(), at = (m, id) => S.lists[m].find(r => r.cv_id === id), by = ms.includes(S.sort) ? S.sort : ms[ms.length - 1], best = Object.fromEntries(ms.map(m => [m, topScore(S.lists[m])]));
+  const place = (m, id) => (at(m, id) || { rank: Infinity }).rank, high = id => Math.min(...ms.map(m => place(m, id)));
+  const ids = [...new Set(ms.flatMap(m => top(m).map(r => r.cv_id)))].sort((x, y) => { const p = place(by, x), q = place(by, y); return p === q ? high(x) - high(y) : p - q; });
+  if (!ids.length) return '<p class="mute">This run has no candidates. Check the CV library or the filters.</p>';
+  const spread = id => { const rs = ms.map(m => place(m, id)).filter(Number.isFinite), lo = Math.min(...rs), hi = Math.max(...rs); return rs.length < 2 ? 'Ranked once' : lo === hi ? `Always ${lo}` : `${lo} to ${hi}`; };
+  const row = id => `<tr><td><button class="link" id="o-${esc(id)}" data-act="pick" data-v="${esc(id)}" data-m="${at(by, id) ? by : ms.find(m => at(m, id))}">${esc(who(id))}</button><br><span class="mute small">${esc(sub(id))}</span></td>${ms.map(m => { const r = at(m, id); return `<td class="${m === by ? 'by' : ''}" data-l="${METHODS[m][0]}">${r ? `<button class="mcell" data-act="pick" data-v="${esc(id)}" data-m="${m}" title="Open this candidate in ${METHODS[m][0]}">${rankChip(r.rank)}<span>${scoreBar(r, best[m])}</span></button>` : `<span class="mute small">${absent(m)}</span>`}</td>`; }).join('')}<td class="num" data-l="Rank range">${spread(id)}</td></tr>`;
+  return `<div class="tw all"><table><thead><tr><th>Candidate</th>${ms.map(m => `<th class="${m === by ? 'by' : ''}" aria-sort="${m === by ? 'ascending' : 'none'}"><button id="s-${m}" data-act="sort" data-v="${m}">${METHODS[m][0]}<span aria-hidden="true">${m === by ? ' ↓' : ''}</span></button></th>`).join('')}<th>Rank range</th></tr></thead><tbody>${ids.map(row).join('')}</tbody></table></div>
+<p class="mute small">Read across to see how the four methods rank one candidate. Click a method name to sort by it, or a cell to open the candidate in that method.<br>Compare ranks across columns, not scores: each method has its own scale, so bars are relative to rank 1 in the same column. The list holds everyone in the top ${S.run.k} of at least one method.${ms.some(m => ids.some(id => !at(m, id))) ? ' “Not ranked” means the method did not pick that CV for scoring.' : ''}</p>`;
+}
+const absent = m => S.lists[m].length < MAX_RANK ? 'Not ranked' : `Below ${MAX_RANK}`;
+/** Hạng của người đang xem ở mọi phương pháp; bấm để đổi phương pháp mà không rời CV. */
+const inAll = id => methods().length < 2 ? '' : `<div class="row small inall" role="group" aria-label="Rank in each method">${methods().map(m => { const r = S.lists[m].find(x => x.cv_id === id), on = m === S.method; return `<button class="btn${on ? ' on' : ''}" id="d-${m}" data-act="pick" data-v="${esc(id)}" data-m="${m}" aria-pressed="${on}"${r ? '' : ' disabled'}>${METHODS[m][0]}: <b>${r ? `rank ${r.rank}` : absent(m).toLowerCase()}</b></button>`; }).join('')}</div>`;
 
 function vDet() {
   const rs = rows(), i = rs.findIndex(r => r.cv_id === S.cv);
@@ -186,7 +218,7 @@ function vDet() {
   const tabs = { ...(llm ? { req: 'Requirements' } : {}), skill: llm ? 'Skills, summary' : 'Skills', contact: 'Contact', fb: 'Feedback' }, cur = llm && r.requirements.find(x => x.req_id === S.req);
   const others = r.flags.filter(f => f !== 'missing_must_have' && f !== 'llm_failed'), fail = S.detail[k] && S.detail[k].fail;
   const cv = !text ? load('Loading the CV…') : text.fail ? `<p class="note err" style="margin:0 24px">${esc(text.fail)}</p>` : !text.text ? '<p class="pad">This CV has no anonymized text to show.</p>' : `<div class="cv">${highlight(text.text, r.highlights, r.requirements, S.req)}</div>`;
-  return [`<div class="dh"><div><button class="link" id="back" data-act="list">← Results list</button><h2>Rank ${r.rank}: ${esc(who(r.cv_id))}, ${years(r.cv_id)}</h2><p class="small"><span class="mute">${id}. Score ${fmt(r.final_score)} on a 0–1 scale.</span> ${reason(r)} ${others.map(flagTag).join(', ')}</p></div><div class="row"><button class="btn" id="prev" data-act="nav" data-v="${i - 1}"${i ? '' : ' disabled'}>Previous candidate</button><button class="btn" id="next" data-act="nav" data-v="${i + 1}"${i < rs.length - 1 ? '' : ' disabled'}>Next candidate</button></div></div>
+  return [`<div class="dh"><div><button class="link" id="back" data-act="list">← Results list</button><h2>Rank ${r.rank}: ${esc(who(r.cv_id))}, ${years(r.cv_id)}</h2><p class="small"><span class="mute">${id}. Score ${fmt(r.final_score)} on a 0–1 scale.</span> ${reason(r)} ${others.map(flagTag).join(', ')}</p>${inAll(r.cv_id)}</div><div class="row"><button class="btn" id="prev" data-act="nav" data-v="${i - 1}"${i ? '' : ' disabled'}>Previous candidate</button><button class="btn" id="next" data-act="nav" data-v="${i + 1}"${i < top(S.method).length - 1 ? '' : ' disabled'}>Next candidate</button></div></div>
 <div class="panes"><section class="pane" aria-label="Assessment"><div class="tabs" role="tablist">${Object.entries(tabs).map(([n, t]) => `<button role="tab" id="t-${n}" data-act="tab" data-v="${n}" aria-selected="${S.tab === n}">${t}</button>`).join('')}</div>${fail ? `<p class="note err" style="margin:12px 24px">${esc(fail)}</p>` : ''}${body}</section>
 <section class="pane" aria-label="Anonymized CV"><div class="row between" style="padding:12px 24px"><h3>Anonymized CV</h3>${cur ? `<span class="small mute">${quotes(cur).length ? `Highlighted: ${esc(label(cur))}` : 'The selected requirement has no quotes'}</span>` : ''}</div>${cv}</section></div>`, ''];
 }
@@ -234,10 +266,10 @@ async function loadPeople(ids) {
 async function openRun(meta, show = true) {
   if (show) { S.step = 4; S.busy = 'open'; S.msg = null; draw(); }
   try {
-    const body = await api.run(meta.run_id, meta.k), parts = body.runs ? await Promise.all(Object.entries(body.runs).map(async ([m, id]) => [m, (await api.run(id, meta.k)).results])) : [[meta.method, body.results]];
+    const body = await api.run(meta.run_id, meta.k), parts = body.runs ? await Promise.all(Object.entries(body.runs).map(async ([m, id]) => [m, (await api.run(id, MAX_RANK)).results])) : [[meta.method, body.results]];
     const lists = Object.fromEntries(parts), reqs = await reqsOf(meta.jd_id, meta.jd_version).catch(() => null);
-    await loadPeople([...new Set(Object.values(lists).flat().map(r => r.cv_id))]);
-    Object.assign(S, { run: { ...meta, runs: body.runs || null, reqs, duration_s: body.duration_s, prompt_version: body.prompt_version, models: body.models, at: body.started_at || meta.at }, lists, method: body.runs ? (lists[LLM] ? LLM : Object.keys(lists)[0]) : meta.method, view: 'list', cv: null, req: null, tab: 'req', cmp: [], table: null });
+    await loadPeople([...new Set(Object.values(lists).flatMap(l => l.slice(0, meta.k || MAX_RANK)).map(r => r.cv_id))]);
+    Object.assign(S, { run: { ...meta, runs: body.runs || null, reqs, duration_s: body.duration_s, prompt_version: body.prompt_version, models: body.models, at: body.started_at || meta.at }, lists, method: body.runs ? 'ranks' : meta.method, back: null, sort: null, view: 'list', cv: null, req: null, tab: 'req', cmp: [], table: null });
   } catch (e) { if (show) say('err', problem(e)); else toast(problem(e)); }
   if (S.busy === 'open') S.busy = '';
   remember(); refresh(3, 4);
@@ -399,9 +431,11 @@ const ACT = {
   },
   saved: () => history(),
   openrun: v => { const r = S.saved[+v]; $('#dlg').close(); openRun(metaOf(r)); },
-  method: v => { S.method = v; S.cmp = []; S.msg = null; draw(); },
+  sort: v => { S.sort = v; draw(); },
+  pick: (v, b) => { if (S.view === 'list') S.back = S.method; if (S.method !== b.dataset.m) S.cmp = []; S.method = b.dataset.m; const { tab } = S; if (tab === 'req' || S.view === 'list') S.tab = 'req'; if (S.view === 'list') S.req = null; openCandidate(v); },
+  method: v => { S.method = v; S.back = null; S.cmp = []; S.msg = null; draw(); },
   open: v => { S.tab = 'req'; S.req = null; openCandidate(v); },
-  list: () => { S.view = 'list'; draw(); const e = document.getElementById(`o-${S.cv}`); if (e) e.focus(); },
+  list: () => { S.view = 'list'; if (S.back) S.method = S.back; S.back = null; draw(); const e = document.getElementById(`o-${S.cv}`); if (e) e.focus(); },
   nav: v => openCandidate(rows()[+v].cv_id),
   req: v => { S.req = v; S.tab = 'req'; draw(); for (const e of [$('.cv mark.cur'), document.getElementById(`q-${v}`)]) if (e) e.scrollIntoView({ block: 'nearest' }); },
   tab: v => { S.tab = v; draw(); },

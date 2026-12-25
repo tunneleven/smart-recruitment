@@ -97,17 +97,40 @@ def test_web_whole_flow(page: Any) -> None:
     page.check("#m-all")
     shot(page, "4-chay")
     page.click("#run")
-    page.locator(".res tbody tr").first.wait_for()
-    scores = page.locator('.res [data-l="Score"]').all_inner_texts()
-    values = [float(value.replace(",", ".")) for value in scores]
-    assert values == sorted(values, reverse=True) and len(values) == 9
-    shot(page, "5-ket-qua")
-    page.click("#v-ranks")
-    assert text.get_by_text("Compare ranks, not scores").is_visible()
-    shot(page, "5-thu-hang")
+    # Tổng quan: mỗi hàng một CV, đủ hạng ở bốn phương pháp, xếp theo cột đã chọn
+    page.locator(".all tbody tr").first.wait_for()
+    assert text.get_by_text("Compare ranks across columns, not scores").is_visible()
+    assert page.locator(".all tbody tr").count() == 9
+    assert page.locator(".all tbody tr").first.locator(".mcell").count() == 4
+    overview = page.locator(".all tbody").inner_text()
+    shot(page, "5-tong-quan")
+    if page.locator("#s-tfidf").is_visible():  # điện thoại không có tiêu đề cột
+        page.click("#s-tfidf")
+        ranks = page.locator('.all .by[data-l="Word match"] .rank').all_inner_texts()
+        assert [int(rank.split()[-1]) for rank in ranks] == list(range(1, 10))
+
+    # Mở một CV từ ô của một phương pháp, đổi phương pháp tại chỗ, rồi quay lại
+    page.locator(".all tbody tr").first.locator('[data-m="dense"]').click()
+    page.locator("#d-dense[aria-pressed=true]").wait_for()
+    opened = page.locator(".dh h2").inner_text().split(": ", 1)[1]
+    page.click("#d-hybrid_ce_llm")
+    page.locator("#d-hybrid_ce_llm[aria-pressed=true]").wait_for()
+    assert page.locator(".dh h2").inner_text().split(": ", 1)[1] == opened
+    page.click("#back")
+    page.locator(".all tbody tr").first.wait_for()
+    assert page.locator(".all tbody tr").count() == 9
+
     page.click("#v-tfidf")
     assert text.get_by_text("does not score each requirement").is_visible()
     page.click("#v-hybrid_ce_llm")
+    scores = page.locator(".res .sc").all_inner_texts()
+    values = [float(value.replace(",", ".")) for value in scores]
+    assert values == sorted(values, reverse=True) and len(values) == 9
+    bars = page.locator(".res .sbar i").evaluate_all(
+        "all => all.map(bar => parseFloat(bar.style.width))"
+    )
+    assert bars[0] == 100 and bars == sorted(bars, reverse=True)
+    shot(page, "5-ket-qua")
 
     # UC07: trích dẫn đang xem đúng bằng đoạn tô sáng trong CV
     page.locator(".res .link").first.click()
@@ -148,13 +171,13 @@ def test_web_whole_flow(page: Any) -> None:
 
     # Tải lại trang vẫn ở kết quả đang xem; mở lại lượt đã lưu (F5.8)
     page.reload()
-    page.locator(".res tbody tr").first.wait_for()
-    assert page.locator('.res [data-l="Score"]').all_inner_texts() == scores
+    page.locator(".all tbody tr").first.wait_for()
+    assert page.locator(".all tbody").inner_text() == overview
     page.click("#saved")
     page.locator("[data-act=openrun]").first.wait_for()
     shot(page, "luot-da-luu")
     page.locator("[data-act=openrun]").first.click()
-    page.locator(".res tbody tr").first.wait_for()
+    page.locator(".all tbody tr").first.wait_for()
 
     # F1.11: xóa CV thì CV biến mất khỏi kho và kết quả
     page.click("#st0")
