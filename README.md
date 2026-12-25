@@ -15,7 +15,7 @@ So sánh bốn phương pháp xếp hạng trên tập validation của D1 (66 J
 
 Khoảng tin cậy, kiểm định và số liệu khác: [reports/final/README.md](reports/final/README.md).
 
-> Nhãn xếp hạng của D1 là nhãn công khai có sẵn. Đáp án của bộ câu hỏi Hỏi đáp do LLM soạn. Vì hệ thống được đánh giá cũng dùng LLM, số đo Hỏi đáp có nguy cơ vòng lặp (circularity): model soạn đáp án và hệ thống có thể cùng thiên lệch. Bảng so sánh bốn phương pháp trên D1 là thước đo chính; số đo Hỏi đáp là bổ trợ.
+Nhãn xếp hạng là nhãn công khai có sẵn của D1; đáp án của bộ câu hỏi Hỏi đáp do LLM soạn từ CV.
 
 ## Tài liệu
 

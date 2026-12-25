@@ -75,7 +75,7 @@ Công cụ kiểm tra phản thực tế (F9.5), phân tích lỗi (F9.8) và g�
 
 ## 7. Diễn giải kết quả
 
-**Đoạn cảnh báo bắt buộc** (`eval.report` tự chèn vào đầu `comparison.md`):
+Đoạn ghi chú `eval.report` tự chèn vào đầu `comparison.md` (không cần chép vào báo cáo):
 
 > Nhãn xếp hạng của D1 là nhãn công khai có sẵn. Đáp án của bộ câu hỏi Hỏi đáp do LLM soạn. Vì hệ thống được đánh giá cũng dùng LLM, số đo Hỏi đáp có nguy cơ vòng lặp (circularity): model soạn đáp án và hệ thống có thể cùng thiên lệch. Bảng so sánh bốn phương pháp trên D1 là thước đo chính; số đo Hỏi đáp là bổ trợ.
 

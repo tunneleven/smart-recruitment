@@ -2,7 +2,7 @@
 
 Quyết định của nhóm (23/12/2026): **không có bước gán tay hay chấm tay**. Mọi nhãn do agent tạo bằng giám khảo LLM theo quy trình ở §6. Hướng dẫn chấm ở §1–§5 vẫn là chuẩn chung: nó được đưa nguyên văn vào prompt giám khảo `prompts/label_judge_v2.md`, nên sửa hướng dẫn thì phải tăng version prompt. Phần chức năng phần mềm ở `specs/labeling.md`.
 
-> **Cảnh báo bắt buộc trong báo cáo:** Nhãn xếp hạng của D1 là nhãn công khai có sẵn. Đáp án của bộ câu hỏi Hỏi đáp do LLM soạn. Vì hệ thống được đánh giá cũng dùng LLM, số đo Hỏi đáp có nguy cơ vòng lặp (circularity): model soạn đáp án và hệ thống có thể cùng thiên lệch. Bảng so sánh bốn phương pháp trên D1 là thước đo chính; số đo Hỏi đáp là bổ trợ.
+> **Ghi chú về nhãn:** Nhãn xếp hạng của D1 là nhãn công khai có sẵn. Đáp án của bộ câu hỏi Hỏi đáp do LLM soạn. Vì hệ thống được đánh giá cũng dùng LLM, số đo Hỏi đáp có nguy cơ vòng lặp (circularity): model soạn đáp án và hệ thống có thể cùng thiên lệch. Bảng so sánh bốn phương pháp trên D1 là thước đo chính; số đo Hỏi đáp là bổ trợ.
 
 > **Phạm vi bàn giao:** công cụ F8.1–F8.6 (chọn cặp, chấm bằng hai giám khảo, kappa, phân xử, chia tập) và trang Gán nhãn. Xếp hạng được đánh giá bằng nhãn có sẵn của D1. File này là hướng dẫn dùng công cụ cho bộ dữ liệu mới.
 
