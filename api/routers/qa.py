@@ -1,15 +1,19 @@
-"""F7.1–F7.6 — Hỏi đáp trên kho CV; không log câu hỏi hay câu trả lời."""
+"""F7.1–F7.9 — Hỏi đáp trên kho CV; không log câu hỏi hay câu trả lời."""
 
+import json
+from collections.abc import Iterator
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from api.errors import APIError
 from api.routers.system import get_db, get_reranker, get_settings
 from core.ingestion.pipeline import IngestionPipeline
 from core.qa.history import ConversationHistory
-from core.qa.pipeline import QADeps, QAError, ask
+from core.qa.pipeline import QADeps, QAError, ask, ask_steps
+from core.schemas import QAAnswer
 
 router = APIRouter(prefix="/qa", tags=["qa"])
 
@@ -52,15 +56,54 @@ def get_qa_deps(request: Request) -> QADeps:
     )
 
 
+def _check_length(payload: QARequest, deps: QADeps) -> None:
+    if len(payload.question) > deps.settings.qa_max_question_chars:
+        raise APIError(422, "validation_error", "Câu hỏi quá dài.")
+
+
 @router.post("")
 def post_question(
     payload: QARequest, deps: Annotated[QADeps, Depends(get_qa_deps)]
 ) -> dict[str, Any]:
     """F7.1–F7.6 — Trả QAAnswer; câu hỏi nhạy cảm vẫn là 200 với refused."""
-    if len(payload.question) > deps.settings.qa_max_question_chars:
-        raise APIError(422, "validation_error", "Câu hỏi quá dài.")
+    _check_length(payload, deps)
     try:
         answer = ask(payload.question, payload.session_id, deps=deps)
     except QAError as error:
         raise APIError(503, error.code, _ERRORS[error.code]) from None
     return answer.model_dump(mode="json")
+
+
+def _line(body: dict[str, Any]) -> str:
+    # ASCII để ký tự như U+2028 trong CV không bị hiểu là xuống dòng.
+    return json.dumps(body) + "\n"
+
+
+def _lines(first: QAAnswer, rest: Iterator[QAAnswer]) -> Iterator[str]:
+    """Mỗi dòng một JSON; dòng cuối là `done` hoặc lỗi chỉ mang mã và thông báo."""
+    yield _line({"answer": first.model_dump(mode="json")})
+    try:
+        for answer in rest:
+            yield _line({"answer": answer.model_dump(mode="json")})
+    except QAError as error:
+        yield _line({"error": {"code": error.code, "message": _ERRORS[error.code]}})
+    except Exception:  # noqa: BLE001 — không đưa nội dung lỗi sang giao diện
+        message = "Đã xảy ra lỗi nội bộ."
+        yield _line({"error": {"code": "internal_error", "message": message}})
+    else:
+        yield _line({"done": True})
+
+
+@router.post("/stream")
+def stream_question(
+    payload: QARequest, deps: Annotated[QADeps, Depends(get_qa_deps)]
+) -> StreamingResponse:
+    """F7.9 — Như POST /qa nhưng gửi danh sách quét trước khi model đọc xong."""
+    _check_length(payload, deps)
+    steps = ask_steps(payload.question, payload.session_id, deps=deps)
+    try:
+        # Lấy phần tử đầu tại đây để lỗi sớm vẫn là phản hồi 503 như POST /qa.
+        first = next(steps)
+    except QAError as error:
+        raise APIError(503, error.code, _ERRORS[error.code]) from None
+    return StreamingResponse(_lines(first, steps), media_type="application/x-ndjson")

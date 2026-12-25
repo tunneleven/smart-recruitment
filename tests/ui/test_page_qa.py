@@ -1,7 +1,10 @@
 """T62 — Trang Hỏi đáp: ba trạng thái, nguồn và lỗi."""
 
+import json
 from collections.abc import Callable
 
+import httpx
+import pytest
 from streamlit.testing.v1 import AppTest
 from ui_helpers import (
     PII,
@@ -13,6 +16,7 @@ from ui_helpers import (
     values,
 )
 
+from app import client
 from app.mock import data
 
 PAGE = "pages/2_Hoi_dap.py"
@@ -61,9 +65,7 @@ def test_f7_5_refused_and_f7_4_not_found(mock_mode: None, open_page: Open) -> No
 def test_t62_unverified_quote_and_markdown_are_neutralised(
     fake_api: FakeAPI, open_page: Open
 ) -> None:
-    fake_api.returns(
-        "POST",
-        "/qa",
+    fake_api.answers(
         {
             "status": "answered",
             "answer": "![x](http://evil.example/a.png)",
@@ -98,9 +100,7 @@ def test_f7_7_full_list_is_shown_without_ai_claims(
         }
         for number in range(40)
     ]
-    fake_api.returns(
-        "POST",
-        "/qa",
+    fake_api.answers(
         {
             "status": "answered",
             "answer": "Đã quét 592 CV: 40 CV có nhắc tới đủ điều kiện trong câu hỏi.",
@@ -128,9 +128,7 @@ def test_ac7_7_5_years_only_list_is_shown(fake_api: FakeAPI, open_page: Open) ->
         ("cv_00000001", 12.5, [{"chunk_id": "cv_00000001#1", "quote": "2010 - 2022"}]),
         ("cv_00000002", None, []),
     ]
-    fake_api.returns(
-        "POST",
-        "/qa",
+    fake_api.answers(
         {
             "status": "answered",
             "answer": "Đã quét 592 CV, chỉ lọc theo số năm.",
@@ -174,9 +172,7 @@ def test_f7_7_selected_cvs_can_be_opened_and_downloaded(
     ]
     fake_api.returns("GET", "/cvs/cv_00000002", {"anon_text": text})
     fake_api.fail("GET", "/cvs/cv_00000003", 404, "cv_not_found")
-    fake_api.returns(
-        "POST",
-        "/qa",
+    fake_api.answers(
         {"status": "answered", "answer": "x", "claims": [], "matches": matches},
     )
     page = _ask(open_page(PAGE), "Ai biết Kafka?")
@@ -199,8 +195,65 @@ def test_f7_7_selected_cvs_can_be_opened_and_downloaded(
     assert "Không đọc được CV" in values(page.warning)
 
 
+_LISTED = {
+    "status": "answered",
+    "answer": "Đã quét 592 CV: 2 CV có nhắc tới đủ điều kiện.",
+    "claims": [],
+    "matches": [
+        {
+            "cv_id": f"cv_0000000{number}",
+            "evidence": [{"chunk_id": f"cv_0000000{number}#1", "quote": "Used Kafka"}],
+            "verdict": "unchecked",
+            "total_years": None,
+        }
+        for number in (1, 2)
+    ],
+}
+
+
+def test_ac7_9_1_final_answer_replaces_the_listed_one(
+    fake_api: FakeAPI, open_page: Open
+) -> None:
+    checked = [{**match, "verdict": "confirmed"} for match in _LISTED["matches"]]
+    fake_api.answers(_LISTED, {**_LISTED, "matches": checked})
+    page = _ask(open_page(PAGE), "Ai biết Kafka?")
+    assert len(page.session_state["qa_history"]) == 1
+    assert [box.label for box in page.expander] == ["AI xác nhận (2)"]
+    assert "chưa kiểm tra xong" not in values(page.warning)
+
+
+@pytest.mark.parametrize(
+    ("end", "message"),
+    [
+        ({"error": {"code": "llm_unavailable"}}, "Mô hình ngôn ngữ chưa sẵn sàng"),
+        ({}, "API trả dữ liệu không hợp lệ"),
+        ("", "API trả dữ liệu không hợp lệ"),
+    ],
+)
+def test_ac7_9_3_list_stays_when_the_ai_fails(
+    fake_api: FakeAPI, open_page: Open, end: object, message: str
+) -> None:
+    fake_api.answers(_LISTED, end=end)
+    page = _ask(open_page(PAGE), "Ai biết Kafka?")
+    assert message in values(page.error)
+    assert "AI chưa kiểm tra xong" in values(page.warning)
+    assert [box.label for box in page.expander] == ["Chưa được AI kiểm tra (2)"]
+    assert len(page.session_state["qa_history"]) == 1
+
+
+def test_ac7_9_3_cut_connection_is_not_a_finished_answer(fake_api: FakeAPI) -> None:
+    fake_api.overrides[("POST", "/qa/stream")] = httpx.Response(
+        200, text=json.dumps({"answer": _LISTED}) + "\n"
+    )
+    steps = client.ask_steps("Ai biết Kafka?", "s")
+    assert next(steps) == _LISTED
+    with pytest.raises(client.APIClientError) as error:
+        next(steps)
+    assert error.value.code == "api_unreachable"
+
+
 def test_ac_ui_3_qa_error(fake_api: FakeAPI, open_page: Open) -> None:
-    fake_api.fail("POST", "/qa", 503, "llm_unavailable")
+    fake_api.fail("POST", "/qa/stream", 503, "llm_unavailable")
     page = _ask(open_page(PAGE), "Ai biết Python?")
     assert "Mô hình ngôn ngữ chưa sẵn sàng" in values(page.error)
 

@@ -5,11 +5,12 @@ Giao diện không import `core/`; mọi dữ liệu đi qua các hàm trong fil
 """
 
 import csv
+import json
 import math
 import os
 import re
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -507,6 +508,54 @@ def ask(question: str, session_id: str) -> dict[str, Any]:
         {"question": question, "session_id": session_id},
         timeout=_SLOW_TIMEOUT,
     )
+
+
+def ask_steps(question: str, session_id: str) -> Iterator[dict[str, Any]]:
+    """F7.9 — Lần lượt các QAAnswer; phần tử cuối là câu trả lời đầy đủ.
+
+    Mất kết nối hoặc thiếu dòng kết thúc thì ném lỗi, không coi danh sách tạm
+    là kết quả cuối.
+    """
+    payload = {"question": question, "session_id": session_id}
+    for line in _stream_lines("/qa/stream", payload):
+        try:
+            body = json.loads(line)
+        except ValueError:
+            raise APIClientError("invalid_response") from None
+        if not isinstance(body, dict):
+            raise APIClientError("invalid_response")
+        if body.get("done") is True:
+            return
+        if "error" in body:
+            error = body["error"]
+            code = error.get("code") if isinstance(error, dict) else None
+            raise APIClientError(code if isinstance(code, str) else "invalid_response")
+        if not isinstance(body.get("answer"), dict):
+            raise APIClientError("invalid_response")
+        yield body["answer"]
+    raise APIClientError("api_unreachable")
+
+
+def _stream_lines(path: str, payload: object) -> Iterator[str]:
+    if is_mock():
+        yield from _send("POST", path, json=payload).iter_lines()
+        return
+    try:
+        with httpx.stream(
+            "POST",
+            f"{_base_url()}{path}",
+            json=payload,
+            timeout=_SLOW_TIMEOUT,
+            trust_env=False,
+        ) as response:
+            if not response.is_success:
+                response.read()
+                raise APIClientError(_error_code(response), response.status_code)
+            yield from response.iter_lines()
+    except httpx.TimeoutException:
+        raise APIClientError("api_timeout") from None
+    except (httpx.HTTPError, httpx.InvalidURL):
+        raise APIClientError("api_unreachable") from None
 
 
 # Từ điển kỹ năng ---------------------------------------------------------------

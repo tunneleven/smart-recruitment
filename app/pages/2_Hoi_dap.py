@@ -5,6 +5,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 import streamlit as st
+from streamlit.delta_generator import DeltaGenerator
 
 from admin.export import export_matches
 from app import client
@@ -148,6 +149,19 @@ def _selection(turn: int, chosen: Sequence[Mapping[str, Any]]) -> None:
             _open_cv(by_id[cv_id])
 
 
+def _rows(matches: Sequence[Mapping[str, Any]]) -> list[dict[str, object]]:
+    return [
+        {
+            "CV": match.get("cv_id"),
+            "Số năm (ước lượng)": _years(match.get("total_years")),
+            "Bằng chứng trong CV": " … ".join(
+                str(item.get("quote", "")) for item in match.get("evidence") or []
+            ),
+        }
+        for match in matches
+    ]
+
+
 def _matches(turn: int, matches: Sequence[Mapping[str, Any]]) -> None:
     """F7.7, F7.8 — Mọi CV khớp theo nhóm; trích dẫn do API cắt từ anon_text."""
     chosen: list[Mapping[str, Any]] = []
@@ -159,17 +173,7 @@ def _matches(turn: int, matches: Sequence[Mapping[str, Any]]) -> None:
         with st.expander(f"{title} ({len(group)})", expanded=verdict != "mentioned"):
             st.caption(note)
             st.dataframe(
-                [
-                    {
-                        "CV": match.get("cv_id"),
-                        "Số năm (ước lượng)": _years(match.get("total_years")),
-                        "Bằng chứng trong CV": " … ".join(
-                            str(item.get("quote", ""))
-                            for item in match.get("evidence") or []
-                        ),
-                    }
-                    for match in group
-                ],
+                _rows(group),
                 hide_index=True,
                 width="stretch",
                 key=key,
@@ -239,13 +243,41 @@ def _answer(turn: int, answer: Mapping[str, Any]) -> None:
 def _ask(question: str) -> None:
     session = st.session_state.setdefault("qa_session", uuid.uuid4().hex)
     turn: dict[str, Any] = {"question": question}
-    try:
-        with st.spinner("Đang tìm trong kho CV…"):
-            turn["answer"] = client.ask(question, session)
-    except APIClientError as error:
-        turn["error"] = error.code
-    st.session_state.setdefault("qa_history", []).append(turn)
+    turns = st.session_state.setdefault("qa_history", [])
+    with st.chat_message("user"):
+        st.markdown(md(question))
+    with st.chat_message("assistant"):
+        preview = st.empty()
+        try:
+            with st.spinner("Đang tìm và đọc CV…"):
+                for answer in client.ask_steps(question, session):
+                    turn["answer"] = answer
+                    if not turn.get("partial"):
+                        # Lưu ngay: thao tác khác trên trang ngắt lượt chạy này,
+                        # danh sách đã có vẫn phải còn.
+                        turn["partial"] = True
+                        turns.append(turn)
+                        _preview(preview, answer)
+            turn["partial"] = False
+        except APIClientError as error:
+            turn["error"] = error.code
+            if "answer" not in turn:
+                turns.append(turn)
     st.rerun()
+
+
+def _preview(slot: DeltaGenerator, answer: Mapping[str, Any]) -> None:
+    """F7.9 — Danh sách quét chỉ để đọc, trong lúc AI còn kiểm tra."""
+    matches = answer.get("matches") or []
+    if answer.get("status") != "answered" or not matches:
+        return
+    with slot.container():
+        st.markdown(md(answer.get("answer", "")))
+        st.caption(
+            "Danh sách tạm: AI đang đọc từng CV. Chờ AI xong rồi hãy chọn CV; "
+            "bấm nút khác trên trang sẽ dừng việc kiểm tra."
+        )
+        st.dataframe(_rows(matches), hide_index=True, width="stretch")
 
 
 def _clear() -> None:
@@ -273,7 +305,9 @@ for number, turn in enumerate(history):
     with st.chat_message("assistant"), guard("Hãy hỏi lại."):
         if "error" in turn:
             show_error(APIClientError(turn["error"]), "Hãy gửi lại câu hỏi.")
-        else:
+        if turn.get("partial"):
+            st.warning("AI chưa kiểm tra xong các CV dưới đây. Hỏi lại để kiểm tra.")
+        if "answer" in turn:
             _answer(number, turn["answer"])
 
 typed = st.chat_input("Hỏi về kỹ năng, kinh nghiệm của ứng viên…")

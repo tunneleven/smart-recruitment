@@ -29,6 +29,7 @@ Bố cục theo 5 bước của quy trình 5.1, dạng các khối mở/đóng:
 
 - `st.chat_input`, lịch sử trong phiên. Câu trả lời hiển thị từng ý kèm nhãn nguồn `cv_id`; bấm nguồn mở đoạn chunk.
 - `status=refused` hiện khung thông báo trung tính; `not_found` hiện "Không tìm thấy ứng viên phù hợp trong dữ liệu."
+- Danh sách quét hiện trước, chỉ để đọc, trong lúc AI kiểm tra (F7.9); người dùng thao tác khác hoặc AI lỗi thì danh sách vẫn còn kèm cảnh báo chưa kiểm tra xong.
 - Danh sách CV khớp (F7.7) cho tích chọn nhiều dòng. Các CV đã chọn: mở từng CV đã ẩn danh, bằng chứng được tô sáng; tải CSV (`cv_id`, `verdict`, `total_years`, `evidence`); "Sàng lọc các CV đã chọn" (tối đa 50) chuyển sang trang Sàng lọc và chỉ xếp hạng các CV đó. Chọn là việc của người dùng; hệ thống không tự chọn.
 - Gợi ý 3 câu hỏi mẫu khi trang trống.
 

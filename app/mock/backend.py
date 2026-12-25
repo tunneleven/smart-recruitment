@@ -3,6 +3,7 @@
 import copy
 import csv
 import io
+import json as json_lib
 import re
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
@@ -489,6 +490,18 @@ def _answer(question: str) -> dict[str, Any]:
     }
 
 
+def _answer_lines(answer: dict[str, Any]) -> str:
+    """F7.9 — Danh sách chưa kiểm tra trước, câu trả lời đầy đủ sau."""
+    steps: list[dict[str, Any]] = []
+    if matches := answer.get("matches"):
+        unchecked = [{**match, "verdict": "unchecked"} for match in matches]
+        text = f"{len(matches)} CV có nhắc tới đủ điều kiện, chưa được AI kiểm tra."
+        listed = {**answer, "answer": text, "claims": [], "candidates": []}
+        steps.append({"answer": {**listed, "matches": unchecked}})
+    steps += [{"answer": answer}, {"done": True}]
+    return "".join(json_lib.dumps(step) + "\n" for step in steps)
+
+
 def _check_aliases(skill: dict[str, Any]) -> None:
     def names(row: dict[str, Any]) -> set[str]:
         extra = [n for values in row.get("lang_aliases", {}).values() for n in values]
@@ -746,7 +759,8 @@ def _route(
         if parts[2] == "export":
             return 200, _export(parts[1])
     if head == "qa":
-        return 200, _answer(json["question"])
+        answer = _answer(json["question"])
+        return 200, _answer_lines(answer) if len(parts) > 1 else answer
     if head == "skills":
         return 200, _skill_route(method, parts, params, json)
     if head == "labeling":

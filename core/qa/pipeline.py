@@ -1,7 +1,7 @@
 """F7.1–F7.6 — Điều phối một lượt hỏi đáp; F7.5 luôn chạy trước mọi bước khác."""
 
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -107,8 +107,17 @@ def _years_answer(
 
 def ask(question: str, session_id: str | None = None, *, deps: QADeps) -> QAAnswer:
     """F7.1–F7.6 — Trả lời có nguồn, not_found hoặc refused."""
+    *_, answer = ask_steps(question, session_id, deps=deps)
+    return answer
+
+
+def ask_steps(
+    question: str, session_id: str | None = None, *, deps: QADeps
+) -> Iterator[QAAnswer]:
+    """F7.9 — Danh sách quét trước (nếu có), rồi câu trả lời đầy đủ ở phần tử cuối."""
     if refusal := guard_question(question):
-        return refusal
+        yield refusal
+        return
     if deps.bm25 is None or deps.vector is None:
         raise QAError("index_unavailable")
     if deps.reranker is None:
@@ -126,7 +135,8 @@ def ask(question: str, session_id: str | None = None, *, deps: QADeps) -> QAAnsw
         )
         # AC7.6.1: câu đã viết lại phải qua F7.5 như câu gõ trực tiếp.
         if refusal := guard_question(question):
-            return refusal
+            yield refusal
+            return
     parsed = parse_question(
         question,
         settings=settings,
@@ -134,13 +144,33 @@ def ask(question: str, session_id: str | None = None, *, deps: QADeps) -> QAAnsw
         transport=deps.llm_transport,
     )
     if refusal := guard_filters(parsed.raw_filters):
-        return refusal
+        yield refusal
+        return
     if parsed.years_only:
         answer = _years_answer(deps, parsed.filters, parsed.prompt_version)
         if history is not None:
             assert session_id is not None
             history.add(session_id, Turn(question=question, candidates=[]))
-        return answer
+        yield answer
+        return
+    if parsed.conditions:
+        # Quét chỉ đọc cơ sở dữ liệu nên có ngay, trước các bước chờ model.
+        minimum = parsed.filters.get("min_total_years")
+        eligible = eligible_cvs(deps.sessions, parsed.filters)
+        found = [
+            match.model_copy(update={"total_years": eligible.years.get(match.cv_id)})
+            for match in scan_cvs(parsed.conditions, eligible.chunks.values())
+        ]
+        total = len({chunk.cv_id for chunk in eligible.chunks.values()})
+        if found:
+            empty = QAAnswer(
+                status="not_found",
+                answer=NOT_FOUND_ANSWER,
+                claims=[],
+                candidates=[],
+                prompt_version=parsed.prompt_version,
+            )
+            yield _with_matches(empty, found, total, minimum)
     # Truy vấn model tự thêm từ nhạy cảm thì bỏ, dùng câu hỏi đã qua F7.5.
     query = question if classify_question(parsed.query) else parsed.query
     try:
@@ -166,11 +196,6 @@ def ask(question: str, session_id: str | None = None, *, deps: QADeps) -> QAAnsw
     except LLMError:
         raise QAError("llm_unavailable") from None
     if parsed.conditions:
-        eligible = eligible_cvs(deps.sessions, parsed.filters)
-        found = [
-            match.model_copy(update={"total_years": eligible.years.get(match.cv_id)})
-            for match in scan_cvs(parsed.conditions, eligible.chunks.values())
-        ]
         matches = judge_matches(
             question,
             found,
@@ -178,14 +203,11 @@ def ask(question: str, session_id: str | None = None, *, deps: QADeps) -> QAAnsw
             settings=settings,
             transport=deps.llm_transport,
         )
-        total = len({chunk.cv_id for chunk in eligible.chunks.values()})
-        answer = _with_matches(
-            answer, matches, total, parsed.filters.get("min_total_years")
-        )
+        answer = _with_matches(answer, matches, total, minimum)
     # Lượt bị từ chối không được lưu, để không kéo điều kiện đó sang lượt sau.
     if history is not None:
         assert session_id is not None
         history.add(
             session_id, Turn(question=question, candidates=answer.candidates or [])
         )
-    return answer
+    yield answer

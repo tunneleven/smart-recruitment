@@ -30,7 +30,7 @@ from core.qa.answer import (
 )
 from core.qa.guard import REFUSAL_ANSWER
 from core.qa.parse import parse_question
-from core.qa.pipeline import QADeps, QAError, ask
+from core.qa.pipeline import QADeps, QAError, ask, ask_steps
 from core.qa.retrieve import ContextChunk, eligible_cvs, retrieve_context
 from core.qa.scan import list_by_years
 from core.skills.taxonomy import DEFAULT_SKILLS_PATH, SkillTaxonomy
@@ -745,3 +745,70 @@ def test_f7_3_real_model_answers_with_valid_sources() -> None:
     assert {s.chunk_id for c in answer.claims for s in c.sources} <= {
         chunk.chunk_id for chunk in chunks
     }
+
+
+def _stream(client: TestClient, question: str = _QUESTION) -> list[dict]:
+    response = client.post("/api/v1/qa/stream", json={"question": question})
+    assert response.status_code == 200
+    return [json.loads(line) for line in response.text.split("\n") if line]
+
+
+def test_ac7_9_1_list_comes_before_any_other_model_call(env) -> None:
+    env.deps.llm_transport = llm = _llm(_conditions_reply(["Django"]), _answer_reply())
+    steps = ask_steps(_QUESTION, deps=env.deps)
+    listed = next(steps)
+    assert len(llm.calls) == 1  # mới chỉ phân tích câu hỏi
+    assert listed.status == "answered" and listed.claims == []
+    assert listed.matches and {m.verdict for m in listed.matches} == {"unchecked"}
+    *_, final = steps
+    assert final.matches is not None
+    assert [m.cv_id for m in final.matches] == [m.cv_id for m in listed.matches]
+
+
+def test_ac7_9_2_stream_ends_with_the_same_answer_as_qa(env, caplog) -> None:
+    def transport() -> FakeLLM:
+        return _llm(_conditions_reply(["Django"]), _answer_reply())
+
+    with _client(env, env.deps) as client, caplog.at_level(logging.DEBUG):
+        env.deps.llm_transport = transport()
+        lines = _stream(client)
+        env.deps.llm_transport = transport()
+        whole = client.post("/api/v1/qa", json={"question": _QUESTION}).json()
+    assert len(lines) == 3 and lines[-1] == {"done": True}
+    assert lines[1]["answer"] == whole
+    for line in lines[:2]:
+        _schema().validate(line["answer"])
+    assert "Django" not in caplog.text
+
+
+def test_ac7_9_3_failure_after_the_list_is_the_last_line(env) -> None:
+    env.deps.llm_transport = _llm(_conditions_reply(["Django"]), "hỏng")
+    with _client(env, env.deps) as client:
+        listed, error = _stream(client)
+    assert listed["answer"]["matches"]
+    assert error["error"]["code"] == "llm_unavailable"
+
+
+def test_f7_9_unexpected_failure_hides_its_text(env, monkeypatch) -> None:
+    def broken(*args: object, **kwargs: object) -> None:
+        raise RuntimeError("chi tiết nội bộ")
+
+    monkeypatch.setattr("core.qa.pipeline.retrieve_context", broken)
+    env.deps.llm_transport = _llm(_conditions_reply(["Django"]))
+    with _client(env, env.deps) as client:
+        *_, error = _stream(client)
+    assert error["error"]["code"] == "internal_error"
+    assert "chi tiết" not in json.dumps(error, ensure_ascii=False)
+
+
+def test_f7_9_early_failure_and_refusal_match_qa(env) -> None:
+    with _client(env, env.deps) as client:
+        refused = _stream(client, "Ứng viên nữ nào biết React?")
+        env.deps.reranker = None
+        early = client.post("/api/v1/qa/stream", json={"question": _QUESTION})
+    assert refused[0]["answer"]["status"] == "refused"
+    assert refused[1:] == [{"done": True}]
+    assert (early.status_code, early.json()["error"]["code"]) == (
+        503,
+        "reranker_unavailable",
+    )

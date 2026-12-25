@@ -1,5 +1,6 @@
 """T60 — Tiện ích đọc nội dung trang AppTest và cấu hình API giả."""
 
+import json
 import re
 from collections.abc import Callable
 from typing import Any
@@ -29,6 +30,14 @@ class FakeAPI:
 
     def returns(self, method: str, path: str, body: object) -> None:
         self.overrides[(method, path)] = httpx.Response(200, json=body)
+
+    def answers(self, *answers: object, end: object = None) -> None:
+        """F7.9 — Các dòng của POST /qa/stream; mặc định kết thúc bằng `done`."""
+        lines = [{"answer": answer} for answer in answers]
+        body = [*lines, {"done": True} if end is None else end]
+        self.overrides[("POST", "/qa/stream")] = httpx.Response(
+            200, text="".join(json.dumps(line) + "\n" for line in body)
+        )
 
     def paths(self, method: str) -> list[str]:
         return [path for verb, path, _ in self.calls if verb == method]

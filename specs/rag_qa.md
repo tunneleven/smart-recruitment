@@ -58,6 +58,11 @@ def ask(question: str, session_id: str | None = None) -> QAAnswer: ...
 - **Đầu ra:** `matches[].verdict`: `confirmed`, `mentioned` (LLM cho rằng chưa đáp ứng) hoặc `unchecked` (vượt trần, LLM lỗi hoặc trả thiếu). Không CV nào bị bỏ khỏi danh sách; UI hiện từng nhóm.
 - **AC:** AC7.8.1 Mỗi CV có một `verdict`, số CV không đổi, prompt chỉ chứa văn bản ẩn danh. AC7.8.2 LLM lỗi → `unchecked`, câu trả lời vẫn được trả. AC7.8.3 Mọi CV đều `mentioned` và không còn claim → `not_found`, vẫn kèm `matches`.
 
+### F7.9 — Hiện danh sách trước (P2)
+- **Lý do:** quét F7.7 chỉ đọc cơ sở dữ liệu nên có ngay sau bước phân tích câu hỏi; F7.3 và F7.8 phải chờ model.
+- **Cách làm:** `POST /qa/stream` gửi danh sách quét với mọi `verdict="unchecked"`, sau đó là câu trả lời đầy đủ. Không có danh sách quét thì chỉ gửi câu trả lời đầy đủ. `POST /qa` giữ nguyên.
+- **AC:** AC7.9.1 Danh sách được gửi khi model mới chỉ phân tích câu hỏi, có đủ các CV của câu trả lời cuối. AC7.9.2 Câu trả lời cuối giống `POST /qa`; câu bị từ chối không có danh sách. AC7.9.3 Lỗi sau khi đã gửi danh sách: UI giữ danh sách, báo lỗi và nói rõ AI chưa kiểm tra xong.
+
 ### F7.6 — Lịch sử hội thoại (P3)
 - Giữ 3–5 lượt gần nhất theo `session_id` (trong bộ nhớ hoặc SQLite); câu hỏi nối tiếp ("còn ai biết thêm Docker?") được LLM viết lại thành câu hỏi độc lập trước F7.5.
 - **AC:** AC7.6.1 Câu hỏi viết lại vẫn qua F7.5 (không thể lách chặn bằng hai lượt).

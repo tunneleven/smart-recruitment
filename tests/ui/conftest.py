@@ -1,6 +1,7 @@
 """T60 — Fixture chung cho test giao diện: API giả, không mở socket."""
 
 from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -55,6 +56,11 @@ def fake_api(monkeypatch: pytest.MonkeyPatch) -> ui_helpers.FakeAPI:
         response.request = httpx.Request("GET", url)
         return response
 
+    @contextmanager
+    def stream(method: str, url: str, **kwargs: Any) -> Iterator[httpx.Response]:
+        yield request(method, url, **kwargs)
+
+    monkeypatch.setattr(httpx, "stream", stream)
     monkeypatch.setattr(httpx, "request", request)
     monkeypatch.setattr(httpx, "get", get)
     return api
