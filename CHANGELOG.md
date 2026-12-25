@@ -120,3 +120,4 @@
 - UC09–UC14: Bản HTML của Gán nhãn (`/gan-nhan/`), Đánh giá (`/danh-gia/`), Quản trị (`/quan-tri/`); thêm `GET /eval/configs`, `/eval/reports`, `/eval/reports/{name}`. Mọi mục trong menu giờ là trang HTML; Streamlit giữ nguyên.
 - EXT-OCR (AC-OCR.1, AC-OCR.2): Đọc CV ảnh bằng Tesseract chạy trên máy (`OCR_ENGINE=tesseract`), ẩn danh chịu được ký tự đọc sai, `POST /cvs/ocr` cho CV đã có trong kho, migration `0006_app_cv_ocr` và `eval/ocr_robustness.py`.
 - UC01–UC15: Trang HTML chuyển sang tiếng Anh, đường dẫn mới `/home/`, `/screening/`, `/qa/`, `/labels/`, `/evaluation/`, `/admin/`; đường dẫn cũ tự chuyển tiếp. Trang Screening có nút đọc CV dạng ảnh bằng OCR.
+- Tài liệu: xác định đối tượng sử dụng là các đơn vị head hunter (ngân hàng CV dùng chung, tuyển dụng theo JD của nhiều khách hàng) trong PRD, README và bố cục báo cáo.

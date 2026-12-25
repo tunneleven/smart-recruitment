@@ -4,7 +4,9 @@ Nhóm 3 · Môn Phát triển các hệ thống thông minh · Nguồn: tài li�
 
 ## 1. Bối cảnh và vấn đề
 
-Nhà tuyển dụng phải đọc và đối chiếu thủ công nhiều CV với một JD. Việc này chậm, dễ bỏ sót, và khó giải thích vì sao một CV được ưu tiên. Đề tài xây dựng ứng dụng trích xuất kỹ năng, xếp hạng mức phù hợp CV–JD bằng NLP và hiển thị bằng chứng đối sánh, đồng thời đo xem từng tầng kỹ thuật (NLP cổ điển, embedding, LLM + RAG) đóng góp bao nhiêu.
+Hệ thống hướng tới các đơn vị head hunter: họ giữ một ngân hàng CV lớn, dùng chung, và tìm ứng viên theo yêu cầu của nhiều đơn vị khách hàng. Đây không phải công cụ tuyển dụng nội bộ của một công ty.
+
+Với mỗi JD khách hàng gửi, chuyên viên phải tìm lại trong ngân hàng CV và đối chiếu thủ công từng yêu cầu. Việc này chậm, dễ bỏ sót, và khó giải thích với khách hàng vì sao một ứng viên được đề xuất. Đề tài xây dựng ứng dụng trích xuất kỹ năng, xếp hạng mức phù hợp CV–JD bằng NLP và hiển thị bằng chứng đối sánh, đồng thời đo xem từng tầng kỹ thuật (NLP cổ điển, embedding, LLM + RAG) đóng góp bao nhiêu.
 
 ## 2. Mục tiêu
 
@@ -45,7 +47,7 @@ Không đặt mục tiêu con số chất lượng trước; mọi số lấy t�
 
 | Tác nhân | Vai trò | Use case |
 |---|---|---|
-| Nhà tuyển dụng (Recruiter) | Người dùng cuối, ra quyết định | UC01–UC08, UC15 |
+| Nhà tuyển dụng (Recruiter) | Chuyên viên của đơn vị head hunter: quản lý ngân hàng CV, nhận JD từ khách hàng, chọn ứng viên để đề xuất | UC01–UC08, UC15 |
 | Giám khảo LLM (hệ thống) | Hai model giám khảo A, B và model phân xử C, khác họ với LLM của hệ thống, chấm mức phù hợp CV–JD (quyết định ngày 23/12/2026: không gán tay) | UC09, UC10 |
 | Quản trị/nhà phát triển (Admin) | Cấu hình model, từ điển kỹ năng, chạy đánh giá | UC11–UC14 |
 | Dịch vụ LLM (hệ thống) | `qwen3:4b` cục bộ qua Ollama | Phục vụ UC03, UC05, UC07, UC08 |

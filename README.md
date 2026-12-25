@@ -1,6 +1,6 @@
 # Hệ thống hỗ trợ tuyển dụng thông minh (Nhóm 3)
 
-Ứng dụng nhận một JD và nhiều CV (PDF có lớp chữ, DOCX), xếp hạng ứng viên kèm trích dẫn từ CV cho từng yêu cầu, và trả lời câu hỏi trên kho CV. Mọi model chạy cục bộ và chỉ đọc văn bản đã ẩn danh. Hệ thống hỗ trợ, quyết định thuộc về nhà tuyển dụng.
+Ứng dụng dành cho các đơn vị head hunter: từ một ngân hàng CV dùng chung, tìm và xếp hạng ứng viên theo JD của từng khách hàng. Ứng dụng nhận CV dạng PDF, DOCX hoặc PDF dạng ảnh (OCR), xếp hạng ứng viên kèm trích dẫn từ CV cho từng yêu cầu, và trả lời câu hỏi trên kho CV. Mọi model chạy cục bộ và chỉ đọc văn bản đã ẩn danh. Hệ thống hỗ trợ, quyết định thuộc về nhà tuyển dụng.
 
 ## Kết quả
 

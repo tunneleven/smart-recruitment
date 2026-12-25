@@ -16,7 +16,7 @@ Mẫu của giảng viên, nếu có, được ưu tiên hơn quy cách dưới 
 | Hình, bảng | Đánh số theo chương; "Bảng 3.1." đặt trên bảng, "Hình 3.1." đặt dưới hình; bảng qua trang lặp dòng tiêu đề; có câu giải thích vai trò trong bài |
 | Trích dẫn | [n], danh sách ở cuối |
 | Giọng văn | Trang trọng, câu đủ chủ vị, thuật ngữ nhất quán |
-| Xưng hô | "Nhóm" cho việc nhóm làm hoặc lựa chọn; "hệ thống" hoặc tên thành phần khi mô tả kỹ thuật; "nhà tuyển dụng", "ứng viên" cho người dùng; không dùng "tôi", "chúng tôi", "bạn". Khi thuyết trình: "nhóm em" |
+| Xưng hô | "Nhóm" cho việc nhóm làm hoặc lựa chọn; "hệ thống" hoặc tên thành phần khi mô tả kỹ thuật; "nhà tuyển dụng" (chuyên viên head hunter), "khách hàng" (đơn vị gửi JD), "ứng viên"; không dùng "tôi", "chúng tôi", "bạn". Khi thuyết trình: "nhóm em" |
 
 ### I. TÊN ĐỀ TÀI (2 trang)
 
@@ -24,7 +24,7 @@ Ghi đầy đủ tên đề tài ngay dưới tiêu đề.
 
 | Mục | Nội dung | Nguồn |
 |---|---|---|
-| 1.1 Bài toán và mục tiêu | Đọc CV thủ công chậm, khó giải thích; mục tiêu G1–G4 | `docs/PRD.md` §1–2 |
+| 1.1 Bài toán và mục tiêu | Đơn vị head hunter tìm người trong ngân hàng CV lớn cho nhiều khách hàng; đọc thủ công chậm, khó giải thích; mục tiêu G1–G4 | `docs/PRD.md` §1–2 |
 | 1.2 Phạm vi | Loại CV nhận được, dữ liệu D1, model chạy cục bộ; bảng nội dung mở rộng so với kế hoạch | `docs/DECISIONS.md` §1, bảng dưới đây |
 | 1.3 Phân công | Bảng: thành viên, công việc, đầu ra | `docs/ROADMAP.md` |
 
@@ -105,14 +105,14 @@ Bìa, mục lục và số trang đã cập nhật, ngắt trang, chú thích h�
 | # | Slide | Mục báo cáo |
 |---|---|---|
 | 1 | Tên đề tài, nhóm | Bìa |
-| 2 | Bài toán và mục tiêu | 1.1 |
-| 3 | Hệ thống làm được gì: các chức năng chính | 1.2, 3.1 |
+| 2 | Bài toán của đơn vị head hunter và mục tiêu | 1.1 |
+| 3 | Bốn bước từ ngân hàng CV đến danh sách đề xuất | 1.2, 3.1 |
 | 4 | Kiến trúc tổng thể | 3.2 |
 | 5 | Tiếp nhận CV: đọc file, OCR, ẩn danh, trích xuất, lập chỉ mục | 3.3 |
 | 6 | Phân tích JD | 3.4 |
 | 7 | Bốn phương pháp xếp hạng | 3.5 |
 | 8 | Giải thích bằng trích dẫn đã xác minh | 3.6 |
-| 9 | Hỏi đáp trên kho CV | 3.7 |
+| 9 | Hỏi đáp để thu hẹp kho CV trước khi chấm kỹ | 3.7 |
 | 10 | Dữ liệu và cách đánh giá | 4.1, 4.2 |
 | 11 | Kết quả xếp hạng | 4.3 |
 | 12 | Trích dẫn, thời gian, Hỏi đáp | 4.4, 4.5 |

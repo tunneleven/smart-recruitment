@@ -8,6 +8,7 @@ Phạm vi đề tài là những gì mô tả dưới đây. Báo cáo viết v�
 
 - Môn: Phát triển các hệ thống thông minh. Nhóm 3: Nguyễn Ngọc Tú (trưởng nhóm), Lê Việt Hưng, Vũ Công Cảnh. Phân công: `docs/ROADMAP.md`, mục "Phân công".
 - Tên: Xây dựng hệ thống hỗ trợ tuyển dụng thông minh dựa trên kỹ thuật xử lý ngôn ngữ tự nhiên.
+- Đối tượng sử dụng: các đơn vị head hunter có ngân hàng CV lớn, tuyển dụng theo yêu cầu của nhiều đơn vị khách hàng; không phải tuyển dụng nội bộ của một công ty. 592 CV ở mục 4 là dữ liệu thực nghiệm, không dùng để mô tả quy mô ngân hàng CV.
 - Hệ thống nhận một JD và nhiều CV (PDF, DOCX, PDF dạng ảnh qua OCR), xếp hạng ứng viên kèm trích dẫn từ CV cho từng yêu cầu, và hỏi đáp trên kho CV. Người tuyển dụng ra quyết định; hệ thống không tự loại ứng viên.
 - Phạm vi và quyết định đã chốt: `docs/DECISIONS.md`. Use case: UC01–UC15 trong `docs/PRD.md`; trang và test của từng use case: `reports/demo/use_cases.md`.
 
