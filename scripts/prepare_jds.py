@@ -206,14 +206,15 @@ def prepare_records(
 
 
 def _split_ids(data_root: Path, dataset: Literal["d1", "d2"], split: str) -> set[str]:
-    expected_split = "val" if dataset == "d1" else "test"
-    if split != expected_split:
-        raise PrepareJDError(f"{dataset}_{expected_split}_only")
+    # Tách yêu cầu JD test chỉ là chuẩn bị đầu vào; chấm điểm test vẫn do cờ --final gác.
+    allowed = {"d1": ("val", "test"), "d2": ("test",)}[dataset]
+    if split not in allowed:
+        raise PrepareJDError(f"{dataset}_{'_or_'.join(allowed)}_only")
     try:
         path = latest_split_path(data_root, dataset)
         payload = json.loads(path.read_text(encoding="utf-8"))
         membership = payload["jd"]
-        return {jd_id for jd_id, name in membership.items() if name == expected_split}
+        return {jd_id for jd_id, name in membership.items() if name == split}
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         raise PrepareJDError(f"{dataset}_split_unavailable") from None
 
@@ -287,7 +288,7 @@ def prepare_dataset(
     split: str | None = None,
     transport_id: str | None = None,
 ) -> list[JDVersion]:
-    """T43 — Chuẩn bị JD D1-val, toàn bộ D2-test hoặc toàn bộ D4."""
+    """T43 — Chuẩn bị JD D1-val hoặc D1-test, toàn bộ D2-test hoặc toàn bộ D4."""
     selected = _selected_records(
         dataset, data_root=data_root, input_path=input_path, split=split
     )

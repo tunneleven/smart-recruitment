@@ -1,5 +1,7 @@
 # EVALUATION — Thiết kế thí nghiệm
 
+> **Phạm vi bàn giao (25/12/2026):** hệ thống đủ UC01–UC15 và đánh giá bốn phương pháp trên tập validation của D1. Số liệu chính thức: `reports/final/README.md`. File này mô tả phương pháp đo; các bước về tập test và D4 là hướng phát triển.
+
 Kết quả chính của đề tài là một bảng so sánh 4 phương pháp trên cùng tập test, đo cả chất lượng xếp hạng, chi phí và độ tin cậy của giải thích. Phần cài đặt ở `specs/evaluation.md`.
 
 ## 1. Câu hỏi nghiên cứu
@@ -48,7 +50,7 @@ Xem `docs/DATA.md`. Tóm tắt:
 
 - **Bảng chính:** D1 (tiếng Anh), chia lại theo JD: không JD nào ở hai tập, CV dùng chung (`docs/DATA.md` §5). Báo cáo phải nêu rõ điều này.
 - **Bảng tiếng Việt (phần bổ sung VI, làm sau):** D4 (15 JD, 93 CV, 225–375 cặp có nhãn 0–3), chia theo JD 60/20/20, mỗi CV một tập.
-- **Kiểm tra phụ:** D2.
+- **Kiểm tra phụ:** không có (D2 bỏ khỏi phạm vi, quyết định ngày 25/12/2026).
 - Cặp chưa có nhãn được coi là 0, ghi rõ trong báo cáo.
 - 50 CV có nhãn kỹ năng chuẩn (25 từ đặc tả bộ sinh, 25 CV tiếng Anh do giám khảo LLM gán) để đo trích xuất.
 
@@ -71,7 +73,7 @@ Xem `docs/DATA.md`. Tóm tắt:
 
 ## 5. Quy trình thí nghiệm
 
-Phần chính chỉ dùng D1, D2 và bỏ qua mọi bước trên D4 dưới đây (bước 1, phần D4 của bước 7). D4 chạy sau trong phần bổ sung VI (V01) bằng đúng cấu hình đã chốt, không chỉnh lại; xem `docs/ROADMAP.md`.
+Phần chính chỉ dùng D1 và bỏ qua mọi bước trên D4 dưới đây (bước 1, phần D4 của bước 7). D4 chạy sau trong phần bổ sung VI (V01) bằng đúng cấu hình đã chốt, không chỉnh lại; xem `docs/ROADMAP.md`.
 
 1. Hiệu chỉnh giám khảo LLM trên 100 cặp val của D1 (kappa với nhãn D1 ≥ 0,4), rồi A và B chấm toàn bộ pool D4, kappa A–B ≥ 0,6, C phân xử cặp lệch (`docs/LABELING.md` §6). Không đạt một trong hai ngưỡng sau số vòng cho phép thì dừng theo luật Cổng VI; không có trường hợp đi tiếp khi dưới ngưỡng.
 2. Chia tập (F8.6), commit file chia tập.
@@ -86,7 +88,7 @@ Phần chính chỉ dùng D1, D2 và bỏ qua mọi bước trên D4 dưới đ�
 11. Phân tích lỗi: 20 cặp sai lớn nhất (T73 xuất), giám khảo LLM phân loại nguyên nhân (D05): trích văn bản, từ đồng nghĩa, truy xuất sót, LLM chấm sai, nhãn sai.
 
 Thứ tự thực hiện cố định: T73 làm bước 6, 7, 10, 11 (xuất cặp sai), 12 và lưu kết quả; D05 chấm từ kết quả đã lưu; T74 làm bước 8, 9 và sinh báo cáo. Test chỉ chạy trong T73.
-12. Chạy cấu hình đã chốt trên D2 để xem kết luận có giữ không.
+12. (Bỏ) Chạy D2: ngoài phạm vi từ ngày 25/12/2026; báo cáo nêu rõ kết luận chỉ dựa trên một bộ dữ liệu.
 
 ## 6. Bảng kết quả trong báo cáo
 
@@ -106,14 +108,14 @@ Kèm theo: bảng ablation, bảng chi phí theo tầng, bảng thiên lệch th
 
 **Đoạn cảnh báo bắt buộc** (chép nguyên văn vào đầu `comparison.md`, báo cáo và README; `eval.report` tự chèn):
 
-> Nhãn của tập tiếng Việt D4, nhãn kỹ năng chuẩn, nhãn PII của CV giả lập và phần chấm giải thích đều do LLM sinh ra (theo quyết định của nhóm ngày 23/12/2026, không có bước gán tay hay chấm tay). Vì hệ thống được đánh giá cũng dùng LLM, kết quả trên các nhãn này có nguy cơ vòng lặp (circularity): giám khảo và hệ thống có thể cùng thiên lệch. Bộ dữ liệu công khai tiếng Anh với nhãn có sẵn (D1, D2) là thước đo chính; số liệu trên D4 chỉ là bổ trợ.
+> Nhãn của tập tiếng Việt D4, nhãn kỹ năng chuẩn, nhãn PII của CV giả lập và phần chấm giải thích đều do LLM sinh ra (theo quyết định của nhóm ngày 23/12/2026, không có bước gán tay hay chấm tay). Vì hệ thống được đánh giá cũng dùng LLM, kết quả trên các nhãn này có nguy cơ vòng lặp (circularity): giám khảo và hệ thống có thể cùng thiên lệch. Bộ dữ liệu công khai tiếng Anh với nhãn có sẵn (D1) là thước đo chính; số liệu trên D4 chỉ là bổ trợ.
 
 - Mọi nhãn và điểm do LLM tạo có `model`, `prompt_version`, ngày chấm; báo cáo liệt kê họ model của bộ sinh CV, của giám khảo A, B, C và của LLM trong M-D, và xác nhận giám khảo khác họ với M-D.
 - Báo kèm độ tin cậy giám khảo: kappa A–B, kappa với nhãn D1, số cặp phải phân xử.
 
 - D1 có thang nhãn 3 mức khác thang 0–3 của nhóm; không so số tuyệt đối giữa hai bảng.
 - Pooling làm nhãn thiên về CV mà các phương pháp đã tìm thấy; cặp chưa có nhãn coi là 0 có thể làm thấp Recall.
-- CV giả lập do LLM viết và nhãn do LLM chấm có thể làm phương pháp LLM có lợi (vòng lặp); D1, D2 với nhãn có sẵn là thước đo chính.
+- CV giả lập do LLM viết và nhãn do LLM chấm có thể làm phương pháp LLM có lợi (vòng lặp); D1 với nhãn có sẵn là thước đo chính.
 - Kiểm tra phản thực tế chỉ đổi tên, không phủ hết các dạng thiên lệch (trường học, vùng miền, khoảng trống nghề nghiệp).
 - Kết quả phụ thuộc model ~4B cụ thể và phiên bản prompt; ghi đủ trong `env.json`.
 

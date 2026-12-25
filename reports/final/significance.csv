@@ -1,0 +1,25 @@
+so_sanh,chi_so,so_jd,chenh_lech,ci95_thap,ci95_cao,p_value,p_duoi_0_05
+M-A TF-IDF -> M-B Embedding,P@5,29,-0.0690,-0.1241,-0.0207,0.0096,co
+M-A TF-IDF -> M-B Embedding,P@10,29,-0.0207,-0.0552,0.0172,0.2452,khong
+M-A TF-IDF -> M-B Embedding,nDCG@10,59,-0.0067,-0.0455,0.0332,0.7405,khong
+M-A TF-IDF -> M-B Embedding,MRR,29,0.0105,-0.1169,0.1418,0.8831,khong
+M-A TF-IDF -> M-C Hybrid + CE,P@5,29,0.0000,-0.0690,0.0690,1.0000,khong
+M-A TF-IDF -> M-C Hybrid + CE,P@10,29,0.0207,-0.0138,0.0586,0.2996,khong
+M-A TF-IDF -> M-C Hybrid + CE,nDCG@10,59,-0.0099,-0.0568,0.0355,0.6713,khong
+M-A TF-IDF -> M-C Hybrid + CE,MRR,29,0.0040,-0.1099,0.1207,0.9551,khong
+M-A TF-IDF -> M-D + LLM rubric,P@5,29,0.0138,-0.0414,0.0690,0.6213,khong
+M-A TF-IDF -> M-D + LLM rubric,P@10,29,0.0034,-0.0310,0.0414,0.9147,khong
+M-A TF-IDF -> M-D + LLM rubric,nDCG@10,59,-0.0068,-0.0470,0.0332,0.7295,khong
+M-A TF-IDF -> M-D + LLM rubric,MRR,29,0.0534,-0.0771,0.1839,0.4350,khong
+M-B Embedding -> M-C Hybrid + CE,P@5,29,0.0690,0.0138,0.1310,0.0180,co
+M-B Embedding -> M-C Hybrid + CE,P@10,29,0.0414,0.0103,0.0759,0.0060,co
+M-B Embedding -> M-C Hybrid + CE,nDCG@10,59,-0.0032,-0.0541,0.0455,0.9035,khong
+M-B Embedding -> M-C Hybrid + CE,MRR,29,-0.0066,-0.1051,0.0883,0.8951,khong
+M-B Embedding -> M-D + LLM rubric,P@5,29,0.0828,0.0276,0.1448,0.0072,co
+M-B Embedding -> M-D + LLM rubric,P@10,29,0.0241,-0.0103,0.0586,0.1616,khong
+M-B Embedding -> M-D + LLM rubric,nDCG@10,59,-0.0002,-0.0435,0.0423,0.9955,khong
+M-B Embedding -> M-D + LLM rubric,MRR,29,0.0428,-0.0618,0.1489,0.4310,khong
+M-C Hybrid + CE -> M-D + LLM rubric,P@5,29,0.0138,-0.0276,0.0621,0.5375,khong
+M-C Hybrid + CE -> M-D + LLM rubric,P@10,29,-0.0172,-0.0345,0.0000,0.0720,khong
+M-C Hybrid + CE -> M-D + LLM rubric,nDCG@10,59,0.0031,-0.0340,0.0413,0.8827,khong
+M-C Hybrid + CE -> M-D + LLM rubric,MRR,29,0.0494,-0.0656,0.1661,0.4136,khong

@@ -1,12 +1,14 @@
 # ROADMAP — Lộ trình theo giai đoạn
 
+> **Phạm vi bàn giao (25/12/2026):** hệ thống đủ UC01–UC15 và đánh giá bốn phương pháp trên tập validation của D1. Số liệu chính thức: `reports/final/README.md`. Các mục khác trong file này là kế hoạch ban đầu và hướng phát triển.
+
 Không gắn ngày. Mỗi giai đoạn kết thúc bằng một đầu ra kiểm tra được ("cổng"); chỉ sang giai đoạn sau khi qua cổng, trừ các việc được đánh dấu chạy song song. Làm hết P1 trước; P2, P3 chỉ sau khi có bảng so sánh.
 
 Danh sách task chi tiết cho agent ở `docs/TASKS.md`. Không có bước gán tay hay chấm tay; việc duy nhất của người là quyết định Q01 (xác nhận model local, chọn model giám khảo và bộ sinh, ngân sách API cho cả dự án) và duyệt B11. Agent dừng thêm khi vượt ngân sách, khi Cổng VI không đạt (luật dưới đây) và khi thiếu hạ tầng.
 
 ## Hai phần (quyết định của trưởng nhóm, 24/12/2026)
 
-1. **Phần chính — hệ thống hoàn chỉnh:** đủ luồng nghiệp vụ của UC01–UC15, giao diện hoàn thiện, đánh giá trên D1 và D2 (tiếng Anh, nhãn công khai). Làm **hệ thống và giao diện trước** (Cổng 4), rồi mới chạy thí nghiệm lưới và đánh giá cuối (Cổng 3, Cổng 5).
+1. **Phần chính — hệ thống hoàn chỉnh:** đủ luồng nghiệp vụ của UC01–UC15, giao diện hoàn thiện, đánh giá trên D1 (tiếng Anh, nhãn công khai; bỏ D2 theo quyết định ngày 25/12/2026). Làm **hệ thống và giao diện trước** (Cổng 4), rồi mới chạy thí nghiệm lưới và đánh giá cuối (Cổng 3, Cổng 5).
 2. **Phần bổ sung VI — bộ dữ liệu tiếng Việt D4:** D01, D02, T26, D03, V01. Tách riêng, thêm sau; **không** chặn cổng hay task nào của phần chính. Có Cổng VI riêng.
 
 Hệ thống vẫn nhận CV và JD tiếng Việt trong phần chính (prompt, từ điển, giao diện, fixture và dữ liệu demo tiếng Việt), nhưng chưa có số đo chất lượng trên tiếng Việt. Báo cáo của phần chính phải ghi rõ điều này. Cho tới khi T26 đạt, recall PII chưa được đo nên không nạp CV thật của người khác vào hệ thống.
@@ -40,7 +42,7 @@ UC09, UC10 trong phần chính chạy đủ luồng bằng dữ liệu tổng h�
 - M2: F2.1, F2.2, F2.3 (P1).
 - Tải D1, D2, D3; data card; loại trùng; ẩn danh.
 - EDA bản đầu.
-- **Cổng 1** (qua khi T23, T27 xong): `POST /cvs` với một fixture lưu được bản ghi `uploaded`; toàn bộ CV của D1, D2 đã `indexed` (T27); test không lộ PII vào prompt và vào log xanh. Recall PII trên CV giả lập (D02, T26) thuộc Cổng VI.
+- **Cổng 1** (qua khi T23, T27 xong): `POST /cvs` với một fixture lưu được bản ghi `uploaded`; toàn bộ CV của D1 đã `indexed` (T27); test không lộ PII vào prompt và vào log xanh. Recall PII trên CV giả lập (D02, T26) thuộc Cổng VI.
 
 ## Giai đoạn 2 — Baseline và gán nhãn
 
@@ -67,11 +69,10 @@ UC09, UC10 trong phần chính chạy đủ luồng bằng dữ liệu tổng h�
 
 ## Giai đoạn 5 — Đánh giá cuối
 
-Bắt đầu sau Cổng 4 và Cổng 3. Chỉ dùng D1 và D2.
+Bắt đầu sau Cổng 4 và Cổng 3. Chỉ dùng D1.
 
 - Chốt cấu hình trên val, tag `eval-final`.
 - Chạy test một lần cho mỗi cặp bộ dữ liệu × phương pháp (M-A…M-D, và M-D' nếu có); F9.3, F9.4, F9.5, F9.8 (P1) và F9.6 kiểm định thống kê (P2 trong thiết kế, nhưng **bắt buộc trước Cổng 5** vì bảng so sánh cần khoảng tin cậy); F9.7, F9.9 chỉ khi có thời gian (B13, B14).
-- Chạy D2.
 - Thứ tự cố định để không chạy lại test: chốt cấu hình và chạy test một lần (T73) → giám khảo LLM chấm 50 giải thích và 20 cặp sai từ kết quả đã lưu (D05) → sinh báo cáo (T74).
 - **Cổng 5** (T74): `reports/<ngày eval-final>/comparison.md` sinh tự động đủ cột; bảng thiên lệch; bảng lỗi đã điền nguyên nhân.
 
