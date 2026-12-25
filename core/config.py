@@ -76,7 +76,12 @@ class Settings(BaseSettings):
     # để Ollama không cắt đầu prompt mà không báo.
     qa_rerank_candidates: int = 50
     qa_max_chunks_per_cv: int = 3
+    # F7.2 — trọng số RRF của danh sách CV có kỹ năng được hỏi.
+    qa_skill_weight: float = Field(default=1.0, ge=0)
     qa_max_context_tokens: int = 2000
+    # F7.8 — số CV khớp tối đa được LLM kiểm tra và số CV mỗi lần gọi.
+    qa_judge_max_cvs: int = Field(default=40, ge=0)
+    qa_judge_batch_size: int = Field(default=8, ge=1, le=20)
     qa_max_question_chars: int = 500
     # F7.6 — số lượt giữ mỗi phiên và số phiên giữ trong bộ nhớ.
     qa_history_turns: int = 5

@@ -1,7 +1,7 @@
 """T62 — Trang Hỏi đáp trên kho CV, câu trả lời kèm nguồn (UC08)."""  # noqa: N999
 
 import uuid
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 import streamlit as st
@@ -65,6 +65,46 @@ def _toggle(key: tuple[int, int, int]) -> None:
     st.session_state["qa_open"] = None if current == key else key
 
 
+_VERDICTS = (
+    ("confirmed", "AI xác nhận", "AI đọc bằng chứng và thấy đáp ứng câu hỏi."),
+    ("unchecked", "Chưa được AI kiểm tra", "Có nhắc tới, nhưng AI chưa đọc."),
+    (
+        "mentioned",
+        "Chỉ nhắc tới",
+        "AI cho rằng CV có nhắc tới nhưng chưa đáp ứng; AI có thể sai.",
+    ),
+)
+
+
+def _years(value: object) -> str:
+    return f"khoảng {value:g}" if isinstance(value, int | float) else "chưa rõ"
+
+
+def _matches(matches: Sequence[Mapping[str, Any]]) -> None:
+    """F7.7, F7.8 — Mọi CV khớp theo nhóm; trích dẫn do API cắt từ anon_text."""
+    for verdict, title, note in _VERDICTS:
+        group = [m for m in matches if m.get("verdict", "unchecked") == verdict]
+        if not group:
+            continue
+        with st.expander(f"{title} ({len(group)})", expanded=verdict != "mentioned"):
+            st.caption(note)
+            st.dataframe(
+                [
+                    {
+                        "CV": match.get("cv_id"),
+                        "Số năm (ước lượng)": _years(match.get("total_years")),
+                        "Bằng chứng trong CV": " … ".join(
+                            str(item.get("quote", ""))
+                            for item in match.get("evidence") or []
+                        ),
+                    }
+                    for match in group
+                ],
+                hide_index=True,
+                width="stretch",
+            )
+
+
 def _answer(turn: int, answer: Mapping[str, Any]) -> None:
     status = answer.get("status")
     if status == "refused":
@@ -75,20 +115,35 @@ def _answer(turn: int, answer: Mapping[str, Any]) -> None:
         return
     if status == "not_found":
         st.info(NOT_FOUND, icon=":material/search_off:")
+        _matches(answer.get("matches") or [])
         return
-    claims = answer.get("claims") if status == "answered" else None
-    if not claims:
+    # Ý không có nguồn hoặc trích dẫn không đối chiếu được thì không hiện (F7.4).
+    claims = [
+        (claim, quote)
+        for claim in (answer.get("claims") or [])
+        if status == "answered"
+        and claim.get("sources")
+        and (quote := _quote_found(claim))
+    ]
+    matches = (answer.get("matches") or []) if status == "answered" else []
+    if answer.get("claims") and not claims and not matches:
+        st.warning(
+            "Không đối chiếu được trích dẫn với CV nguồn nên câu trả lời bị ẩn; "
+            "CV có thể đã bị xóa. Hãy hỏi lại."
+        )
+        return
+    if not claims and not matches:
         st.info(NOT_FOUND, icon=":material/search_off:")
         return
     st.markdown(md(answer.get("answer", "")))
-    for index, claim in enumerate(claims):
-        sources = claim.get("sources") or []
-        if not sources:
-            continue  # ý không có nguồn thì không hiển thị (F7.4)
+    if matches:
+        _matches(matches)
+        if claims:
+            st.markdown("**AI đọc các đoạn liên quan nhất:**")
+    for index, (claim, quote) in enumerate(claims):
+        sources = claim["sources"]
         st.markdown(f"- {md(claim.get('text', ''))}")
-        quote = _quote_found(claim)
-        if quote:
-            st.text(f"“{quote}”")
+        st.text(f"“{quote}”")
         with st.container(horizontal=True, gap="small"):
             for number, source in enumerate(sources):
                 chunk = str(source.get("chunk_id", ""))

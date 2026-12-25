@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://nhom3.local/schemas/qa_answer.schema.json",
   "title": "QAAnswer",
-  "description": "Đầu ra F7.3 (LLM) và sau F7.4. LLM chỉ điền answer và claims; status, candidates do hệ thống tính.",
+  "description": "Đầu ra F7.3 (LLM) và sau F7.4. LLM chỉ điền answer và claims; status, candidates, matches, scanned_cvs do hệ thống tính.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -68,6 +68,64 @@
       "items": {
         "type": "string"
       }
+    },
+    "matches": {
+      "type": "array",
+      "description": "F7.7 — mọi CV có đủ điều kiện khi quét toàn kho; quote cắt nguyên văn từ anon_text.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "cv_id",
+          "evidence",
+          "verdict"
+        ],
+        "properties": {
+          "cv_id": {
+            "type": "string"
+          },
+          "total_years": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Tổng số năm kinh nghiệm hệ thống ước lượng (F2.4, F2.6); null là chưa rõ."
+          },
+          "evidence": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "chunk_id",
+                "quote"
+              ],
+              "properties": {
+                "chunk_id": {
+                  "type": "string"
+                },
+                "quote": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "verdict": {
+            "enum": [
+              "confirmed",
+              "mentioned",
+              "unchecked"
+            ],
+            "description": "F7.8 — LLM xác nhận, chỉ nhắc tới, hoặc chưa kiểm tra."
+          }
+        }
+      }
+    },
+    "scanned_cvs": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "F7.7 — số CV đã quét."
     },
     "refusal_reason": {
       "type": [

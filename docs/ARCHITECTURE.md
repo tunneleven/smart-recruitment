@@ -336,6 +336,8 @@ qua model local `bge-m3` của Ollama, với `tokenizer.json` của cùng model 
 | `LLM_RERANK_PERMUTATIONS` | 1 (1–6) | F5.7: số lượt chấm mỗi CV với thứ tự yêu cầu khác nhau, lấy trung bình (làm tròn .5 lên); số lượt gọi nhân tương ứng |
 | `SCREENING_MAX_N` | 50 | NFR-7 |
 | `QA_TOP_CHUNKS`, `QA_MAX_CHUNKS_PER_CV` | 10, 3 | F7.2 |
+| `QA_SKILL_WEIGHT` | 1 | F7.2 |
+| `QA_JUDGE_MAX_CVS`, `QA_JUDGE_BATCH_SIZE` | 40, 8 | F7.8 |
 | `QA_RERANK_CANDIDATES` | 50 | F7.2 |
 | `QA_MAX_CONTEXT_TOKENS` | 2000 | F7.3 |
 | `QA_MAX_QUESTION_CHARS` | 500 | F7.1 |

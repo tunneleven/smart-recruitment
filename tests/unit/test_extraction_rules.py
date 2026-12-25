@@ -16,7 +16,7 @@ from core.config import Settings
 from core.db.models import Base
 from core.db.models import ExtractedCV as DBExtractedCV
 from core.db.session import create_memory_session_factories, latest_extracted_cv
-from core.extraction.rules import extract_by_rules, year_ranges
+from core.extraction.rules import estimate_years, extract_by_rules, year_ranges
 from core.ingestion.bm25_index import BM25Index
 from core.ingestion.pipeline import IngestionPipeline, build_ingestion_pipeline
 from core.ingestion.sections import split_sections
@@ -128,6 +128,10 @@ def test_ac2_6_2_result_passes_schema_with_empty_lists(tmp_path: Path) -> None:
         ("September 2018 – Mar 2020", [("2018-09", "2020-03")]),
         ("tháng 7/2019 đến tháng 2/2021", [("2019-07", "2021-02")]),
         ("15/03/2021 - 01/04/2022", [("2021-03", "2022-04")]),
+        # Chữ dính do trích từ PDF.
+        ("Experience09/2011to07/2015Accountant", [("2011-09", "2015-07")]),
+        ("CA,05/2010-PresentCircle", [("2010-05", "present")]),
+        ("ticket 2019 to nowhere", []),
         ("Python 3 - 2000 users, ticket 12019-2022", []),
     ],
 )
@@ -143,12 +147,32 @@ def test_f2_6_years_only_come_from_experience_section() -> None:
     assert data.total_years == 2.0
 
 
+@pytest.mark.parametrize(
+    ("text", "years"),
+    [
+        # Không chia được mục: gộp khoảng chồng nhau, bỏ khoảng đi học.
+        ("Dev, 01/2018-12/2019Acme Dev, 01/2019-12/2020Beta", 3.0),
+        (
+            "Dev, 01/2018-12/2019" + "x" * 60 + " Bachelor of Science 2010 - 2014",
+            2.0,
+        ),
+        ("Bachelor of Science 2010 - 2014", None),
+        ("Accountant with 12+ years of experience. Clerk, 01/2020-12/2021", 12.0),
+        ("Có 7 năm kinh nghiệm.", 7.0),
+        ("Clerk, 01/1920-06/2017 " + "x" * 60 + " Clerk, 01/2020-12/2021", 2.0),
+        ("Không có mốc thời gian", None),
+    ],
+)
+def test_ac2_6_3_estimate_years_without_sections(text: str, years: float) -> None:
+    assert estimate_years(text, [], today=_TODAY) == years
+
+
 def test_f2_6_stored_fallback_is_recognised_by_ingest_and_data_card(
     tmp_path: Path,
 ) -> None:
     with _failing_pipeline(tmp_path) as pipeline:
         row = _stored(pipeline, _cv01())
-    assert (row.model, row.prompt_version) == ("fallback_min", "fallback_min@2")
+    assert (row.model, row.prompt_version) == ("fallback_min", "fallback_min@3")
     assert ingest_public._extraction_kind(row) == "fallback"
 
     meta = {
@@ -157,7 +181,7 @@ def test_f2_6_stored_fallback_is_recognised_by_ingest_and_data_card(
         "source": "synthetic",
         "valid": False,
         "model": "fallback_min",
-        "prompt_version": "fallback_min@2",
+        "prompt_version": "fallback_min@3",
     }
     with httpx.Client(
         base_url="http://127.0.0.1:8000",

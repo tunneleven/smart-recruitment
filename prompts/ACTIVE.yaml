@@ -2,7 +2,7 @@
 extract_cv: 3
 jd_analysis: 3
 rerank: 1
-qa: 1
+qa: 2
 qa_rewrite: 1
 summary: 1
 label_judge: 2
@@ -10,3 +10,4 @@ skill_annotate: 1
 claim_judge: 1
 error_cause: 1
 synth_cv: 1
+qa_judge: 1

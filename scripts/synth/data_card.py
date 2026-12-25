@@ -18,7 +18,11 @@ from scripts.synth.generate_cvs import _atomic_write, verify_generation_meta
 _SYSTEM_MODEL = "qwen3:4b"  # Preset Q01.
 _FOREIGN_MODELS = frozenset(model for model, _ in EXPECTED_QUOTA.values())
 _FALLBACK_MODEL = "fallback_min"
-_FALLBACK_PROMPTS = ("fallback_min@1", "fallback_min@2")  # F2.6a, F2.6.
+_FALLBACK_PROMPTS = (
+    "fallback_min@1",
+    "fallback_min@2",
+    "fallback_min@3",
+)  # F2.6a, F2.6.
 _CV_ID = re.compile(r"cv_[0-9a-f]{8}")
 _PROMPT_VERSION = re.compile(r"extract_cv@[1-9][0-9]{0,5}")
 

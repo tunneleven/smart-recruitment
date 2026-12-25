@@ -1,5 +1,6 @@
 """F7.1–F7.6 — Điều phối một lượt hỏi đáp; F7.5 luôn chạy trước mọi bước khác."""
 
+from collections import Counter
 from dataclasses import dataclass
 
 from sqlalchemy.orm import Session, sessionmaker
@@ -9,12 +10,18 @@ from core.ingestion.bm25_index import BM25Index
 from core.ingestion.vector_index import VectorIndex
 from core.llm.client import CompletionTransport, LLMError
 from core.models.reranker import CrossEncoder
-from core.qa.answer import generate_answer
+from core.qa.answer import NOT_FOUND_ANSWER, generate_answer
 from core.qa.guard import classify_question, guard_filters, guard_question
 from core.qa.history import ConversationHistory, Turn, rewrite_question
+from core.qa.judge import judge_matches
 from core.qa.parse import parse_question
-from core.qa.retrieve import RetrievalError, retrieve_context
-from core.schemas import QAAnswer
+from core.qa.retrieve import (
+    RetrievalError,
+    eligible_cvs,
+    retrieve_context,
+)
+from core.qa.scan import scan_cvs
+from core.schemas import QAAnswer, QAMatch
 from core.skills.taxonomy import SkillTaxonomy
 
 
@@ -38,6 +45,34 @@ class QADeps:
     reranker: CrossEncoder | None = None
     llm_transport: CompletionTransport | None = None
     history: ConversationHistory | None = None
+
+
+def _with_matches(
+    answer: QAAnswer, matches: list[QAMatch], total: int, min_years: float | None
+) -> QAAnswer:
+    """F7.7, F7.8 — Thêm danh sách quét toàn kho và câu mở đầu theo kết quả thật."""
+    update: dict[str, object] = {"matches": matches, "scanned_cvs": total}
+    count = Counter(match.verdict for match in matches)
+    if count["confirmed"] or count["unchecked"]:
+        update["status"] = "answered"
+        scope = (
+            f" có tổng kinh nghiệm ước lượng từ {min_years:g} năm hoặc chưa rõ số năm"
+            if min_years is not None
+            else ""
+        )
+        parts = [
+            f"Đã quét {total} CV{scope}: {len(matches)} CV có nhắc tới đủ điều kiện"
+        ]
+        if count["confirmed"]:
+            parts.append(f"AI xác nhận {count['confirmed']} CV")
+        if count["unchecked"]:
+            parts.append(f"{count['unchecked']} CV chưa được AI kiểm tra")
+        update["answer"] = ", ".join(parts) + "."
+    elif matches and not answer.claims:
+        # Có nhắc tới nhưng không CV nào đáp ứng: vẫn trả danh sách để người dùng xem.
+        update["status"] = "not_found"
+        update["answer"] = NOT_FOUND_ANSWER
+    return answer.model_copy(update=update)
 
 
 def ask(question: str, session_id: str | None = None, *, deps: QADeps) -> QAAnswer:
@@ -84,12 +119,33 @@ def ask(question: str, session_id: str | None = None, *, deps: QADeps) -> QAAnsw
             settings=settings,
         )
         answer = generate_answer(
-            question, chunks, settings=settings, transport=deps.llm_transport
+            question,
+            chunks,
+            settings=settings,
+            taxonomy=deps.taxonomy,
+            transport=deps.llm_transport,
         )
     except RetrievalError as error:
         raise QAError(error.code) from None
     except LLMError:
         raise QAError("llm_unavailable") from None
+    if parsed.conditions:
+        eligible = eligible_cvs(deps.sessions, parsed.filters)
+        found = [
+            match.model_copy(update={"total_years": eligible.years.get(match.cv_id)})
+            for match in scan_cvs(parsed.conditions, eligible.chunks.values())
+        ]
+        matches = judge_matches(
+            question,
+            found,
+            eligible.chunks,
+            settings=settings,
+            transport=deps.llm_transport,
+        )
+        total = len({chunk.cv_id for chunk in eligible.chunks.values()})
+        answer = _with_matches(
+            answer, matches, total, parsed.filters.get("min_total_years")
+        )
     # Lượt bị từ chối không được lưu, để không kéo điều kiện đó sang lượt sau.
     if history is not None:
         assert session_id is not None

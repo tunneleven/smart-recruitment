@@ -31,7 +31,7 @@ from core.qa.answer import (
 from core.qa.guard import REFUSAL_ANSWER
 from core.qa.parse import parse_question
 from core.qa.pipeline import QADeps, QAError, ask
-from core.qa.retrieve import ContextChunk, retrieve_context
+from core.qa.retrieve import ContextChunk, eligible_cvs, retrieve_context
 from core.skills.taxonomy import DEFAULT_SKILLS_PATH, SkillTaxonomy
 from tests.fakes import FakeCrossEncoder, FakeEmbedding, FakeLLM
 
@@ -72,8 +72,21 @@ def _answer_reply(*claims: object) -> str:
     return json.dumps({"answer": "x", "claims": list(claims)}, ensure_ascii=False)
 
 
-def _llm(*replies: str) -> FakeLLM:
-    return FakeLLM({"qa": replies or (_parse_reply(), _answer_reply(_claim()))})
+def _llm(*replies: str, judge: str = "{}") -> FakeLLM:
+    return FakeLLM(
+        {
+            "qa": replies or (_parse_reply(), _answer_reply(_claim())),
+            "qa_judge": judge,
+        }
+    )
+
+
+def _judge_reply(*fits: bool) -> str:
+    items = [
+        {"n": number, "evidence_shows": "x", "fits": value}
+        for number, value in enumerate(fits, 1)
+    ]
+    return json.dumps({"items": items})
 
 
 def _seed(db, bm25: BM25Index, vector: VectorIndex) -> None:
@@ -191,7 +204,7 @@ def _chunks() -> list[ContextChunk]:
 
 
 def _check(*claims: object):
-    return check_sources(claims, _chunks(), threshold=90)
+    return check_sources(claims, _chunks(), threshold=90, skill_names={"django", "c"})
 
 
 def test_ac7_1_1_question_becomes_query_and_filters(env) -> None:
@@ -261,14 +274,170 @@ def test_ac7_2_2_every_chunk_has_cv_id_and_chunk_id(env) -> None:
 @pytest.mark.parametrize(
     ("filters", "expected"),
     [
-        ({"skill_ids_any": ["python"]}, {CV2}),
         ({"min_total_years": 3}, {CV1}),
         ({"lang": "en"}, set()),
-        ({"skill_ids_any": ["docker"]}, set()),
+        # Kỹ năng không loại CV nào, kể cả khi không CV nào trích được kỹ năng đó.
+        ({"skill_ids_any": ["python"]}, {CV1, CV2}),
+        ({"skill_ids_any": ["docker"]}, {CV1, CV2}),
     ],
 )
 def test_f7_2_filters_limit_the_cvs(env, filters: dict, expected: set) -> None:
     assert {chunk.cv_id for chunk in _context(env, filters)} == expected
+
+
+def test_f7_2_cv_without_extracted_skills_is_still_found(env) -> None:
+    with env.db.app_sessions.begin() as session:
+        row = session.query(ExtractedCV).filter_by(cv_id=CV1).one()
+        row.data = {"total_years": None, "skills": []}
+    chunks = _context(env, {"skill_ids_any": ["react"], "min_total_years": 3})
+    assert {chunk.cv_id for chunk in chunks} == {CV1}
+
+
+def test_f7_2_more_matching_skills_reach_the_reranker_first(env) -> None:
+    env.deps.settings = env.settings.model_copy(update={"qa_rerank_candidates": 1})
+    assert _context(env)[0].cv_id == CV1
+    # CV2 có cả hai kỹ năng, CV1 chỉ có một: CV2 phải lên trước.
+    with env.db.app_sessions.begin() as session:
+        row = session.query(ExtractedCV).filter_by(cv_id=CV2).one()
+        row.data = {"skills": [{"skill_id": "python"}, {"skill_id": "react"}]}
+    env.deps.settings = env.deps.settings.model_copy(update={"qa_skill_weight": 100.0})
+    both = {"skill_ids_any": ["python", "react"]}
+    assert _context(env, both)[0].cv_id == CV2
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        ("Ai biết Docker?", None),
+        ("Ai giỏi tiếng Anh?", None),
+        ("Who speaks Vietnamese?", None),
+        ("CV tiếng Anh và CV tiếng Việt nào có Docker?", None),
+        ("Trong các CV tiếng Anh, ai biết Docker?", "en"),
+        ("Hồ sơ viết bằng tiếng Việt nào có React?", "vi"),
+        ("Which English resumes mention Docker?", "en"),
+        ("Find CVs written in Vietnamese with React", "vi"),
+    ],
+)
+@pytest.mark.parametrize("model_lang", ["vi", "en", None])
+def test_f7_1_language_filter_only_when_asked(
+    env, question: str, expected: str | None, model_lang: str | None
+) -> None:
+    llm = _llm(_parse_reply(**({"lang": model_lang} if model_lang else {})))
+    parsed = parse_question(question, settings=env.settings, transport=llm)
+    assert parsed.filters.get("lang") == expected
+
+
+def _conditions_reply(*groups: list[str]) -> str:
+    conditions = [{"en": group, "vi": []} for group in groups]
+    return json.dumps({"query": "x", "filters": {}, "conditions": conditions})
+
+
+def test_ac7_7_1_scan_lists_matches_the_model_did_not_mention(env) -> None:
+    env.deps.llm_transport = _llm(_conditions_reply(["Django"]), _answer_reply())
+    answer = ask("Ai biết Django?", deps=env.deps)
+    assert (answer.status, answer.claims) == ("answered", [])
+    assert [match.cv_id for match in answer.matches or []] == [CV2]
+    assert answer.scanned_cvs == 2
+    assert answer.answer.startswith("Đã quét 2 CV: 1 CV")
+    _schema().validate(answer.model_dump(mode="json"))
+
+
+def test_f7_7_short_terms_must_come_from_the_question(env) -> None:
+    llm = _llm(_conditions_reply(["api", "beekeeping"]))
+    parsed = parse_question("Ai nuôi ong?", settings=env.settings, transport=llm)
+    assert parsed.conditions == [["beekeeping"]]
+
+
+def test_ac7_8_1_judge_splits_matches_and_keeps_everyone(env) -> None:
+    env.deps.llm_transport = llm = _llm(
+        _conditions_reply(["React", "Python"]),
+        _answer_reply(),
+        judge=_judge_reply(True, False),
+    )
+    answer = ask("Ai biết React hoặc Python?", deps=env.deps)
+    verdicts = {match.cv_id: match.verdict for match in answer.matches or []}
+    assert verdicts == {CV1: "confirmed", CV2: "mentioned"}
+    assert "2 CV có nhắc tới đủ điều kiện, AI xác nhận 1 CV" in answer.answer
+    _schema().validate(answer.model_dump(mode="json"))
+    # Chỉ anon_text được gửi đi.
+    prompt = llm.calls[-1]
+    assert prompt.prompt_id == "qa_judge"
+    assert _TEXTS[CV2][0] in prompt.user and "KHONG_DUOC_GUI" not in prompt.user
+
+
+def _set_cv(env, cv_id: str, text: str | None = None, **data: object) -> None:
+    with env.db.app_sessions.begin() as session:
+        session.query(ExtractedCV).filter_by(cv_id=cv_id).one().data = {
+            "skills": [],
+            **data,
+        }
+        if text is not None:
+            session.get(CandidateCV, cv_id).anon_text += text
+
+
+def _years_reply(minimum: float, *terms: str) -> str:
+    reply = json.loads(_conditions_reply(list(terms)))
+    reply["filters"] = {"min_total_years": minimum}
+    return json.dumps(reply)
+
+
+def test_ac7_2_4_years_come_from_dates_when_not_extracted(env) -> None:
+    _set_cv(env, CV1, "\nDeveloper, 01/2010 - 12/2019")
+    _set_cv(env, CV2, "\nDeveloper, 01/2018 - 12/2019")
+    found = eligible_cvs(env.deps.sessions, {"min_total_years": 5})
+    assert found.years == {CV1: 10.0}
+    assert {chunk.cv_id for chunk in found.chunks.values()} == {CV1}
+
+
+def test_ac7_2_4_unknown_years_stay_and_are_shown(env) -> None:
+    _set_cv(env, CV2)
+    env.deps.llm_transport = llm = _llm(
+        _years_reply(3, "React", "Python"),
+        _answer_reply(),
+        judge=_judge_reply(True, True),
+    )
+    answer = ask("Ai có 3 năm React hoặc Python?", deps=env.deps)
+    years = {match.cv_id: match.total_years for match in answer.matches or []}
+    assert years == {CV1: 5.0, CV2: None}
+    assert "ước lượng từ 3 năm hoặc chưa rõ số năm" in answer.answer
+    assert "hệ thống ước lượng: 5)" in llm.calls[-1].user
+    _schema().validate(answer.model_dump(mode="json"))
+
+
+def test_ac7_8_2_judge_failure_leaves_matches_unchecked(env) -> None:
+    env.deps.llm_transport = _llm(_conditions_reply(["Django"]), _answer_reply())
+    answer = ask("Ai biết Django?", deps=env.deps)
+    assert answer.status == "answered"
+    assert [match.verdict for match in answer.matches or []] == ["unchecked"]
+    assert "1 CV chưa được AI kiểm tra" in answer.answer
+
+
+def test_ac7_8_3_only_mentions_is_not_found_but_still_listed(env) -> None:
+    env.deps.llm_transport = _llm(
+        _conditions_reply(["Django"]), _answer_reply(), judge=_judge_reply(False)
+    )
+    answer = ask("Ai từng dạy Django?", deps=env.deps)
+    assert (answer.status, answer.answer) == ("not_found", NOT_FOUND_ANSWER)
+    assert [match.cv_id for match in answer.matches or []] == [CV2]
+
+
+def test_ac7_7_4_nothing_in_scan_or_claims_is_not_found(env) -> None:
+    env.deps.llm_transport = _llm(_conditions_reply(["Rust"]), _answer_reply())
+    answer = ask("Ai biết Rust?", deps=env.deps)
+    assert (answer.status, answer.matches) == ("not_found", [])
+    assert answer.answer == NOT_FOUND_ANSWER
+
+
+def test_f7_7_sensitive_terms_are_never_scanned(env) -> None:
+    llm = _llm(_conditions_reply(["nữ", "female"], ["React"]))
+    parsed = parse_question("Ai biết React?", settings=env.settings, transport=llm)
+    assert parsed.conditions == [["React"]]
+
+
+def test_f7_4_headline_does_not_claim_a_complete_list() -> None:
+    answer = _check(_claim()).answer
+    assert "1 ứng viên trong các đoạn CV liên quan nhất" in answer
+    assert "chưa phải danh sách đầy đủ" in answer
 
 
 def test_f7_2_duplicate_and_unindexed_cvs_are_not_retrieved(env) -> None:
@@ -285,7 +454,7 @@ def test_ac7_3_1_answer_matches_the_schema(env) -> None:
     answer = ask(_QUESTION, deps=env.deps)
     body = answer.model_dump(mode="json")
     _schema().validate(body)
-    assert body["status"] == "answered" and body["prompt_version"] == "qa@1"
+    assert body["status"] == "answered" and body["prompt_version"] == "qa@2"
     assert body["candidates"] == [CV1]
     assert body["claims"][0]["sources"] == [{"cv_id": CV1, "chunk_id": f"{CV1}#1"}]
 
@@ -352,6 +521,13 @@ def test_ac7_4_1_source_outside_the_context_drops_the_claim() -> None:
         _claim(sources=[]),
         {"text": "Không có nguồn"},
         _claim(quote="Mười năm làm giám đốc kỹ thuật"),
+        # Không có trích dẫn kiểm được: thiếu, rỗng, hoặc ngắn mà không phải kỹ năng.
+        {key: value for key, value in _claim().items() if key != "quote"},
+        _claim(quote=None),
+        _claim(quote=""),
+        _claim(quote="viên"),
+        _claim(quote="c"),  # tên kỹ năng nhưng chỉ nằm trong từ khác
+        _claim(CV1, quote="Django", text="Có Django."),  # kỹ năng của CV khác
         _claim(text=f'{CV1} ghi "trưởng nhóm kiến trúc hệ thống".'),
         _claim(text=f'{CV1} ghi "Kafka".'),
         _claim(text=f"{CV2} làm React."),
@@ -388,15 +564,15 @@ def test_f7_4_miscopied_cv_id_in_text_is_corrected() -> None:
 
 def test_f7_4_tolerant_items_and_verified_quotes() -> None:
     answer = _check(
-        # Nguồn dạng chuỗi, thiếu quote, thừa trường.
-        {"text": "Có Docker.", "sources": f"[{CV1}:{CV1}#2]", "score": 3},
+        # Nguồn dạng chuỗi, thừa trường.
+        {**_claim(), "sources": f"[{CV1}:{CV1}#1]", "score": 3},
         # Nguồn đặt thẳng trên ý, chỉ có chunk_id.
         {"text": "Có Django.", "chunk_id": f"{CV2}#1", "quote": "Django"},
         _claim(quote="lập trình viên  react tại công ty FINTECH", text="Có 'React'."),
     )
     assert [claim.quote for claim in answer.claims] == [
-        None,
-        None,
+        "Lập trình viên React tại công ty fintech",
+        "Django",
         "Lập trình viên React tại công ty fintech",
     ]
     assert answer.candidates == [CV1, CV2]

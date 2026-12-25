@@ -10,9 +10,9 @@ from core.ingestion.sections import Section, split_sections
 from core.schemas import ExtractedCV
 from core.skills.taxonomy import SkillTaxonomy
 
-# Vẫn mang tên fallback_min để mọi nơi nhận ra lượt fallback; @2 là bộ rule đầy đủ.
+# Vẫn mang tên fallback_min để mọi nơi nhận ra lượt fallback; @3 là bộ rule đầy đủ.
 RULE_MODEL = "fallback_min"
-RULE_PROMPT_VERSION = "fallback_min@2"
+RULE_PROMPT_VERSION = "fallback_min@3"
 
 _MONTH_NAMES = (
     "jan",
@@ -41,12 +41,31 @@ def _date_pattern(prefix: str) -> str:
     )
 
 
+# CV từ PDF hay bị dính chữ: "Experience09/2011to07/2015Accountant",
+# "05/2010-PresentCircle"; vì vậy chỉ chặn chữ số ở trước và chữ thường ở sau.
 _RANGE = re.compile(
-    rf"(?<![\w/.]){_date_pattern('s')}"
-    r"\s*(?:-|–|—|~|\bto\b|\bđến\b|\btới\b)\s*"
-    rf"(?:(?P<now>nay|hiện tại|hiện nay|present|current|now)\b|{_date_pattern('e')})",
+    rf"(?<![\d/.]){_date_pattern('s')}"
+    r"\s*(?:-|–|—|~|to|đến|tới)\s*"
+    r"(?:(?P<now>nay|hiện tại|hiện nay|present|current|now)(?-i:(?![a-zà-ỹ]))"
+    rf"|{_date_pattern('e')})",
     re.IGNORECASE,
 )
+# Dấu hiệu khoảng thời gian là đi học chứ không phải đi làm.
+_STUDY = re.compile(
+    r"expected in|\bGPA\b|bachelor|master of|associate of|diploma|\bdegree\b|\bph\.?d"
+    r"|cử nhân|thạc sĩ|sinh viên|chuyên ngành",
+    re.IGNORECASE,
+)
+_STUDY_MARGIN = 45
+_STATED = re.compile(
+    r"(?<![\d.,])(\d{1,2})\s*\+?\s*(?:years?|yrs?|năm)[^.\n]{0,40}?"
+    r"(?:experience|kinh nghiệm)",
+    re.IGNORECASE,
+)
+_STATED_WITHIN = 1500
+_MAX_STATED = 45
+# Một vị trí dài hơn mức này gần như chắc là gõ nhầm năm ("01/1920-06/2017").
+_MAX_SPAN = 45
 
 
 def _value(match: re.Match[str], prefix: str) -> str:
@@ -63,6 +82,46 @@ def year_ranges(text: str) -> list[Period]:
         (_value(match, "s"), "present" if match["now"] else _value(match, "e"))
         for match in _RANGE.finditer(text)
     ]
+
+
+def _work_ranges(text: str) -> list[Period]:
+    """Khoảng thời gian trong văn bản không chia được mục, bỏ các khoảng đi học."""
+    found: list[Period] = []
+    for match in _RANGE.finditer(text):
+        around = text[max(0, match.start() - _STUDY_MARGIN) : match.end()]
+        after = text[match.end() : match.end() + _STUDY_MARGIN]
+        if not _STUDY.search(around) and not _STUDY.search(after):
+            found += year_ranges(match[0])
+    return found
+
+
+def estimate_years(
+    anon_text: str, sections: Sequence[Section], *, today: date
+) -> float | None:
+    """F2.6 — Số năm làm việc ước lượng; None nếu CV không cho biết.
+
+    Lấy số lớn hơn giữa mốc thời gian và số năm ứng viên tự nêu ở phần đầu CV,
+    vì nhiều CV chỉ ghi các vị trí gần đây.
+    """
+    experience = "\n".join(
+        anon_text[item.start : item.end]
+        for item in sections
+        if item.section == "experience"
+    )
+    ranges = [
+        span
+        for span in (year_ranges(experience) if experience else _work_ranges(anon_text))
+        if (years_in([span], today=today) or 0) <= _MAX_SPAN
+    ]
+    stated = [
+        float(match[1])
+        for match in _STATED.finditer(anon_text[:_STATED_WITHIN])
+        if 0 < int(match[1]) <= _MAX_STATED
+    ]
+    known = [
+        years for years in (years_in(ranges, today=today), *stated) if years is not None
+    ]
+    return max(known, default=None)
 
 
 def extract_by_rules(
@@ -89,7 +148,5 @@ def extract_by_rules(
     for item in data.skills:
         found.setdefault(item.skill_id, item)
     data.skills = list(found.values())
-    data.total_years = years_in(
-        year_ranges(joined("experience")), today=today or date.today()
-    )
+    data.total_years = estimate_years(anon_text, sections, today=today or date.today())
     return data

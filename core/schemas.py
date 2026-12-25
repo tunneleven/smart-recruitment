@@ -283,13 +283,31 @@ class _QAClaim(_SchemaModel):
     sources: Annotated[list[_QASource], Field(min_length=1)]
 
 
+class _QAEvidence(_SchemaModel):
+    chunk_id: str
+    quote: str
+
+
+class QAMatch(_SchemaModel):
+    """F7.7 — Một CV có đủ điều kiện khi quét toàn kho, kèm trích dẫn nguyên văn."""
+
+    cv_id: str
+    evidence: Annotated[list[_QAEvidence], Field(min_length=1)]
+    # Ước lượng của hệ thống (F2.4, F2.6); None là CV không cho biết.
+    total_years: float | None = None
+    # F7.8 — LLM xác nhận, chỉ nhắc tới, hoặc chưa kiểm tra.
+    verdict: Literal["confirmed", "mentioned", "unchecked"] = "unchecked"
+
+
 class QAAnswer(_SchemaModel):
-    """F7.3, F7.4 — Câu trả lời hỏi đáp kèm nguồn."""
+    """F7.3, F7.4, F7.7 — Câu trả lời hỏi đáp kèm nguồn."""
 
     status: Literal["answered", "not_found", "refused"]
     answer: str
     claims: list[_QAClaim]
     candidates: Omittable[list[str]] = None
+    matches: Omittable[list[QAMatch]] = None
+    scanned_cvs: Omittable[int] = None
     refusal_reason: str | None = None
     prompt_version: str | None = None
 

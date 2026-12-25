@@ -176,16 +176,23 @@ Lỗi: `jd_not_found`, `screening_not_found`, `candidate_not_found` (404); `jd_n
 
 ```json
 {"status": "answered",
- "answer": "Tìm thấy 1 ứng viên có bằng chứng trong CV.",
+ "answer": "Đã quét 592 CV: 1 CV có nhắc tới đủ điều kiện, AI xác nhận 1 CV.",
  "claims": [{"text": "cv_3f2a9c1b dùng Docker trong dự án thanh toán.",
              "quote": "Triển khai dịch vụ thanh toán bằng Python, đóng gói Docker",
              "sources": [{"cv_id": "cv_3f2a9c1b", "chunk_id": "cv_3f2a9c1b#2"}]}],
- "candidates": ["cv_3f2a9c1b"], "refusal_reason": null, "prompt_version": "qa@1"}
+ "candidates": ["cv_3f2a9c1b"],
+ "matches": [{"cv_id": "cv_3f2a9c1b",
+              "evidence": [{"chunk_id": "cv_3f2a9c1b#2", "quote": "thanh toán bằng Python, đóng gói Docker"}],
+              "total_years": 6.5, "verdict": "confirmed"}],
+ "scanned_cvs": 592, "refusal_reason": null, "prompt_version": "qa@2"}
 ```
 
 - `answer` và `candidates` do hệ thống đặt từ các ý còn lại sau F7.4; câu chữ tự do của model không được trả ra.
-- `quote` là đoạn nguyên văn đã xác minh trong chunk nguồn, hoặc `null`.
-- `not_found` khi không có đoạn nào qua bộ lọc hoặc không còn ý nào hợp lệ. `refused` (F7.5) có `refusal_reason` và `claims`, `candidates` rỗng.
+- `quote` là đoạn nguyên văn đã xác minh trong chunk nguồn; ý không có trích dẫn kiểm được bị bỏ (F7.4).
+- `matches[].total_years` là tổng số năm kinh nghiệm hệ thống ước lượng từ mốc thời gian trong CV; `null` là chưa rõ.
+- `matches` (F7.7) là mọi CV có nhắc tới đủ các điều kiện, tìm trên toàn bộ `scanned_cvs` CV, không giới hạn số lượng; `quote` cắt nguyên văn. Vắng mặt khi không tách được điều kiện từ câu hỏi; khi đó `answer` nói rõ danh sách có thể chưa đầy đủ.
+- `matches[].verdict` (F7.8): `confirmed` (LLM đọc bằng chứng và thấy đáp ứng), `mentioned` (chỉ nhắc tới), `unchecked` (chưa kiểm tra). `mentioned` không bị loại khỏi danh sách; `not_found` vẫn có thể kèm `matches`.
+- `not_found` khi không có đoạn nào qua bộ lọc hoặc không còn ý nào hợp lệ, và quét toàn kho cũng không có CV nào. `refused` (F7.5) có `refusal_reason` và `claims`, `candidates` rỗng.
 - Hỏi đáp luôn dùng model local, kể cả khi `LLM_MODE=api`.
 - Có `session_id` thì server giữ `QA_HISTORY_TURNS` (5) lượt gần nhất trong bộ nhớ (mất khi khởi động lại) và viết lại câu nối tiếp thành câu độc lập; câu viết lại đi qua F7.5 như câu gõ trực tiếp. Lượt bị từ chối hoặc lỗi không được lưu.
 

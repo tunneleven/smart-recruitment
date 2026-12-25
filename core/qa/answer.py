@@ -5,7 +5,7 @@
 """
 
 import re
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict
@@ -13,13 +13,18 @@ from rapidfuzz.distance import Levenshtein
 
 from core.config import Settings
 from core.explain.verify import verify_quote
+from core.extraction.normalize_skills import skill_labels
 from core.llm.client import OLLAMA_FORMAT_KEY, CompletionTransport, complete_json
 from core.qa.parse import PROMPT_ID, prompt_text
 from core.qa.retrieve import ContextChunk
 from core.schemas import QAAnswer
+from core.skills.taxonomy import SkillTaxonomy
 
 NOT_FOUND_ANSWER = "Không tìm thấy ứng viên phù hợp trong dữ liệu."
-_ANSWERED = "Tìm thấy {count} ứng viên có bằng chứng trong CV."
+_ANSWERED = (
+    "Tìm thấy {count} ứng viên trong các đoạn CV liên quan nhất. "
+    "Đây có thể chưa phải danh sách đầy đủ."
+)
 _MAX_CLAIMS = 10
 _MIN_QUOTE_LENGTH = 8
 # Văn bản CV không được đóng khối dữ liệu hay giả dòng đầu của đoạn khác.
@@ -137,8 +142,24 @@ def _find_quote(
     return None
 
 
+def _skill_quote(
+    quote: str, sources: Sequence[ContextChunk], skill_names: Collection[str]
+) -> str | None:
+    """Trích dẫn quá ngắn cho F6.2 chỉ nhận khi là tên kỹ năng có nguyên văn."""
+    if quote.casefold() not in skill_names:
+        return None
+    pattern = re.compile(rf"(?<!\w){re.escape(quote)}(?!\w)", re.IGNORECASE)
+    for chunk in sources:
+        if match := pattern.search(chunk.text):
+            return match[0]
+    return None
+
+
 def _claim(
-    item: object, context: dict[str, ContextChunk], threshold: float
+    item: object,
+    context: dict[str, ContextChunk],
+    threshold: float,
+    skill_names: Collection[str],
 ) -> dict[str, Any] | None:
     if not isinstance(item, dict):
         return None
@@ -166,11 +187,14 @@ def _claim(
             return None
     quote = item.get("quote")
     quote = quote.strip().strip('"“”«»').strip() if isinstance(quote, str) else ""
-    verified = None
-    if len(quote) >= _MIN_QUOTE_LENGTH:
-        verified = _find_quote(quote, cited, threshold)
-        if verified is None:
-            return None
+    # Mọi ý phải kèm bằng chứng; thiếu trích dẫn thì người dùng không kiểm được.
+    verified = (
+        _find_quote(quote, cited, threshold)
+        if len(quote) >= _MIN_QUOTE_LENGTH
+        else _skill_quote(quote, cited, skill_names)
+    )
+    if verified is None:
+        return None
     return {
         "text": text,
         "quote": verified,
@@ -185,11 +209,16 @@ def check_sources(
     chunks: Sequence[ContextChunk],
     *,
     threshold: float,
+    skill_names: Collection[str] = (),
     prompt_version: str | None = None,
 ) -> QAAnswer:
-    """F7.4 — Bỏ ý thiếu nguồn, nguồn lạ hoặc trích dẫn bịa; hết ý thì not_found."""
+    """F7.4 — Bỏ ý thiếu nguồn, nguồn lạ, thiếu hoặc bịa trích dẫn; hết ý thì not_found."""
     context = {chunk.chunk_id: chunk for chunk in chunks}
-    kept = [claim for item in claims if (claim := _claim(item, context, threshold))]
+    kept = [
+        claim
+        for item in claims
+        if (claim := _claim(item, context, threshold, skill_names))
+    ]
     candidates = list(
         dict.fromkeys(source["cv_id"] for row in kept for source in row["sources"])
     )
@@ -212,6 +241,7 @@ def generate_answer(
     chunks: Sequence[ContextChunk],
     *,
     settings: Settings,
+    taxonomy: SkillTaxonomy | None = None,
     transport: CompletionTransport | None = None,
 ) -> QAAnswer:
     """F7.3, F7.4 — Không có đoạn nào thì không gọi LLM; lỗi LLM ném `LLMError`."""
@@ -236,5 +266,10 @@ def generate_answer(
         result.data.claims,
         selected,
         threshold=settings.citation_fuzz_threshold,
+        skill_names={
+            label.casefold()
+            for skill in (taxonomy.list_skills() if taxonomy else ())
+            for label, _ in skill_labels(skill)
+        },
         prompt_version=result.prompt_version,
     )

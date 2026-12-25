@@ -75,6 +75,7 @@ def extract_cv(cv_id: str, anon_text: str, sections: list[Section]) -> Extractio
 - **Đầu vào:** `anon_text`, sections. **Đầu ra:** ExtractedCV tối giản: `skills` (quét từ điển + alias trên token, ưu tiên mục `skills`), `total_years` ước lượng từ regex khoảng năm ("2019 - 2022", "03/2021 – nay") trong mục `experience`; `method="rule"`, cờ `extraction_fallback`.
 - **AC:**
   - AC2.6.1 Với `cv_synth_01_vi` và LLM lỗi, kết quả có ít nhất các kỹ năng có trong mục Kỹ năng của CV.
+  - AC2.6.3 CV không chia được mục: đọc mốc thời gian trên toàn văn, kể cả chữ dính ("Experience09/2011to07/2015"), bỏ khoảng có dấu hiệu đi học và khoảng dài hơn 45 năm. Nếu phần đầu CV tự nêu số năm kinh nghiệm thì lấy số lớn hơn. Không có thông tin → `null`.
   - AC2.6.2 Kết quả vẫn qua validate schema (trường thiếu để mảng rỗng).
 
 ## 4. Đánh giá module (F9.7)

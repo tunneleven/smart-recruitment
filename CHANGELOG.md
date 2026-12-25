@@ -93,4 +93,10 @@
 - F4.2: Không còn bỏ sót yêu cầu JD khi model rút gọn trích dẫn bằng dấu ba chấm hoặc chỉ trích tên kỹ năng ngắn (`Git`, `C#`).
 - T39: bảng baseline M-A, M-B trên val của D1 (`reports/baseline/`); đánh dấu các task đã đạt nghiệm thu trong `docs/TASKS.md`.
 - F5.8: `GET /screenings` và khối “Mở lại kết quả đã lưu” ở trang Sàng lọc: xem lại lượt cũ mà không chạy lại model.
+- F7 (đánh giá): Soạn `eval/qa_set.yaml` gồm 25 câu hỏi kèm đáp án trên D1; đáp án do LLM soạn từ `anon_text`, chưa có người kiểm.
+- F7.1, F7.2, F7.4: Kỹ năng trong câu hỏi chỉ cộng điểm chứ không loại CV; chỉ lọc ngôn ngữ CV khi câu hỏi nói rõ; câu mở đầu nói rõ danh sách có thể chưa đầy đủ.
+- F7.7: Quét toàn bộ CV theo điều kiện của câu hỏi (`qa@2`), trả về mọi CV có nhắc tới kèm trích dẫn nguyên văn; bảng danh sách đầy đủ ở trang Hỏi đáp.
+- F7.8: AI đọc bằng chứng của từng CV khớp (`qa_judge@1`) và chia nhóm “AI xác nhận”, “Chỉ nhắc tới”, “Chưa được AI kiểm tra”; không loại CV nào.
+- F7.4: Bỏ ý trong câu trả lời không có trích dẫn kiểm được; tên kỹ năng ngắn có nguyên văn vẫn được nhận.
+- F2.6, F7.2: Ước lượng số năm kinh nghiệm cho CV không chia được mục (`fallback_min@3`); hỏi đáp lọc và hiện số năm này, CV chưa rõ vẫn được giữ.
 - F2.2, F5.7: Tăng ngữ cảnh model local lên 8192 token, giới hạn độ dài câu trả lời và chờ tối đa 240 s, để JD nhiều yêu cầu không làm Ollama treo.

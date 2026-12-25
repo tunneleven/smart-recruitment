@@ -1,0 +1,295 @@
+# F7 — Bộ câu hỏi đánh giá hỏi đáp (specs/rag_qa.md §4) trên kho CV D1 tiếng Anh.
+# Đáp án do LLM soạn bằng cách tìm trực tiếp trong anon_text rồi đọc từng đoạn khớp;
+# không lấy từ hệ thống hỏi đáp. KHÔNG phải nhãn của người cho tới khi human_checked: true.
+# correct: CV đúng. borderline: chưa rõ, không tính đúng cũng không tính sai.
+# rejected: đã đọc và thấy sai (dễ nhầm); hệ thống nêu ra thì tính là sai.
+# Loại câu: skill (một kỹ năng), combined (phải đủ mọi điều kiện), meaning (theo nghĩa),
+# none (không CV nào khớp, câu trả lời đúng là not_found).
+# Đây là tập phát triển: được dùng để chỉnh hỏi đáp, nên điểm trên tập này không phải điểm test.
+dataset: D1
+corpus_cvs: 592
+labels:
+  source: llm
+  model: claude-opus-5-6
+  prompt_version: null  # soạn trong phiên làm việc, không dùng prompt có version
+  created_at: "2026-12-25"
+  human_checked: false
+  # Sau khi soạn đã thêm 5 CV đúng do kết quả quét F7.7 chỉ ra, sau khi đọc từng CV;
+  # nên đáp án không còn hoàn toàn độc lập với hệ thống.
+questions:
+  - id: qa_01
+    type: skill
+    lang: en
+    question: "Who knows Kubernetes?"
+    correct:
+      - cv_0b82deb8
+      - cv_7082a4fb
+      - cv_70b86179
+      - cv_7c5d5bc9
+      - cv_9ec670d6
+      - cv_e4f0f29b
+      - cv_ec519227
+      - cv_ec8dba90
+    borderline: [cv_edfced38]
+    rejected: []
+    note: "edfced38 chỉ ghi Kubernetes là mối quan tâm gần đây"
+  - id: qa_02
+    type: skill
+    lang: vi
+    question: "Ai biết dùng Terraform?"
+    correct: [cv_70b86179, cv_9ec670d6, cv_ec519227]
+    borderline: []
+    rejected: []
+  - id: qa_03
+    type: skill
+    lang: en
+    question: "Who has worked with HPLC (high performance liquid chromatography)?"
+    correct: [cv_381e362f, cv_b20715e2]
+    borderline: []
+    rejected: [cv_b40430bd]
+    note: "b40430bd chỉ lắp nguồn điện cho phòng HPLC"
+  - id: qa_04
+    type: skill
+    lang: vi
+    question: "Ai có kinh nghiệm hàn kim loại?"
+    correct:
+      - cv_0bb5161f
+      - cv_1ad8b584
+      - cv_4430de14
+      - cv_4b492214
+      - cv_601dccc0
+      - cv_7259a0cd
+      - cv_86eccc19
+      - cv_ba828842
+    borderline: []
+    rejected: [cv_4261964a, cv_e458e259, cv_e505b138]
+    note: "4261964a chỉ có một từ khóa; hai CV kia chỉ làm việc cùng thợ hàn"
+  - id: qa_05
+    type: skill
+    lang: vi
+    question: "Ai từng vận hành xe nâng (forklift)?"
+    correct:
+      - cv_0244ce3b
+      - cv_25889bb5
+      - cv_2c9fe316
+      - cv_4430de14
+      - cv_45886dd1
+      - cv_49ffcac0
+      - cv_69efe3c8
+    borderline: []
+    rejected: []
+  - id: qa_06
+    type: skill
+    lang: en
+    question: "Which candidates have used Apache Kafka?"
+    correct:
+      - cv_10ea0a2c
+      - cv_6749d4d8
+      - cv_72004f63
+      - cv_7c5d5bc9
+      - cv_d3948ba6
+      - cv_e4f0f29b
+      - cv_ecfc9698
+      - cv_edfced38
+    borderline: []
+    rejected: []
+  - id: qa_07
+    type: skill
+    lang: vi
+    question: "Ai biết lập trình COBOL?"
+    correct:
+      - cv_0c51365a
+      - cv_225c05d2
+      - cv_2298d4ef
+      - cv_254d2038
+      - cv_415d6625
+      - cv_66b65e53
+      - cv_cbef7883
+      - cv_ec218090
+      - cv_fc37b7ff
+    borderline: []
+    rejected: []
+  - id: qa_08
+    type: skill
+    lang: en
+    question: "Who holds a CCNA certification?"
+    correct: [cv_2746f60c, cv_91685e08, cv_b786a746]
+    borderline: [cv_6d86b5d3, cv_8cd999ae, cv_39105fa5]
+    rejected: [cv_83a380f1, cv_b53a52f6, cv_c515c370, cv_d18688d1]
+    note: "Bị loại: CCNA là mảng kiến thức hoặc khóa học, không nói có chứng chỉ"
+  - id: qa_09
+    type: skill
+    lang: en
+    question: "Who has used Yardi property management software?"
+    correct: [cv_6b94755b, cv_c6a926f3]
+    borderline: [cv_23df742d]
+    rejected: []
+    note: "23df742d kiểm tra dữ liệu chuyển khỏi Yardi, không rõ có dùng"
+  - id: qa_10
+    type: skill
+    lang: vi
+    question: "Ai biết dùng phần mềm thống kê SPSS?"
+    correct:
+      - cv_0196f5cc
+      - cv_1e710076
+      - cv_2fa07391
+      - cv_34e6ec8a
+      - cv_45e95729
+      - cv_5ccdf1d5
+      - cv_c60f4d41
+      - cv_d4b43b5e
+    borderline: []
+    rejected: []
+  - id: qa_11
+    type: combined
+    lang: en
+    question: "Who has used both Docker and Jenkins?"
+    correct:
+      - cv_0a7374e7
+      - cv_0b82deb8
+      - cv_2480bd67
+      - cv_30ae5451
+      - cv_46884afc
+      - cv_70b86179
+      - cv_7c5d5bc9
+      - cv_9ec670d6
+      - cv_ae7dee33
+      - cv_ec519227
+      - cv_ec8dba90
+    borderline: [cv_d3948ba6, cv_edfced38]
+    rejected: []
+    note: "d3948ba6 đang học Docker; edfced38 chỉ ghi là mối quan tâm"
+  - id: qa_12
+    type: combined
+    lang: vi
+    question: "Ai biết cả AutoCAD và SolidWorks?"
+    correct:
+      - cv_0bcf7cec
+      - cv_1ae9e5f0
+      - cv_1b62d9cd
+      - cv_2fa07391
+      - cv_94799cef
+      - cv_db77e1ce
+      - cv_e353a110
+      - cv_ec9a0827
+    borderline: []
+    rejected: []
+  - id: qa_13
+    type: combined
+    lang: en
+    question: "Which candidates know both Tableau and Salesforce?"
+    correct: [cv_015eefef, cv_2776bfa1, cv_5439960e, cv_7082a4fb, cv_9396c184]
+    borderline: []
+    rejected: []
+  - id: qa_14
+    type: combined
+    lang: vi
+    question: "Ai dùng cả Terraform và Ansible?"
+    correct: [cv_70b86179, cv_9ec670d6, cv_ec519227]
+    borderline: []
+    rejected: []
+  - id: qa_15
+    type: combined
+    lang: vi
+    question: "Ai biết Python và từng làm machine learning?"
+    correct:
+      - cv_05bb3c29
+      - cv_0b82deb8
+      - cv_1e9f1bca
+      - cv_2f9bd31d
+      - cv_3a73d63b
+      - cv_5a5deb59
+      - cv_95bda807
+      - cv_9ec670d6
+      - cv_a761518d
+      - cv_d1ffe880
+      - cv_ec519227
+      - cv_ec8dba90
+      - cv_ecfc9698
+    borderline: [cv_fc37b7ff]
+    rejected: [cv_edfced38]
+    note: "fc37b7ff chỉ liệt kê machine learning; edfced38 chỉ quan tâm và kiểm thử"
+  - id: qa_16
+    type: meaning
+    lang: vi
+    question: "Ai từng trực tiếp chăm sóc động vật?"
+    correct: [cv_7415714d, cv_87b49852, cv_d048393f]
+    borderline: [cv_2f115eb8]
+    rejected: [cv_fbbb6f11, cv_5a5deb59]
+    note: "2f115eb8 quản lý đàn linh trưởng, không rõ có trực tiếp chăm sóc"
+  - id: qa_17
+    type: meaning
+    lang: en
+    question: "Who has worked as a pharmacy technician?"
+    correct: [cv_641a688f, cv_cc4a10d0, cv_cf6e1b04]
+    borderline: []
+    rejected: [cv_39105fa5, cv_c2c33d10]
+    note: "Bị loại: nhập liệu cho nhà thuốc; kế toán kiểm kho cùng dược sĩ"
+  - id: qa_18
+    type: meaning
+    lang: vi
+    question: "Ai từng làm giáo viên mầm non hoặc tiểu học?"
+    correct: [cv_38232f47, cv_6471d1a3, cv_6f6be517, cv_8dec9184, cv_ff372112]
+    borderline: [cv_4158504f, cv_b33adfc4, cv_fd8c20c3]
+    rejected: [cv_12120891, cv_1e2d183c, cv_4b492214, cv_de1592f1, cv_92af01a7, cv_4a3515e3]
+    note: "Chưa rõ: tình nguyện dạy trẻ ngoài giờ, dạy thay không ghi cấp học. Bị loại: chỉ có bằng, hoặc dạy cấp khác"
+  - id: qa_19
+    type: meaning
+    lang: en
+    question: "Who has built games with the Unity engine?"
+    correct: [cv_9dd34d6a]
+    borderline: []
+    rejected: [cv_415d6625, cv_85009fb5, cv_66146c20, cv_ff4ca642, cv_f58868e7]
+    note: "Bị loại: tên công ty Unity, phần mềm đèn cho máy game, Unity container của .NET"
+  - id: qa_20
+    type: meaning
+    lang: en
+    question: "Who has worked as a mortgage underwriter?"
+    correct: [cv_bc4036a5]
+    borderline: []
+    rejected: [cv_1ccc42c5, cv_de1592f1, cv_90a17afb]
+    note: "Bị loại: bảo hiểm quyền sở hữu, phân tích tài chính, nộp hồ sơ vay"
+  - id: qa_21
+    type: meaning
+    lang: vi
+    question: "Ai có chứng chỉ Scrum Master?"
+    correct:
+      - cv_29fbe113
+      - cv_66b65e53
+      - cv_8ea319da
+      - cv_92c0cc8b
+      - cv_c4de66f3
+      - cv_d29961f3
+      - cv_d9aedfe7
+      - cv_ff4ca642
+    borderline: [cv_febdb018]
+    rejected: [cv_f1785ab9, cv_dfca15ec, cv_2f1ed190]
+    note: "febdb018 chỉ ghi khóa học; các CV bị loại có vai trò nhưng không ghi chứng chỉ"
+  - id: qa_22
+    type: none
+    lang: en
+    question: "Who has experience operating a submarine?"
+    correct: []
+    borderline: []
+    rejected: []
+  - id: qa_23
+    type: none
+    lang: vi
+    question: "Ai có kinh nghiệm nuôi ong lấy mật?"
+    correct: []
+    borderline: []
+    rejected: []
+  - id: qa_24
+    type: none
+    lang: en
+    question: "Who has programmed in Rust?"
+    correct: []
+    borderline: []
+    rejected: []
+  - id: qa_25
+    type: none
+    lang: vi
+    question: "Ai từng viết smart contract trên blockchain?"
+    correct: []
+    borderline: []
+    rejected: []
