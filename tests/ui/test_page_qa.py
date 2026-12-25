@@ -117,7 +117,7 @@ def test_f7_7_full_list_is_shown_without_ai_claims(
     years = list(page.dataframe[0].value["Số năm (ước lượng)"])
     assert years[:2] == ["khoảng 6.5", "chưa rõ"]
     assert [box.label for box in page.expander] == [
-        "AI xác nhận (30)",
+        "Phù hợp (30)",
         "Chỉ nhắc tới (10)",
     ]
     assert not page.info or "Không tìm thấy" not in values(page.info)
@@ -141,7 +141,7 @@ def test_ac7_7_5_years_only_list_is_shown(fake_api: FakeAPI, open_page: Open) ->
         },
     )
     page = _ask(open_page(PAGE), "Ai có trên 10 năm kinh nghiệm?")
-    assert [box.label for box in page.expander] == ["Theo số năm ước lượng (2)"]
+    assert [box.label for box in page.expander] == ["Theo số năm (2)"]
     table = page.dataframe[0].value
     assert list(table["Số năm (ước lượng)"]) == ["khoảng 12.5", "chưa rõ"]
     assert list(table["Bằng chứng trong CV"]) == ["2010 - 2022", ""]
@@ -218,8 +218,8 @@ def test_ac7_9_1_final_answer_replaces_the_listed_one(
     fake_api.answers(_LISTED, {**_LISTED, "matches": checked})
     page = _ask(open_page(PAGE), "Ai biết Kafka?")
     assert len(page.session_state["qa_history"]) == 1
-    assert [box.label for box in page.expander] == ["AI xác nhận (2)"]
-    assert "chưa kiểm tra xong" not in values(page.warning)
+    assert [box.label for box in page.expander] == ["Phù hợp (2)"]
+    assert "Chưa xem kỹ xong" not in values(page.warning)
 
 
 @pytest.mark.parametrize(
@@ -236,8 +236,8 @@ def test_ac7_9_3_list_stays_when_the_ai_fails(
     fake_api.answers(_LISTED, end=end)
     page = _ask(open_page(PAGE), "Ai biết Kafka?")
     assert message in values(page.error)
-    assert "AI chưa kiểm tra xong" in values(page.warning)
-    assert [box.label for box in page.expander] == ["Chưa được AI kiểm tra (2)"]
+    assert "Chưa xem kỹ xong" in values(page.warning)
+    assert [box.label for box in page.expander] == ["Chưa xem kỹ (2)"]
     assert len(page.session_state["qa_history"]) == 1
 
 

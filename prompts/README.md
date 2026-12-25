@@ -7,7 +7,7 @@
 | P-EXTRACT | `extract_cv_v3.md` | F2.1 | `schemas/extracted_cv.schema.json` |
 | P-JD | `jd_analysis_v3.md` | F4.2 (và HyDE của F4.5) | `schemas/jd_requirements.schema.json` (phần `requirements`) |
 | P-RERANK | `rerank_v1.md` | F5.7 | `schemas/rerank_llm_output.schema.json` |
-| P-QA | `qa_v2.md` | F7.1, F7.3, F7.7 | `schemas/qa_answer.schema.json` |
+| P-QA | `qa_v3.md` | F7.1, F7.3, F7.7 | `schemas/qa_answer.schema.json` |
 | P-QA | `qa_judge_v1.md` | F7.8 | `{"items": [{"n", "evidence_shows", "fits"}]}` |
 | P-QA | `qa_person_v1.md` | F7.10 | `{"evidence", "found", "answer"}` |
 | P-QA | `qa_person_review_v1.md` | F7.10 | `{"strengths", "weaknesses"}` |

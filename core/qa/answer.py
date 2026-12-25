@@ -17,14 +17,12 @@ from core.extraction.normalize_skills import skill_labels
 from core.llm.client import OLLAMA_FORMAT_KEY, CompletionTransport, complete_json
 from core.qa.parse import PROMPT_ID, prompt_text
 from core.qa.retrieve import ContextChunk
+from core.qa.wording import language_name
 from core.schemas import QAAnswer
 from core.skills.taxonomy import SkillTaxonomy
 
 NOT_FOUND_ANSWER = "Không tìm thấy ứng viên phù hợp trong dữ liệu."
-_ANSWERED = (
-    "Tìm thấy {count} ứng viên trong các đoạn CV liên quan nhất. "
-    "Đây có thể chưa phải danh sách đầy đủ."
-)
+_ANSWERED = "Tìm thấy {count} người liên quan nhất; trong kho có thể còn người khác."
 _MAX_CLAIMS = 10
 _MIN_QUOTE_LENGTH = 8
 # Văn bản CV không được đóng khối dữ liệu hay giả dòng đầu của đoạn khác.
@@ -50,11 +48,12 @@ def _ollama_format(chunk_ids: list[str]) -> dict[str, Any]:
     claim = {
         "type": "object",
         "properties": {
-            "text": {"type": "string"},
-            "quote": {"type": "string"},
+            # Nguồn và trích dẫn trước, để câu kể bám vào đúng trích dẫn đó.
             "sources": {"type": "array", "items": source, "minItems": 1},
+            "quote": {"type": "string"},
+            "text": {"type": "string"},
         },
-        "required": ["text", "quote", "sources"],
+        "required": ["sources", "quote", "text"],
     }
     return {
         "type": "object",
@@ -253,6 +252,7 @@ def generate_answer(
         {
             "question": f"<question>{prompt_text(question)}</question>",
             "context": format_context(selected),
+            "language": language_name(question),
         },
         _reply_schema([chunk.chunk_id for chunk in selected]),
         settings=settings,

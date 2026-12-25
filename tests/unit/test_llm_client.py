@@ -310,7 +310,11 @@ def test_f10_2_sections_and_file_references(monkeypatch: pytest.MonkeyPatch) -> 
     jd = load_prompt("jd_analysis").render({"jd_text": "Python"})
     assert "[HYDE_SYSTEM]" not in jd.user and "{requirements_text}" not in jd.user
     qa = load_prompt("qa").render(
-        {"question": "Python?", "context": "[NAME] biết Python"}
+        {
+            "question": "Python?",
+            "context": "[NAME] biết Python",
+            "language": "tiếng Việt",
+        }
     )
     assert "truy vấn tìm kiếm" not in qa.system
     rerank = load_prompt("rerank")

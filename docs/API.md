@@ -180,20 +180,20 @@ Lỗi: `jd_not_found`, `screening_not_found`, `candidate_not_found` (404); `jd_n
 
 ```json
 {"status": "answered",
- "answer": "Đã quét 592 CV: 1 CV có nhắc tới đủ điều kiện, AI xác nhận 1 CV.",
- "claims": [{"text": "cv_3f2a9c1b dùng Docker trong dự án thanh toán.",
+ "answer": "Có 1 người từng dùng Docker.",
+ "claims": [{"text": "Đóng gói dịch vụ thanh toán viết bằng Python với Docker.",
              "quote": "Triển khai dịch vụ thanh toán bằng Python, đóng gói Docker",
              "sources": [{"cv_id": "cv_3f2a9c1b", "chunk_id": "cv_3f2a9c1b#2"}]}],
  "candidates": ["cv_3f2a9c1b"],
  "matches": [{"cv_id": "cv_3f2a9c1b",
               "evidence": [{"chunk_id": "cv_3f2a9c1b#2", "quote": "thanh toán bằng Python, đóng gói Docker"}],
               "total_years": 6.5, "verdict": "confirmed"}],
- "scanned_cvs": 592, "refusal_reason": null, "prompt_version": "qa@2"}
+ "scanned_cvs": 592, "refusal_reason": null, "prompt_version": "qa@3"}
 ```
 
 - `/qa/cvs/{cv_id}`: thêm lỗi `cv_not_found` (404) và `cv_not_indexed` (409).
 - `/qa/stream`: mỗi dòng `{"answer": QAAnswer}`; dòng đầu có thể là danh sách tạm với mọi `verdict` là `unchecked`, dòng `answer` cuối giống kết quả của `/qa`. Kết thúc bằng `{"done": true}`, hoặc `{"error": {"code", "message"}}` nếu lỗi giữa chừng. Lỗi trước dòng đầu trả mã HTTP như `/qa`. Thiếu dòng kết thúc nghĩa là kết nối bị ngắt.
-- `answer` và `candidates` do hệ thống đặt từ các ý còn lại sau F7.4; câu chữ tự do của model không được trả ra.
+- `answer` và `candidates` do hệ thống đặt từ các ý còn lại sau F7.4; câu chữ của model chỉ nằm trong `claims[].text`.
 - `quote` là đoạn nguyên văn đã xác minh trong chunk nguồn; ý không có trích dẫn kiểm được bị bỏ (F7.4).
 - `matches[].total_years` là tổng số năm kinh nghiệm hệ thống ước lượng từ mốc thời gian trong CV; `null` là chưa rõ.
 - `matches` (F7.7) là mọi CV có nhắc tới đủ các điều kiện, tìm trên toàn bộ `scanned_cvs` CV, không giới hạn số lượng; `quote` cắt nguyên văn. Vắng mặt khi không tách được điều kiện từ câu hỏi; khi đó `answer` nói rõ danh sách có thể chưa đầy đủ.

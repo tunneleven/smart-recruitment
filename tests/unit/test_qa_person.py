@@ -5,8 +5,9 @@ import json
 import pytest
 
 from core.db.models import CandidateCV
-from core.qa.person import _LED, _mentions, _names, _numbers, ask_person
+from core.qa.person import _LED, _mentions, _numbers, ask_person
 from core.qa.pipeline import QADeps, QAError
+from core.qa.wording import named_terms
 from tests.fakes import FakeLLM
 from tests.unit.test_qa import (
     _TEXTS,
@@ -260,7 +261,7 @@ def test_ac7_10_9_name_missing_from_the_cv_needs_no_model(env) -> None:  # noqa:
     ],
 )
 def test_ac7_10_9_names_in_the_question(question: str, names: list[str]) -> None:
-    assert _names(question) == names
+    assert named_terms(question) == names
 
 
 @pytest.mark.parametrize(

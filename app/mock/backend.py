@@ -438,7 +438,7 @@ def _answer(question: str) -> dict[str, Any]:
         "claims": [],
         "candidates": [],
         "refusal_reason": None,
-        "prompt_version": "qa@2",
+        "prompt_version": "qa@3",
     }
     if _SENSITIVE.search(question):
         return {
@@ -472,7 +472,7 @@ def _answer(question: str) -> dict[str, Any]:
     return {
         **base,
         "status": "answered",
-        "answer": f"Có {len(claims)} ứng viên phù hợp trong các đoạn tìm được.",
+        "answer": f"Có {len(claims)} người phù hợp.",
         "claims": claims,
         "candidates": [c["sources"][0]["cv_id"] for c in claims],  # type: ignore[index]
         "matches": [
@@ -512,7 +512,7 @@ def _answer_lines(answer: dict[str, Any]) -> str:
     steps: list[dict[str, Any]] = []
     if matches := answer.get("matches"):
         unchecked = [{**match, "verdict": "unchecked"} for match in matches]
-        text = f"{len(matches)} CV có nhắc tới đủ điều kiện, chưa được AI kiểm tra."
+        text = f"Có {len(matches)} người có nhắc tới."
         listed = {**answer, "answer": text, "claims": [], "candidates": []}
         steps.append({"answer": {**listed, "matches": unchecked}})
     steps += [{"answer": answer}, {"done": True}]
