@@ -11,6 +11,7 @@ from app.components.common import guard, page_header
 from app.components.jobs import follow_job, pending_job
 
 page_header("Sàng lọc", disclaimer=True)
+run.render_chosen()
 
 cv_rows: list[dict[str, Any]] = []
 cv_error = None
@@ -28,6 +29,7 @@ except APIClientError:
 jd.sync_selection()
 indexed = sum(row.get("status") == "indexed" for row in cv_rows)
 locked = st.session_state.get("locked")
+chosen = st.session_state.get(run.CHOSEN_KEY)
 done = [
     indexed > 0,
     st.session_state.get("draft") is not None,
@@ -65,7 +67,9 @@ with st.expander("Bước 2 · Mô tả công việc (JD)", expanded=current in 
     jd.render_jd_step()
 with st.expander("Bước 3 · Yêu cầu của JD", expanded=current in (1, 2)), guard():
     jd.render_requirement_step(skill_names)
-with st.expander("Bước 4 · Chạy sàng lọc", expanded=current == 3):
+with st.expander(
+    "Bước 4 · Chạy sàng lọc", expanded=current == 3 or bool(locked and chosen)
+):
     with guard():
         run.render_step(indexed, skill_names)
     screening_slot = st.container()

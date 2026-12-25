@@ -349,3 +349,41 @@ def test_f5_8_saved_runs_empty_and_error(fake_api: FakeAPI, open_page: Open) -> 
     page = open_page(PAGE)
     assert_clean(page)
     assert values(page.error)
+
+
+def test_ac5_9_3_chosen_cvs_are_sent_and_can_be_cleared(
+    fake_api: FakeAPI, open_page: Open
+) -> None:
+    page = open_page(PAGE)
+    page.session_state["screen_cv_ids"] = [data.CV01, data.CV04]
+    page = _lock(page.run())
+    assert "Chỉ sàng lọc 2 CV đã chọn từ Hỏi đáp" in values(page.markdown)
+    assert "top_n" not in {item.key for item in page.number_input}
+    page.selectbox(key="method").select("tfidf").run()
+    button(page, "Chạy sàng lọc").click().run()
+    assert_clean(page)
+    (sent,) = [
+        call["json"]
+        for method, path, call in fake_api.calls
+        if (method, path) == ("POST", "/screenings")
+    ]
+    assert sent["cv_ids"] == [data.CV01, data.CV04]
+    assert (sent["N"], sent["k"], sent["filters"]) == (2, 2, None)
+    assert "chỉ xếp hạng 2 CV được chọn" in values(page.caption)
+
+    page.button(key="clear_chosen").click().run()
+    assert_clean(page)
+    assert "screen_cv_ids" not in page.session_state
+    assert "top_n" in {item.key for item in page.number_input}
+
+
+def test_f5_9_too_many_chosen_cvs_is_explained(
+    fake_api: FakeAPI, open_page: Open
+) -> None:
+    fake_api.fail("POST", "/screenings", 422, "too_many_selected")
+    page = open_page(PAGE)
+    page.session_state["screen_cv_ids"] = [data.CV01]
+    page = _lock(page.run())
+    button(page, "Chạy sàng lọc").click().run()
+    assert_clean(page)
+    assert "không chấm hết được số CV đã chọn" in values(page.error)

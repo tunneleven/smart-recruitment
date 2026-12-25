@@ -262,6 +262,11 @@ def render_results(skill_names: Mapping[str, str]) -> None:
             f"Đã lọc theo {md(screening['filters'])}. CV không khớp bộ lọc không "
             "được xếp hạng trong lượt này."
         )
+    if screening.get("selected_cvs"):
+        st.caption(
+            f"Lượt này chỉ xếp hạng {screening['selected_cvs']} CV được chọn trước, "
+            "không phải cả kho CV."
+        )
     if not any(results for _, _, results in runs):
         st.info("Lượt chạy không có ứng viên nào. Kiểm tra kho CV ở bước 1.")
         return

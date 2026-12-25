@@ -116,11 +116,13 @@ Lỗi: `jd_too_short` (422), `jd_too_long` (422), `jd_version_locked` (409), `no
  "filters": {"min_total_years": null, "lang": null, "skill_ids_any": []}}
 ```
 
+`cv_ids` (tùy chọn, không rỗng) chỉ xếp hạng các CV đó, ví dụ các CV người dùng chọn ở Hỏi đáp; bỏ `N` thì `N` bằng số CV được chọn. Mọi CV được chọn đều phải được chấm: vượt `N`, hoặc vượt `TOP_N_LLM` (20) khi phương pháp có LLM, thì `422 too_many_selected`; có CV không còn trong kho (khi không gửi `filters`) thì `409 selected_cv_unavailable`.
+
 Đầu ra LLM được cache theo từng CV (F5.10): chạy lại cùng CV, JD version, model và prompt thì không gọi LLM và `tokens` là 0; truy xuất, bộ lọc và điểm cuối vẫn tính lại.
 
 `method ∈ {tfidf, dense, hybrid_ce, hybrid_ce_llm, hybrid_ce_llm_api, all}`. Với `all`, kết quả `GET /screenings/{run_id}` có `{"runs": {"tfidf": run_id_a, ...}}`.
 
-`GET /screenings` → `200 {"items": [{"run_id", "jd_id", "jd_version", "jd_title", "method", "N", "k", "result_count", "started_at", "duration_s", "filters"}], "total"}`: chỉ lượt đã xong, mới nhất trước, `limit` tối đa 200. Lượt `all` là một dòng (`result_count` bằng 0); bốn lượt con không liệt kê riêng.
+`GET /screenings` → `200 {"items": [{"run_id", "jd_id", "jd_version", "jd_title", "method", "N", "k", "result_count", "started_at", "duration_s", "filters", "selected_cvs"}], "total"}`: chỉ lượt đã xong, mới nhất trước, `limit` tối đa 200. Lượt `all` là một dòng (`result_count` bằng 0); bốn lượt con không liệt kê riêng.
 
 `GET /screenings/{run_id}` → `200`
 
@@ -164,7 +166,7 @@ Gọi đồng bộ model local (có thể lâu hơn 10 giây, đặt timeout ph�
 
 `GET /screenings/{run_id}/export?detail=candidates|requirements` → `200 text/csv; charset=utf-8` (có BOM, `Content-Disposition: attachment`), gồm mọi ứng viên của lượt (`404 screening_not_found`). Mặc định `candidates`: `rank, cv_id, final_score, flags, matched_skills, missing_skills, summary`. `requirements`: `rank, cv_id, req_id, requirement, priority, weight, score, status, evidence, reason, flags`. Nhiều giá trị trong một ô nối bằng `;` (`evidence` bằng ` | `). `summary` trống nếu chưa gọi endpoint tóm tắt cho CV đó. Ô bắt đầu bằng `=`, `+`, `-`, `@`, tab hoặc xuống dòng được thêm dấu `'` ở đầu.
 
-Lỗi: `jd_not_found`, `screening_not_found`, `candidate_not_found` (404); `jd_not_locked`, `no_indexed_cvs` (409); `api_mode_not_allowed` (403); `no_requirements`, `invalid_parameters`, `validation_error` (422); `llm_unavailable` (method có LLM), `embedding_unavailable`, `reranker_unavailable`, `index_unavailable`, `jobs_unavailable` (503); Lỗi xảy ra trong job chỉ hiện là `status=failed`, `error=job_failed`.
+Lỗi: `jd_not_found`, `screening_not_found`, `candidate_not_found` (404); `jd_not_locked`, `no_indexed_cvs`, `selected_cv_unavailable` (409); `api_mode_not_allowed` (403); `no_requirements`, `invalid_parameters`, `too_many_selected`, `validation_error` (422); `llm_unavailable` (method có LLM), `embedding_unavailable`, `reranker_unavailable`, `index_unavailable`, `jobs_unavailable` (503); Lỗi xảy ra trong job chỉ hiện là `status=failed`, `error=job_failed`.
 
 ## 6. Hỏi đáp — UC08
 

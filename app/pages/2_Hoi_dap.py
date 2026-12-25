@@ -9,6 +9,7 @@ import streamlit as st
 from admin.export import export_matches
 from app import client
 from app.client import APIClientError
+from app.components import run
 from app.components.candidate import highlight_html
 from app.components.common import guard, md, page_header, show_error
 
@@ -129,6 +130,18 @@ def _selection(turn: int, chosen: Sequence[Mapping[str, Any]]) -> None:
             icon=":material/download:",
             key=f"qa_export_{turn}",
         )
+        too_many = len(chosen) > run.MAX_CHOSEN
+        if st.button(
+            "Sàng lọc các CV đã chọn",
+            icon=":material/filter_list:",
+            key=f"qa_screen_{turn}",
+            disabled=too_many,
+            help="Chọn một JD rồi xếp hạng riêng các CV này.",
+        ):
+            run.choose_cvs([str(match.get("cv_id")) for match in chosen])
+            st.switch_page("pages/1_Sang_loc.py")
+        if too_many:
+            st.caption(f"Mỗi lượt sàng lọc tối đa {run.MAX_CHOSEN} CV đã chọn.")
         by_id = {str(match.get("cv_id")): match for match in chosen}
         cv_id = st.selectbox("Mở CV đã ẩn danh", list(by_id), key=f"qa_view_{turn}")
         if cv_id in by_id:

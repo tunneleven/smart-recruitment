@@ -62,6 +62,8 @@ def run_screening(jd_id: str, jd_version: int, method: Method, N: int = 20, k: i
 
 ### F5.9 — Chọn phương pháp (P1)
 - Như bảng §2. **AC:** AC5.9.1 `method=all` trả 4 danh sách, mỗi danh sách có `method` đúng. AC5.9.2 `hybrid_ce_llm_api` trên CV `source=upload` → lỗi `api_mode_not_allowed` (NFR-2).
+- **CV được chọn trước:** `POST /screenings` nhận `cv_ids` (từ trang Hỏi đáp) để chỉ xếp hạng các CV đó. Người dùng đã chọn thì mọi CV phải có kết quả: nhiều hơn N, hoặc nhiều hơn `TOP_N_LLM` khi phương pháp có LLM, thì báo `too_many_selected` thay vì cắt bớt; CV không còn trong kho thì báo `selected_cv_unavailable`. Lượt lưu `selected_cvs` (số CV được chọn). Điểm TF-IDF và điểm phủ RRF chuẩn hóa trên tập được chọn nên không so trực tiếp với lượt chạy cả kho.
+- **AC:** AC5.9.3 `cv_ids` có 2 CV → kết quả có đúng 2 CV đó. AC5.9.4 Chọn quá `TOP_N_LLM` CV với M-D → `too_many_selected`, không tạo job.
 
 ### F5.10 — Cache kết quả (P2)
 - **Khóa:** `(cv_id, jd_id, jd_version, method, model_ids, prompt_version, stage)`; lưu điểm từng tầng và đầu ra LLM. Đổi prompt hoặc model → cache trượt.

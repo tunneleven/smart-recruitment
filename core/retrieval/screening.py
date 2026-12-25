@@ -117,6 +117,8 @@ class ScreeningSummary(BaseModel):
     started_at: datetime
     duration_s: float | None = None
     filters: dict[str, Any] = Field(default_factory=dict)
+    # Số CV được chọn trước khi chạy; None là xếp hạng cả kho.
+    selected_cvs: int | None = None
 
 
 class ScreeningPage(BaseModel):
@@ -151,6 +153,7 @@ class Prepared:
     jd_text: str
     requirements: tuple[JDRequirementInput, ...]
     cvs: tuple[_CV, ...]
+    selected_cvs: int | None = None
 
     @property
     def scoring(self) -> list[JDRequirementInput]:
@@ -245,7 +248,16 @@ def prepare_screening(
         for item in snapshot.requirements
     )
     prepared = Prepared(
-        jd_id, jd_version, method, N, k, filters, jd_text, requirements, tuple(cvs)
+        jd_id,
+        jd_version,
+        method,
+        N,
+        k,
+        filters,
+        jd_text,
+        requirements,
+        tuple(cvs),
+        selected_cvs=None if cv_ids is None else len(set(cv_ids)),
     )
     if not cvs:
         raise ScreeningError("no_indexed_cvs")
@@ -646,6 +658,7 @@ def _save(
             "tokens": {"in": outcome.tokens_in, "out": outcome.tokens_out},
             "stage_timings": outcome.timings,
             "filters": prepared.filters.model_dump(mode="json"),
+            "selected_cvs": prepared.selected_cvs,
             "params": _params(deps.settings),
             "runs": runs,
             **({"citations": outcome.citations} if outcome.citations else {}),
@@ -815,6 +828,7 @@ def list_screenings(
                     started_at=run.started_at,
                     duration_s=run.duration_s,
                     filters=(run.details or {}).get("filters") or {},
+                    selected_cvs=(run.details or {}).get("selected_cvs"),
                 )
                 for run, title, count in rows[offset : offset + limit]
             ],

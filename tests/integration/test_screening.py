@@ -498,3 +498,30 @@ def test_f5_8_list_shows_finished_runs_newest_first(api, env) -> None:
     assert (row["jd_id"], row["jd_version"], row["jd_title"]) == ("jd_1", 1, "Backend")
     assert row["result_count"] >= 1 and row["filters"]["min_total_years"] == 1.0
     assert "results" not in row and row["started_at"]
+
+
+@pytest.mark.parametrize("method", ["tfidf", "hybrid_ce", "hybrid_ce_llm"])
+def test_ac5_9_3_only_the_chosen_cvs_are_ranked(api, method: str) -> None:
+    chosen = [CV3, CV1]
+    job = _wait(api, _post(api, method=method, cv_ids=chosen).json()["job_id"])
+    run = api.client.get(f"/api/v1/screenings/{job['result_ref']}").json()
+    assert {row["cv_id"] for row in run["results"]} == set(chosen)
+    assert run["N"] == 2
+    (row,) = api.client.get("/api/v1/screenings").json()["items"]
+    assert (row["selected_cvs"], row["result_count"]) == (2, 2)
+
+
+def test_ac5_9_4_chosen_cvs_are_never_cut_silently(api, env) -> None:
+    def code(**extra: object) -> tuple[int, str]:
+        response = _post(api, **extra)
+        return response.status_code, response.json()["error"]["code"]
+
+    limit = env.deps.settings.top_n_llm
+    many = [f"cv_{number:08x}" for number in range(limit + 1)]
+    assert code(cv_ids=many, N=50) == (422, "too_many_selected")
+    assert code(cv_ids=many, N=50, method="all") == (422, "too_many_selected")
+    assert code(cv_ids=[CV1, CV2], N=1, method="tfidf") == (422, "too_many_selected")
+    gone = [CV1, "cv_ffffffff"]
+    assert code(cv_ids=gone, method="tfidf") == (409, "selected_cv_unavailable")
+    assert _post(api, cv_ids=[]).status_code == 422
+    assert api.client.get("/api/v1/screenings").json()["total"] == 0

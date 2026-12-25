@@ -201,7 +201,15 @@ def _create_jd(
     return _jd_record(jd_id)
 
 
-_RUN_KEYS = ("jd_id", "jd_version", "N", "k", "duration_s", "filters")
+_RUN_KEYS = (
+    "jd_id",
+    "jd_version",
+    "N",
+    "k",
+    "duration_s",
+    "filters",
+    "selected_cvs",
+)
 
 
 def _runs(params: Mapping[str, Any]) -> dict[str, Any]:
@@ -230,6 +238,9 @@ def _screen(body: dict[str, Any]) -> dict[str, Any]:
     if version < 1 or version not in jd["versions"]:
         raise _MockError(409, "jd_not_locked")
     cv_ids = [key for key, row in STATE.cvs.items() if row["status"] == "indexed"]
+    chosen = body.get("cv_ids")
+    if chosen is not None:
+        cv_ids = [key for key in cv_ids if key in chosen]
     if not cv_ids:
         raise _MockError(409, "no_indexed_cvs")
     number = STATE.next_id()
@@ -250,6 +261,7 @@ def _screen(body: dict[str, Any]) -> dict[str, Any]:
             "prompt_version": "rerank@1" if method == "hybrid_ce_llm" else None,
             "duration_s": 4.0,
             "filters": body.get("filters") or {},
+            "selected_cvs": None if chosen is None else len(chosen),
             "tokens": {"in": 0, "out": 0},
             "stage_timings": {},
             "results": [

@@ -19,6 +19,8 @@ def _run_label(row: Mapping[str, Any]) -> str:
     )
     if row["method"] != "all":
         label += f" · {row['result_count']} CV"
+    if row.get("selected_cvs"):
+        label += " đã chọn" if row["method"] != "all" else " · CV đã chọn"
     return f"{label} · {row['run_id']}"
 
 
@@ -28,6 +30,7 @@ def _open(row: Mapping[str, Any], skill_names: Mapping[str, str]) -> None:
             **{key: row[key] for key in ("run_id", "jd_id", "jd_version", "method")},
             "k": row["k"],
             "filters": describe_filters(row.get("filters") or {}, skill_names),
+            "selected_cvs": row.get("selected_cvs"),
         }
     )
     st.session_state.pop("history_choice", None)

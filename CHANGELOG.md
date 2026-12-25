@@ -104,3 +104,4 @@
 - F7 (đánh giá): Soạn `eval/qa_test_set.yaml` gồm 10 câu hỏi mới, không dùng để chỉnh hệ thống; đáp án do LLM soạn từ `anon_text`, chưa có người kiểm.
 - F2.6: Đọc được mốc thời gian viết dính sau dấu chấm câu; trước đó các vị trí cũ bị bỏ sót nên số năm ước lượng quá thấp (194 trên 592 CV của D1 tăng, không CV nào giảm).
 - F7.7: Trang Hỏi đáp cho tích chọn CV trong danh sách, mở CV đã ẩn danh với bằng chứng được tô sáng, và tải CSV các CV đã chọn.
+- F5.9, F7.7: Từ Hỏi đáp có thể chuyển các CV đã chọn sang Sàng lọc; `POST /screenings` nhận `cv_ids`, chấm đủ mọi CV được chọn hoặc báo lỗi, và lưu `selected_cvs`.

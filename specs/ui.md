@@ -19,7 +19,7 @@ Bố cục theo 5 bước của quy trình 5.1, dạng các khối mở/đóng:
 1. **Kho CV:** `st.file_uploader(accept_multiple_files=True, type=["pdf","docx"])` → `POST /cvs`; bảng trạng thái từng file (uploaded/indexed/needs_ocr/duplicate/failed) có màu và thông báo lỗi; nút xóa CV (F1.11).
 2. **JD:** chọn JD có sẵn hoặc tạo mới (dán văn bản/tải file) → `POST /jds`, `POST /jds/{id}/analyze`.
 3. **Yêu cầu:** `st.data_editor` với các cột `text, type, priority, weight (1–3), min_years, skill` (selectbox từ từ điển); dòng bị loại do nhạy cảm hiện riêng, nền vàng, kèm lý do; nút "Chốt yêu cầu" → `POST /jds/{id}/lock`, hiện `jd_version`.
-4. **Chạy:** chọn phương pháp (M-A, M-B, M-C, M-D, Tất cả), N (10–50), k (5–N) → `POST /screenings`.
+4. **Chạy:** chọn phương pháp (M-A, M-B, M-C, M-D, Tất cả), N (10–50), k (5–N) → `POST /screenings`. Có CV được chọn từ Hỏi đáp thì đầu trang nêu rõ, ẩn N, k và bộ lọc, chấm và hiện đủ các CV đó; có nút bỏ chọn.
 5. **Kết quả:** bảng top k: hạng, `cv_id`, điểm (thanh 0–1), cờ (biểu tượng + tooltip: thiếu yêu cầu bắt buộc, trích dẫn không xác minh, trích xuất fallback, LLM lỗi), kỹ năng khớp/thiếu dạng chip, 👍/👎 (F10.4). Khi chọn "Tất cả": 4 cột cạnh nhau, mỗi cột một phương pháp. Nút xuất CSV (F10.5).
    - **Chi tiết ứng viên (UC07):** bảng yêu cầu F6.1 (điểm, trạng thái màu: met xanh, mostly_met xanh nhạt, partial vàng, missing xám), trích dẫn có thể bấm để cuộn tới chỗ tô sáng trong CV (F6.5), tóm tắt F6.4, kỹ năng khớp/qua quan hệ/thiếu.
    - **Mở lại kết quả đã lưu (F5.8):** khối riêng ngay trước bước 5, liệt kê lượt đã xong (mới nhất trước; lọc theo phương pháp hoặc JD đang chọn) → `GET /screenings`; mở một lượt thì hiện ở bước 5, không chạy lại model.
@@ -29,7 +29,7 @@ Bố cục theo 5 bước của quy trình 5.1, dạng các khối mở/đóng:
 
 - `st.chat_input`, lịch sử trong phiên. Câu trả lời hiển thị từng ý kèm nhãn nguồn `cv_id`; bấm nguồn mở đoạn chunk.
 - `status=refused` hiện khung thông báo trung tính; `not_found` hiện "Không tìm thấy ứng viên phù hợp trong dữ liệu."
-- Danh sách CV khớp (F7.7) cho tích chọn nhiều dòng. Các CV đã chọn: mở từng CV đã ẩn danh, bằng chứng được tô sáng; tải CSV (`cv_id`, `verdict`, `total_years`, `evidence`). Chọn là việc của người dùng; hệ thống không tự chọn.
+- Danh sách CV khớp (F7.7) cho tích chọn nhiều dòng. Các CV đã chọn: mở từng CV đã ẩn danh, bằng chứng được tô sáng; tải CSV (`cv_id`, `verdict`, `total_years`, `evidence`); "Sàng lọc các CV đã chọn" (tối đa 50) chuyển sang trang Sàng lọc và chỉ xếp hạng các CV đó. Chọn là việc của người dùng; hệ thống không tự chọn.
 - Gợi ý 3 câu hỏi mẫu khi trang trống.
 
 ## 4. Trang Gán nhãn (`3_Gan_nhan.py`) — UC09, UC10

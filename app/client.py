@@ -85,6 +85,10 @@ ERROR_MESSAGES: dict[str, str] = {
     # Sàng lọc
     "jd_not_locked": "JD chưa chốt yêu cầu. Hãy chốt ở bước 3.",
     "no_indexed_cvs": "Chưa có CV nào lập chỉ mục xong. Hãy tải CV ở bước 1.",
+    "too_many_selected": "Phương pháp này không chấm hết được số CV đã chọn (M-D và "
+    "“Tất cả” chỉ đọc một số CV nhất định). Hãy dùng M-A, M-B, M-C hoặc chọn ít CV hơn.",
+    "selected_cv_unavailable": "Có CV đã chọn không còn trong kho. Hãy bỏ chọn rồi "
+    "chọn lại ở Hỏi đáp CV.",
     "api_mode_not_allowed": "Chế độ gọi API ngoài không được phép cho CV này.",
     "llm_unavailable": "Mô hình ngôn ngữ chưa sẵn sàng. Hãy chọn phương pháp không "
     "dùng LLM (M-A, M-B, M-C).",

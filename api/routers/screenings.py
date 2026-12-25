@@ -19,6 +19,7 @@ from api.routers.system import (
     get_reranker,
     get_settings,
 )
+from core.config import Settings
 from core.db.models import CandidateCV
 from core.db.session import SessionFactories
 from core.explain.compare import CompareError, compare_candidates
@@ -53,6 +54,14 @@ _ERRORS = {
     "reranker_unavailable": (503, "Model cross-encoder không sẵn sàng."),
     "index_unavailable": (503, "Chỉ mục CV không sẵn sàng."),
     "invalid_parameters": (422, "Cần 1 ≤ k ≤ N và N trong giới hạn cho phép."),
+    "too_many_selected": (
+        422,
+        "Phương pháp này không chấm hết được số CV đã chọn; hãy chọn ít hơn.",
+    ),
+    "selected_cv_unavailable": (
+        409,
+        "Có CV đã chọn không còn trong kho; hãy chọn lại.",
+    ),
 }
 
 
@@ -74,6 +83,7 @@ class ScreeningRequest(BaseModel):
     N: int | None = None
     k: int | None = None
     filters: Filters | None = None
+    cv_ids: list[str] | None = Field(default=None, min_length=1)
 
 
 class FeedbackRequest(BaseModel):
@@ -126,6 +136,17 @@ def _check_models(request: Request, deps: ScreeningDeps, method: str) -> None:
         raise ScreeningError("embedding_unavailable")
 
 
+def _check_selected(
+    payload: ScreeningRequest, chosen: set[str], settings: Settings
+) -> None:
+    """F5.9 — Người dùng đã chọn thì mọi CV phải được chấm, không cắt lặng lẽ."""
+    limit = settings.screening_max_n if payload.N is None else payload.N
+    if payload.method == "all" or payload.method.startswith("hybrid_ce_llm"):
+        limit = min(limit, settings.top_n_llm)
+    if len(chosen) > limit:
+        raise ScreeningError("too_many_selected")
+
+
 @router.post("", status_code=202)
 def create_screening(
     payload: ScreeningRequest,
@@ -134,17 +155,23 @@ def create_screening(
     jobs: Annotated[Jobs, Depends(get_jobs)],
 ) -> dict[str, str]:
     """F5.1–F5.9 — Kiểm đầu vào rồi chạy nền; `result_ref` của job là run_id."""
+    chosen = None if payload.cv_ids is None else set(payload.cv_ids)
     try:
+        if chosen is not None:
+            _check_selected(payload, chosen, deps.settings)
         _check_models(request, deps, payload.method)
         prepared = prepare_screening(
             payload.jd_id,
             payload.jd_version,
             payload.method,
-            payload.N,
+            len(chosen) if chosen and payload.N is None else payload.N,
             payload.k,
             payload.filters,
+            None if chosen is None else sorted(chosen),
             deps=deps,
         )
+        if chosen and payload.filters is None and len(prepared.cvs) < len(chosen):
+            raise ScreeningError("selected_cv_unavailable")
     except ScreeningError as error:
         raise _translate(error) from None
 
