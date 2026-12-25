@@ -1,7 +1,9 @@
 // Nhãn tiếng Anh và các hàm thuần, không đụng tới DOM hay API.
 export const STEPS = ['CV library', 'Job description (JD)', 'Requirements', 'Run screening', 'Results'];
 export const CV_STATUS = { uploaded: 'Uploaded, waiting', indexed: 'Indexed', needs_ocr: 'Needs OCR', duplicate: 'Duplicate', failed: 'Processing failed', rejected: 'Rejected' };
-export const CV_FLAGS = { extraction_fallback: 'Fallback extraction', anonymization_degraded: 'Rule-only anonymization' };
+export const CV_FLAGS = { anonymization_degraded: 'Rule-only anonymization' };
+/** Cờ về cách trích xuất: vẫn lưu trong dữ liệu nhưng không hiện ở kho CV. */
+export const QUIET_FLAGS = ['extraction_failed', 'extraction_fallback'];
 export const OCR = 'Scanned CV, not read yet. Upload a text PDF or DOCX, or read it with OCR if the server supports it.';
 export const TYPES = { skill: 'Skill', experience: 'Experience', education: 'Education', language: 'Language', certification: 'Certification', other: 'Other' };
 export const PRI = { must: 'Required', nice: 'Preferred' };

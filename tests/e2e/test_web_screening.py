@@ -218,6 +218,11 @@ def big(request: Any, browser: Any) -> Iterator[Any]:
     chosen = [data.CV01, data.CV02, data.CV03, data.CV04]
     for cv_id in chosen + [f"cv_{index:08x}" for index in range(300)]:
         backend.STATE.cvs[cv_id] = data.cv_row(cv_id, "indexed", anon_text=text)
+        backend.STATE.cvs[cv_id]["flags"] = [
+            "extraction_failed",
+            "extraction_fallback",
+            "anonymization_degraded",
+        ]
     jd = backend.STATE.jds["jd_1"]
     base = {**data.requirements()[0], "skill_id": None}
     jd["versions"] = {
@@ -277,6 +282,8 @@ def big(request: Any, browser: Any) -> Iterator[Any]:
 def test_web_long_lists_strange_text_and_lost_connection(big: Any) -> None:
     page = big
     page.locator(".lib tbody tr").nth(99).wait_for()
+    notes = set(page.locator(".lib td.notes").all_inner_texts())
+    assert notes == {"Rule-only anonymization"}  # không hiện cờ về cách trích xuất
     assert page.locator("#sample").is_visible()  # luôn nói rõ là dữ liệu mẫu
     assert page.locator(".lib tbody tr").count() == 100
     page.click("#morecv")

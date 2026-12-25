@@ -1,7 +1,7 @@
 // UC01–UC07, UC15 — Trang Sàng lọc: năm bước từ kho CV tới kết quả.
 import { api, ApiError, message, POLL_MS } from './api.js';
 import { $, dialog, download, load, problem, toast } from './shell.js';
-import { clip, CONTACT, CV_FLAGS, CV_STATUS, date, esc, EXCLUDED, FLAGS, fmt, highlight, isScored, LANG, listed, many, met, METHODS, num, OCR, PRI, quotes, RELATIONS, STATUS, STEPS, TYPES } from './text.js';
+import { clip, CONTACT, CV_FLAGS, CV_STATUS, date, esc, EXCLUDED, FLAGS, fmt, highlight, isScored, LANG, listed, many, met, METHODS, num, OCR, PRI, QUIET_FLAGS, quotes, RELATIONS, STATUS, STEPS, TYPES } from './text.js';
 
 const LLM = 'hybrid_ce_llm', PAGE = 100, MAX_CHOSEN = 50, KEEP = 'screening', MAX_RANK = 200;
 const S = {
@@ -82,7 +82,7 @@ function go(step) { S.step = step; S.msg = null; remember(); draw(); }
 const tag = s => `<span class="tag t-${esc(s)}">${esc(CV_STATUS[s] || s || 'Deleted')}</span>`;
 function vCV() {
   const list = S.cvs || [], shown = list.filter(c => !S.cvFilter || c.status === S.cvFilter), count = s => list.filter(c => c.status === s).length;
-  const note = c => [c.error ? message(c.error) : c.status === 'needs_ocr' ? OCR : '', c.ocr ? 'Read from a scan by OCR.' : '', c.duplicate_of ? `Duplicate of ${c.duplicate_of}` : '', ...(c.flags || []).map(f => CV_FLAGS[f] || f)].filter(Boolean).join(' ');
+  const note = c => [c.error ? message(c.error) : c.status === 'needs_ocr' ? OCR : '', c.ocr ? 'Read from a scan by OCR.' : '', c.duplicate_of ? `Duplicate of ${c.duplicate_of}` : '', ...(c.flags || []).filter(f => !QUIET_FLAGS.includes(f)).map(f => CV_FLAGS[f] || f)].filter(Boolean).join(' ');
   const drop = `<div class="drop" id="drop"><input type="file" id="files" class="vh" multiple accept=".pdf,.docx"${S.uploading || S.ingest ? ' disabled' : ''}><label for="files" class="btn pick">Choose CVs</label><span>${S.uploading ? 'Uploading…' : 'or drop files here'}</span><span class="mute small">PDF or DOCX, up to ${S.limits.mb} MB per file, ${S.limits.files} files at a time.</span></div>`;
   const upload = S.upload ? `<div><h2>Latest upload</h2><p class="mute small">Numbered in the order you chose them. Original file names are not stored.</p><div class="tw" style="margin-top:8px"><table><thead><tr><th>File</th><th>CV ID</th><th>Status</th><th>Notes</th></tr></thead><tbody>${S.upload.map(u => { const c = list.find(x => x.cv_id === u.cv_id); return `<tr><td>${esc(u.filename)}</td><td>${esc(u.cv_id || '—')}</td><td>${tag(c ? c.status : u.status)}</td><td class="notes">${esc(u.error ? message(u.error) : c ? note(c) : '')}</td></tr>`; }).join('')}</tbody></table></div></div>` : '';
   const stalled = S.ingest && S.ingest.stalled ? `<p class="note">${esc(S.ingest.stalled)} <button class="link" data-act="resume" data-v="ingest">Keep watching</button></p>` : '';
