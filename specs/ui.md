@@ -1,4 +1,4 @@
-# Spec UI — Giao diện Streamlit
+# Spec UI — Giao diện HTML và Streamlit
 
 - **Use case:** UC01–UC15 (phần hiển thị)
 - **Phụ trách:** Cảnh
@@ -6,7 +6,7 @@
 
 ## 1. Nguyên tắc
 
-- 4 trang chính theo thiết kế: Sàng lọc, Hỏi đáp CV, Gán nhãn, Đánh giá; thêm trang Quản trị (từ điển, cấu hình) gom trong sidebar.
+- Trang HTML (`app/web/`): Trang chủ, Sàng lọc, Hỏi đáp CV. Trang Streamlit: Sàng lọc, Hỏi đáp CV, Gán nhãn, Đánh giá, Quản trị.
 - Dòng cố định ở đầu trang Sàng lọc và Hỏi đáp: **"Kết quả chỉ để tham khảo, quyết định thuộc về nhà tuyển dụng."**
 - Chỉ hiển thị `anon_text`. Nút "Xem thông tin liên hệ" (gọi `deanonymize`) chỉ có ở trang chi tiết ứng viên, có xác nhận và ghi log.
 - Việc chạy lâu (ingestion, sàng lọc M-D, thí nghiệm) gọi endpoint tạo job rồi poll `/jobs/{job_id}` mỗi 2 giây, hiện thanh tiến độ.
@@ -44,7 +44,7 @@ Bản HTML, CSS, JS không cần bước build, do API phục vụ tại `/sang-
 - Tải lại trang vẫn giữ JD, lượt đang chạy và kết quả đang xem (`sessionStorage` chỉ chứa mã, không chứa nội dung CV).
 - Trang không tải gì từ bên ngoài. Menu dẫn tới các trang Streamlit ở cổng 8501.
 - Xem thử không cần AI: `python -m app.mock.server` rồi mở `http://127.0.0.1:8600/sang-loc/`.
-- TODO(spec): nhóm cần chốt có thay hẳn trang Streamlit bằng bản này không; khi đó sửa `docs/ARCHITECTURE.md` và nút chuyển từ Hỏi đáp.
+- **Đã chốt:** hai bản cùng chạy trên một API; Gán nhãn, Đánh giá, Quản trị dùng Streamlit.
 
 ## 3. Trang Hỏi đáp CV (`2_Hoi_dap.py`) — UC08
 

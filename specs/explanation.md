@@ -30,7 +30,7 @@ Cho recruiter thấy vì sao một CV có điểm đó, bằng các trích dẫn
 
 ### F6.3 — Kỹ năng khớp và thiếu (P1)
 - **Đầu vào:** `ExtractedCV.skills[].skill_id`, các yêu cầu `type=skill`.
-- **Đầu ra:** `matched_skills` (skill_id có trong CV), `related_matches` (`[{required, found, relation}]` qua F3.3, nếu P2 đã làm), `missing_skills`.
+- **Đầu ra:** `matched_skills` (skill_id có trong CV), `related_matches` (`[{required, found, relation}]` qua F3.3), `missing_skills`.
 - **Lưu ý:** đây là so khớp theo từ điển, độc lập với điểm LLM; hai bên có thể khác nhau (ví dụ LLM chấm 1 cho Vue thay React). Hiển thị cả hai, không ép trùng.
 - **AC:** AC6.3.1 CV có `react, nodejs`, JD yêu cầu `react, kubernetes` → matched `[react]`, missing `[kubernetes]`. AC6.3.2 JD yêu cầu `python`, CV có `django` → `related_matches` chứa `{python, django, child}`.
 
@@ -47,6 +47,6 @@ Cho recruiter thấy vì sao một CV có điểm đó, bằng các trích dẫn
 - **Đầu vào:** 2–3 `cv_id` trong cùng `run_id`. **Đầu ra:** bảng hàng = yêu cầu, cột = ứng viên, ô = điểm + trạng thái + một trích dẫn ngắn.
 - **AC:** AC6.6.1 Chọn 4 CV → lỗi `too_many_candidates`. AC6.6.2 CV khác `run_id` → lỗi.
 
-## EXT-NLI — Mở rộng tùy chọn (chưa có trong tài liệu thiết kế)
+## EXT-NLI — Hướng phát triển
 
-Kiểm tra câu `reason` có được trích dẫn ủng hộ không bằng mô hình NLI đa ngôn ngữ (ví dụ một mô hình XNLI); `entailment < 0,5` → cờ `weak_reason`. Chỉ làm sau P1, P2; báo cáo tỷ lệ `weak_reason` như chỉ số phụ.
+Kiểm tra câu `reason` có được trích dẫn ủng hộ không bằng mô hình NLI đa ngôn ngữ (ví dụ một mô hình XNLI); `entailment < 0,5` → cờ `weak_reason`. 

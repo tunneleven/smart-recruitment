@@ -1,6 +1,6 @@
 # Spec M9 — Đánh giá và kiểm tra thiên lệch (Evaluation)
 
-- **Chức năng:** F9.1–F9.9
+- **Chức năng:** F9.1–F9.6, F9.8
 - **Use case:** UC13, UC14
 - **Phụ trách:** agent; phần chấm giải thích và phân loại lỗi dùng giám khảo LLM (không có bước chấm tay, quyết định ngày 23/12/2026)
 - **Thư mục code:** `eval/`
@@ -17,7 +17,6 @@ python -m eval.run --config eval/configs/m_d.yaml --split val       # F9.1
 python -m eval.report --runs run_a run_b run_c run_d --out reports/  # F9.2–F9.4, F9.6
 python -m eval.bias --config eval/configs/m_d.yaml --split test      # F9.5
 python -m eval.errors --run run_d --top 20                           # F9.8
-python -m eval.ablation --config eval/configs/m_d.yaml --split val   # F9.9
 ```
 
 ## 3. Chức năng
@@ -30,12 +29,12 @@ python -m eval.ablation --config eval/configs/m_d.yaml --split val   # F9.9
 
 ### F9.2 — Chỉ số xếp hạng (P1)
 - **Định nghĩa** (theo JD rồi lấy trung bình):
-  - `P@k` = số CV có nhãn ≥ 2 trong top k / k (k = 5, 10). JD có ít hơn k CV có nhãn: chia cho k và ghi chú, đồng thời báo `R-Precision`.
-  - `nDCG@10` với gain = nhãn (0–3), DCG = Σ gain / log2(rank+1).
+  - `P@k` = số CV có nhãn ≥ 2 (Good Fit) trong top k / k (k = 5, 10). JD có ít hơn k CV có nhãn: chia cho k và ghi chú, đồng thời báo `R-Precision`.
+  - `nDCG@10` với gain = nhãn (D1: 0, 1, 2), DCG = Σ gain / log2(rank+1).
   - `MRR` = 1/hạng của CV đầu tiên có nhãn ≥ 2 (0 nếu không có).
   - `Recall@N` (chỉ M-C, M-D, trên kho đầy đủ, không giới hạn `cv_ids`) = tỷ lệ CV nhãn ≥ 2 lọt top N trước rerank.
   - Cặp chưa có nhãn được coi là 0, ghi rõ trong báo cáo.
-- **Thư viện:** ranx hoặc tự viết; nếu tự viết, phải có test so với ranx trên dữ liệu đồ chơi.
+- **Thư viện:** tự viết (`eval/metrics.py`), có test so với ranx.
 - **AC:**
   - AC9.2.1 Ví dụ tay: ranking nhãn `[3,0,2,1,0]` → P@5 = 0,4; MRR = 1; nDCG@5 = 0,9305 (gain tuyến tính, DCG = 4,4307, IDCG = 4,7619).
   - AC9.2.2 Kết quả tự viết khớp ranx (sai số < 1e-6).
@@ -58,18 +57,17 @@ python -m eval.ablation --config eval/configs/m_d.yaml --split val   # F9.9
 - Bootstrap theo JD (10.000 lần, seed) cho khoảng tin cậy 95% của từng chỉ số; so cặp M-C với M-D (và M-B với M-C) bằng paired bootstrap hoặc paired t-test trên chỉ số theo JD; báo p-value, không nói "tốt hơn có ý nghĩa" khi p ≥ 0,05.
 - **AC:** AC9.6.1 Hai phương pháp giống hệt → p-value ≈ 1, khoảng chênh lệch chứa 0.
 
-### F9.7 — Đánh giá trích xuất (P2)
-- 50 CV có nhãn kỹ năng chuẩn (`data/labels/skills_gold.jsonl`: 25 từ đặc tả bộ sinh, 25 do giám khảo LLM); P/R/F1 micro và macro sau chuẩn hóa; tách theo ngôn ngữ và theo nguồn nhãn; so LLM với rule fallback.
-- **AC:** AC9.7.1 Hai tập giống nhau → F1 = 1.
-
 ### F9.8 — Phân tích lỗi (P1)
 - Xuất 20 cặp sai lớn nhất (|hạng hệ thống − hạng lý tưởng| lớn nhất, hoặc nhãn 3 nằm ngoài top 10, nhãn 0 trong top 5), kèm phản hồi recruiter (F10.4) nếu có; cột `cause` do giám khảo LLM điền bằng `prompts/error_cause_v1.md` (A và B độc lập, C phân xử), giá trị: `text_extraction`, `synonym`, `retrieval_miss`, `llm_misjudge`, `label_error`, `other`; lưu kèm `model`, `prompt_version`.
 - **AC:** AC9.8.1 File có đúng 20 dòng (hoặc ít hơn nếu không đủ) và các cột quy định.
 
-### F9.9 — Ablation (P3)
-- Trên val, M-D bỏ từng thành phần: BM25 (trọng số 0), HyDE, từ điển kỹ năng (bỏ alias trong query), xác minh trích dẫn (giữ evidence chưa xác minh). Bảng chênh lệch so với M-D đầy đủ.
-- **AC:** AC9.9.1 Bảng có 5 dòng (đầy đủ + 4 biến thể).
-
 ## 4. Đầu ra báo cáo
 
-`reports/<ngày eval-final>/comparison.md` (`<ngày eval-final>` là ngày gắn tag `eval-final`, ghi trong `eval/FINAL_CONFIGS.md`; mở đầu bằng đoạn cảnh báo vòng lặp ở `docs/EVALUATION.md` §7, một bảng cho mỗi bộ dữ liệu, bảng D4 ghi rõ "nhãn do LLM chấm", kèm bảng độ tin cậy giám khảo) và `.csv` với các cột: Phương pháp, P@5, P@10, nDCG@10, MRR, Recall@N, Faithfulness, Δrank, Giây/CV, Token/CV, Chi phí/CV — mỗi ô dạng `giá trị [CI95 thấp, cao]`. Không chép số bằng tay vào báo cáo; luôn sinh từ script.
+`eval.report` sinh `comparison.md`, `comparison.csv` và `cost.csv` từ các run đã lưu, mỗi ô dạng `giá trị [CI95 thấp, cao]`, mở đầu bằng đoạn cảnh báo ở `docs/EVALUATION.md` §7. Kết quả bàn giao: `reports/final/` (bốn phương pháp trên tập validation của D1).
+
+## 5. Đã chốt khi triển khai
+
+- F9.5: dòng đầu là `[NAME]` thì thay dòng đó, không có thì chèn dòng tên; đại từ giữ nguyên. Kết quả ghi vào `bias.json`, `bias.csv`, `bias.md`.
+- F9.6: so sáu cặp phương pháp bằng paired bootstrap 10.000 lần.
+- F9.8: hạng lý tưởng là một khoảng khi nhiều CV cùng nhãn; tính độ lệch tới đầu gần nhất. Kết quả ghi vào `errors.csv`.
+- F9.3: thời gian mỗi CV của M-D tính trên các cặp thực sự gọi model, không tính cặp lấy từ cache.

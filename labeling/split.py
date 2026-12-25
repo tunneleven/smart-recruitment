@@ -218,7 +218,7 @@ def _split_d1(
     # mỗi thành phần. Thử sáu thứ tự tập với hạn ngạch gần mục tiêu nhất và
     # hạn ngạch của baseline, gán lại CV theo đa số và chọn ít cạnh bị cắt nhất
     # trong các phương án đã thử. Không bảo đảm lát cắt tối ưu toàn cục.
-    # TODO(spec): Xác nhận có cần thay heuristic bằng tối ưu lát cắt chính xác không.
+    # Đã chốt (docs/DECISIONS.md): dùng heuristic này.
     jds = [jd for component in components for jd in component]
     baseline_counts = Counter(baseline.jd.values())
     baseline_sizes = tuple(baseline_counts[split] for split in _SPLITS)

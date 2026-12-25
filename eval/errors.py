@@ -68,7 +68,7 @@ def top_errors(
 ) -> list[dict[str, str]]:
     """F9.8 — Nhãn 3 ngoài top 10 và nhãn 0 trong top 5 trước, rồi theo độ lệch hạng.
 
-    TODO(spec): nhiều CV cùng nhãn nên hạng lý tưởng là một khoảng; độ lệch tính
+    Đã chốt (docs/DECISIONS.md): nhiều CV cùng nhãn nên hạng lý tưởng là một khoảng; độ lệch tính
     tới đầu gần nhất của khoảng đó. CV không có trong ranking (bị cắt ở top N)
     nhận hạng ngay sau dòng cuối.
     """

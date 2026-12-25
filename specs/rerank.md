@@ -23,7 +23,7 @@ Chấm chính xác hơn trên top N: cross-encoder đọc cặp (yêu cầu, đo
 
 ### F5.7 — Rerank bằng LLM theo rubric (P1)
 - **Đầu vào:** mỗi CV trong top `TOP_N_LLM`: danh sách yêu cầu (bỏ yêu cầu có `excluded_reason`) `{req_id, text, priority, min_years}` và các chunk liên quan (top 3 mỗi yêu cầu, gộp và bỏ trùng; nếu `anon_text` ≤ 1.500 token thì gửi toàn bộ CV dưới dạng các chunk của nó).
-- **Prompt:** `P-RERANK` (`prompts/rerank_v1.md`): pointwise theo CV, một lượt gọi chấm mọi yêu cầu; nhiệt độ 0; JSON mode theo `schemas/rerank_llm_output.schema.json`; retry như F2.2; few-shot 2 ví dụ lấy từ tập train (một CV đạt, một CV thiếu), không từ val/test.
+- **Prompt:** `P-RERANK` (`prompts/rerank_v1.md`): pointwise theo CV, một lượt gọi chấm mọi yêu cầu; nhiệt độ 0; JSON mode theo `schemas/rerank_llm_output.schema.json`; retry như F2.2; không kèm ví dụ few-shot (nếu thêm thì chỉ lấy từ tập train).
 - **Đầu ra:** `RequirementScore[]` `{req_id, score 0–3, status, evidence[{chunk_id, quote}], reason}`.
 - **Kiểm tra sau LLM:** mọi `req_id` gửi đi phải có trong đầu ra (thiếu → coi như `score=0, status=missing, reason="LLM không chấm"`, cờ `llm_incomplete`); `req_id` lạ bị bỏ; `score` và `status` phải khớp (3=met, 2=mostly_met, 1=partial, 0=missing), lệch thì lấy `score`; `score > 0` mà không có evidence → hạ về 0, cờ `unverified_evidence`.
 - **Lỗi:** LLM lỗi hẳn với một CV → CV giữ `stage_scores.llm=null`, cờ `llm_failed`, xếp sau mọi CV có điểm LLM theo `ce(c)`; không làm hỏng lượt.
@@ -46,3 +46,10 @@ Chấm chính xác hơn trên top N: cross-encoder đọc cặp (yêu cầu, đo
   - AC5.8.3 Hai yêu cầu must thiếu → nhân 0,7 hai lần.
   - AC5.8.4 CV có `final=0` vẫn xuất hiện trong kết quả với `rank` của nó.
   - AC5.8.5 Đầu ra validate được với `schemas/match_result.schema.json`.
+
+## 3. Đã chốt khi triển khai
+
+- Cross-encoder chạy qua llama-server (`RERANK_URL`); M-D dùng `qwen3:4b` với `rerank@1`, một lượt mỗi CV (`LLM_RERANK_PERMUTATIONS=1`).
+- CV dài không có chunk nào được truy xuất thì gửi phần đầu CV trong giới hạn `LLM_RERANK_MAX_CV_TOKENS`.
+- Khi chấm nhiều lượt, điểm trung bình lẻ được làm tròn .5 lên.
+- `stage_scores.llm` là điểm trước khi phạt; `final_score` là điểm sau khi phạt.

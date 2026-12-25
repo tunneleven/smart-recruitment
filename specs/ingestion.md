@@ -131,7 +131,7 @@ Xem `specs/anonymization.md`.
 - IT-M1-3 (AC10.3.2): sau IT-M1-1, đọc toàn bộ log JSON lines; không dòng nào chứa giá trị trong `expected/pii_values.json`. Test này khác IT-M1-2: IT-M1-2 kiểm prompt, IT-M1-3 kiểm log.
 - IT-M1-2: kiểm tra NFR-1 — fake LLM ghi lại mọi prompt; không prompt nào chứa email, SĐT hay tên thật trong fixture.
 
-## EXT-OCR — Mở rộng tùy chọn: OCR cho CV ảnh (chưa có trong tài liệu thiết kế)
+## EXT-OCR — Hướng phát triển: OCR cho CV ảnh
 
 Tài liệu thiết kế để OCR ngoài phạm vi. Phần này chỉ làm khi mọi P1 đã xong, ưu tiên ngang P3, và cần trưởng nhóm đồng ý.
 

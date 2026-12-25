@@ -78,6 +78,7 @@ def extract_cv(cv_id: str, anon_text: str, sections: list[Section]) -> Extractio
   - AC2.6.3 CV không chia được mục: đọc mốc thời gian trên toàn văn, kể cả chữ dính ("Experience09/2011to07/2015", "drills.11/2001to03/2011"), bỏ khoảng có dấu hiệu đi học và khoảng dài hơn 45 năm. Nếu phần đầu CV tự nêu số năm kinh nghiệm thì lấy số lớn hơn. Không có thông tin → `null`.
   - AC2.6.2 Kết quả vẫn qua validate schema (trường thiếu để mảng rỗng).
 
-## 4. Đánh giá module (F9.7)
+## 4. Đã chốt khi triển khai
 
-50 CV có nhãn kỹ năng chuẩn (25 từ đặc tả bộ sinh, 25 do giám khảo LLM, xem `docs/LABELING.md` §7); tính Precision/Recall/F1 sau chuẩn hóa cho LLM và cho rule fallback. Xem `docs/EVALUATION.md` §4.
+- CV tải lên qua ứng dụng: LLM `extract_cv@3`, lỗi thì dùng bộ luật F2.6. 592 CV của D1: dùng bộ luật F2.6.
+- Vị trí chỉ có một mốc thời gian không tính vào `total_years`.

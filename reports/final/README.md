@@ -9,7 +9,7 @@ Phạm vi đề tài là những gì mô tả dưới đây. Báo cáo viết v�
 - Môn: Phát triển hệ thống thông minh. Nhóm 3: Nguyễn Ngọc Tú (trưởng nhóm), Lê Việt Hưng, Vũ Công Cảnh. Phân công: `docs/ROADMAP.md`, mục "Phân công".
 - Tên: Xây dựng hệ thống hỗ trợ tuyển dụng thông minh dựa trên kỹ thuật xử lý ngôn ngữ tự nhiên.
 - Hệ thống nhận một JD và nhiều CV (PDF có lớp chữ, DOCX), xếp hạng ứng viên kèm trích dẫn từ CV cho từng yêu cầu, và hỏi đáp trên kho CV. Người tuyển dụng ra quyết định; hệ thống không tự loại ứng viên.
-- Use case: UC01–UC15 trong `docs/PRD.md`; trang và test của từng use case: `reports/demo/use_cases.md`.
+- Phạm vi và quyết định đã chốt: `docs/DECISIONS.md`. Use case: UC01–UC15 trong `docs/PRD.md`; trang và test của từng use case: `reports/demo/use_cases.md`.
 
 ## 2. Công nghệ đã dùng
 
@@ -82,10 +82,10 @@ Cách làm: LLM tách câu hỏi thành điều kiện, quét toàn bộ 592 CV,
 
 Kịch bản 7 bước trên trình duyệt (`tests/e2e/test_demo_screens.py`) chạy đạt với `qwen3:4b`, `bge-m3`, `bge-reranker-v2-m3`, dùng 10 CV hư cấu và JD backend tiếng Việt:
 
-- 9 CV lập chỉ mục, 1 CV scan được nhận ra là cần OCR. LLM trích mỗi CV trung bình 12,9 giây.
-- Phân tích JD: 28 giây, 8 yêu cầu; câu "ưu tiên nam" bị loại khỏi chấm điểm.
-- M-D chấm 9 CV, 16–36 giây mỗi CV. Cả bốn phương pháp cùng chọn một CV ở hạng 1.
-- Cả kịch bản: 5 phút 14 giây, không tính thời gian tải và trích CV.
+- 9 CV lập chỉ mục, 1 CV scan được nhận ra là cần OCR. LLM trích mỗi CV trung bình khoảng 13 giây.
+- Phân tích JD: 30 giây, 8 yêu cầu; câu "ưu tiên nam" bị loại khỏi chấm điểm.
+- M-D chấm 9 CV, 16–39 giây mỗi CV. Cả bốn phương pháp cùng chọn một CV ở hạng 1.
+- Cả kịch bản: 7 phút 55 giây, gồm cả thời gian tải và trích 10 CV.
 - JD dài 24 yêu cầu: phân tích 67 giây, chấm 9 CV trong 541 giây, không lỗi.
 - Phân tích JD của D1: 66 JD, trung bình 42,4 giây mỗi JD.
 

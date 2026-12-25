@@ -1,6 +1,14 @@
 # TASKS — Danh sách task cho coding agent
 
-> **Phạm vi bàn giao (25/12/2026):** hệ thống đủ UC01–UC15 và đánh giá bốn phương pháp trên tập validation của D1. Số liệu chính thức: `reports/final/README.md`. Các task còn `[ ]` là hướng phát triển.
+> **Nhật ký task.** Phạm vi và quyết định đã chốt: `docs/DECISIONS.md`. Số liệu: `reports/final/README.md`.
+
+Task chốt lại theo phạm vi bàn giao:
+
+| Task | Kết quả bàn giao |
+|---|---|
+| T55, T74 | M-A…M-D trên tập validation của D1, mỗi phương pháp một cấu hình; bảng, khoảng tin cậy và kiểm định ở `reports/final/` |
+| T66 | Dữ liệu demo, `demo_check.py`, test trang; kịch bản 7 bước chạy với model thật |
+| T26, T73, T80, D01–D05, Q01, V01, B06, B11, B13, B14 | Hướng phát triển |
 
 Mỗi task vừa một phiên làm việc của agent: một mục tiêu rõ, ít file, có lệnh kiểm tra chứng minh xong. Task xếp theo giai đoạn của `docs/ROADMAP.md`; trong một giai đoạn, làm theo thứ tự ID trừ khi phụ thuộc cho phép làm song song. Không phân theo người.
 

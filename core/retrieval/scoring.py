@@ -17,8 +17,7 @@ def apply_score(result: MatchResult, *, penalty: float = _PENALTY) -> MatchResul
     if any(row.score is None for row in rows):
         raise ValueError("Mọi yêu cầu phải có điểm trước khi tính điểm cuối")
     total = sum(3 * row.weight for row in rows)
-    # TODO(spec): fixture chỉ cho ví dụ không bị phạt nên chưa rõ stage_scores.llm
-    # là điểm trước hay sau phạt.
+    # Đã chốt (docs/DECISIONS.md): stage_scores.llm là điểm trước khi phạt.
     base = fsum(row.weight * (row.score or 0) for row in rows) / total if total else 0.0
     missing = [row.req_id for row in rows if row.priority == "must" and row.score == 0]
     flags: list[MatchFlag] = [

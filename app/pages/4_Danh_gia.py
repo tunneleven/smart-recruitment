@@ -13,12 +13,11 @@ from app.components.jobs import follow_job, pending_job, start_job
 
 # Chép nguyên văn từ docs/EVALUATION.md §7.
 CIRCULARITY_WARNING = (
-    "Nhãn của tập tiếng Việt D4, nhãn kỹ năng chuẩn, nhãn PII của CV giả lập và "
-    "phần chấm giải thích đều do LLM sinh ra (theo quyết định của nhóm ngày "
-    "23/12/2026, không có bước gán tay hay chấm tay). Vì hệ thống được đánh giá "
-    "cũng dùng LLM, kết quả trên các nhãn này có nguy cơ vòng lặp (circularity): "
-    "giám khảo và hệ thống có thể cùng thiên lệch. Bộ dữ liệu công khai tiếng Anh "
-    "với nhãn có sẵn (D1) là thước đo chính; số liệu trên D4 chỉ là bổ trợ."
+    "Nhãn xếp hạng của D1 là nhãn công khai có sẵn. Đáp án của bộ câu hỏi "
+    "Hỏi đáp do LLM soạn. Vì hệ thống được đánh giá cũng dùng LLM, số đo Hỏi đáp "
+    "có nguy cơ vòng lặp (circularity): model soạn đáp án và hệ thống có thể cùng "
+    "thiên lệch. Bảng so sánh bốn phương pháp trên D1 là thước đo chính; số đo "
+    "Hỏi đáp là bổ trợ."
 )
 DATASETS = {
     "resume_jd_fit_en": "D1 (tiếng Anh, công khai)",
@@ -72,7 +71,7 @@ def _run_section() -> None:
 
 
 def _run_done(job: dict[str, Any], context: dict[str, Any]) -> None:
-    # TODO(spec): hiểu `result_ref` của job đánh giá là run_id.
+    # `result_ref` của job đánh giá là run_id (docs/API.md §9).
     st.session_state["eval_run_id"] = job.get("result_ref")
 
 
@@ -98,7 +97,7 @@ def _latest_run() -> None:
     except APIClientError as error:
         show_error(error)
     else:
-        # TODO(spec): API.md không mô tả phản hồi metrics; hiện các giá trị đơn.
+        # Chỉ hiện các giá trị đơn của phản hồi metrics (docs/API.md §9).
         flat = metrics.get("metrics", metrics)
         rows = [
             {"Chỉ số": key, "Giá trị": str(value)}
@@ -204,7 +203,7 @@ def _report_section() -> None:
         _table(rows, ["Dataset", "Phương pháp", *_COST])
     with bias:
         _table(rows, ["Dataset", "Phương pháp", "Δrank"])
-        # TODO(spec): chưa có định dạng file báo cáo thiên lệch; đọc bias.csv.
+        # Đã chốt (docs/DECISIONS.md): đọc bias.csv.
         detail = reports.read_table(name, "bias.csv")
         if detail:
             _table(detail)
@@ -212,7 +211,7 @@ def _report_section() -> None:
             st.info("Báo cáo này chưa có bảng kiểm tra thiên lệch (bias.csv).")
         st.caption("Phép thử chỉ đổi tên, không phủ hết các dạng thiên lệch.")
     with errors:
-        # TODO(spec): chưa có định dạng file phân tích lỗi; đọc errors.csv.
+        # Đã chốt (docs/DECISIONS.md): đọc errors.csv.
         detail = reports.read_table(name, "errors.csv")
         if detail:
             _table(detail)

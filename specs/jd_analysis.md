@@ -51,10 +51,10 @@ def build_queries(jd_id: str, version: int) -> list[Query]: ...   # F4.5
   - AC4.4.3 Khóa hai lần (có sửa ở giữa) tạo version 1 và 2; kết quả sàng lọc cũ vẫn trỏ version 1.
   - AC4.4.4 Không khóa được JD không có yêu cầu nào (`no_requirements`).
 
-### F4.5 — Sinh truy vấn tìm kiếm (P2)
-- **Đầu ra:** mỗi yêu cầu không bị loại một query `{req_id, text_query, keywords[]}`; `text_query` = `text` + tên chuẩn và alias của `skill_id`; thêm một query HyDE `{req_id: "hyde", text_query: <đoạn 80–150 từ mô tả CV lý tưởng, do LLM sinh>}`.
-- **Khi P2 chưa làm:** query = `text` của yêu cầu, không có HyDE (M-C, M-D vẫn chạy được).
-- **AC:** AC4.5.1 Số query = số yêu cầu dùng để chấm + 1 (HyDE). AC4.5.2 Tắt HyDE qua config → không có query `hyde` (phục vụ ablation F9.9).
+### F4.5 — Sinh truy vấn tìm kiếm
+- **Đầu ra:** mỗi yêu cầu không bị loại một query `{req_id, text, text_query, weight}`; `text_query` = `text` + tên chuẩn và mọi bí danh của `skill_id`, bỏ tên lặp.
+- **Đã chốt:** không dùng HyDE; `use_hyde` luôn `false`.
+- **AC:** AC4.5.1 Số query = số yêu cầu dùng để chấm. AC4.5.2 `use_hyde=true` bị từ chối khi chạy thí nghiệm.
 
 ### F4.6 — Cảnh báo yêu cầu nhạy cảm (P2)
 - **Phát hiện:** từ điển cụm từ song ngữ (`core/jd/sensitive_terms.yaml`): tuổi ("dưới 30 tuổi", "age 25-35"), giới tính ("nam", "nữ", "male only"), ngoại hình ("ngoại hình ưa nhìn", "chiều cao"), hôn nhân ("chưa lập gia đình", "single"), tôn giáo, quê quán/hộ khẩu. Kiểm tra trên câu, cẩn thận với "nam" trong "Việt Nam", "miền Nam" (yêu cầu cụm có ngữ cảnh: "Giới tính: Nam", "ưu tiên nam").

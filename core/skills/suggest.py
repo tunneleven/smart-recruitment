@@ -36,7 +36,7 @@ class SkillSuggestion(BaseModel):
 
 def _parent(name: str, taxonomy: SkillTaxonomy) -> str | None:
     """Kỹ năng có tên dài nhất xuất hiện trong tên mới ("Django Channels")."""
-    # TODO(spec): spec không nói cách gợi ý cha; hiện chỉ dựa vào tên chứa nhau.
+    # Đã chốt (docs/DECISIONS.md): gợi ý cha dựa vào tên chứa nhau.
     found = [
         (len(label), skill.skill_id)
         for skill in taxonomy.list_skills()

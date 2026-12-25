@@ -126,8 +126,8 @@ def select_chunks(
         for ids in best_chunks.values()
         if position < len(ids)
     ]
-    # TODO(spec): F5.7 không nói gì khi CV dài không có chunk nào được truy xuất;
-    # tạm gửi phần đầu CV trong giới hạn token.
+    # Đã chốt (docs/DECISIONS.md): CV dài không có chunk nào được truy xuất
+    # thì gửi phần đầu CV trong giới hạn token.
     wanted = [key for key in dict.fromkeys(wanted) if key in by_id] or list(by_id)
     chosen: list[CVChunkText] = []
     used = 0
@@ -265,7 +265,7 @@ def _average(req_id: str, passes: list[LLMRerank]) -> LLMScore:
     ]
     if not rows:
         return _not_scored(req_id)
-    # TODO(spec): điểm là số nguyên nhưng trung bình có thể lẻ; làm tròn .5 lên để
+    # Đã chốt (docs/DECISIONS.md): trung bình lẻ thì làm tròn .5 lên để
     # bất đồng giữa hai lượt không tự gây phạt thiếu yêu cầu bắt buộc.
     score = (2 * sum(row.score for row in rows) + len(rows)) // (2 * len(rows))
     evidence = {

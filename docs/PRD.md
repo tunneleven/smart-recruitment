@@ -24,21 +24,21 @@ Không đặt mục tiêu con số chất lượng trước; mọi số lấy t�
 | Hạng mục | Chi tiết |
 |---|---|
 | Định dạng CV | PDF có lớp văn bản, DOCX |
-| Ngôn ngữ | Tiếng Việt và tiếng Anh (đánh giá chính trên tiếng Anh, xem `docs/DATA.md`) |
+| Ngôn ngữ | Nhận CV và JD tiếng Việt, tiếng Anh; đánh giá xếp hạng trên D1 tiếng Anh |
 | Nhóm nghề | Một nhóm nghề: CNTT/phần mềm |
 | Trích xuất | Kỹ năng, số năm kinh nghiệm, học vấn, chức danh, dự án, chứng chỉ, ngôn ngữ |
 | Xếp hạng | Truy xuất lai BM25 + embedding, cross-encoder, LLM chấm theo rubric |
 | Giải thích | Kỹ năng khớp, kỹ năng thiếu, trích dẫn nguyên văn từ CV cho mỗi ý |
 | RAG Q&A | Hỏi bằng ngôn ngữ tự nhiên trên kho CV hoặc về một CV đã chọn, trả lời kèm nguồn |
 | Đánh giá | Bộ dữ liệu công khai D1 tiếng Anh có nhãn sẵn; chia tập không trùng JD; số liệu ở `reports/final/README.md` |
-| Triển khai | Chạy local hoặc một máy có GPU; LLM local (mặc định) hoặc LLM qua API (chỉ dữ liệu đã ẩn danh) |
+| Triển khai | Chạy local bằng Docker Compose; LLM `qwen3:4b` cục bộ |
 
 ### Ngoài phạm vi
 
-- CV dạng ảnh scan cần OCR. Hệ thống chỉ phát hiện và gắn cờ `needs_ocr` (F1.3). OCR là hướng mở rộng tùy chọn, mô tả ở `specs/ingestion.md` §EXT-OCR, chỉ làm sau khi xong mọi P1.
+- CV dạng ảnh scan cần OCR. Hệ thống chỉ phát hiện và gắn cờ `needs_ocr` (F1.3). OCR là hướng phát triển (`specs/ingestion.md` §EXT-OCR).
 - Tự động gửi email, hẹn phỏng vấn, kết nối ATS thật.
 - Quyết định tuyển dụng tự động hoặc loại ứng viên không qua người duyệt.
-- Fine-tune LLM lớn. Chỉ cân nhắc fine-tune nhẹ cross-encoder hoặc LoRA model ~4B nếu còn thời gian.
+- Fine-tune model; hệ thống dùng model có sẵn.
 - Đa người dùng, phân quyền phức tạp, triển khai production.
 
 ## 4. Tác nhân
@@ -48,7 +48,7 @@ Không đặt mục tiêu con số chất lượng trước; mọi số lấy t�
 | Nhà tuyển dụng (Recruiter) | Người dùng cuối, ra quyết định | UC01–UC08, UC15 |
 | Giám khảo LLM (hệ thống) | Hai model giám khảo A, B và model phân xử C, khác họ với LLM của hệ thống, chấm mức phù hợp CV–JD (quyết định ngày 23/12/2026: không gán tay) | UC09, UC10 |
 | Quản trị/nhà phát triển (Admin) | Cấu hình model, từ điển kỹ năng, chạy đánh giá | UC11–UC14 |
-| Dịch vụ LLM (hệ thống) | Model local Qwen/Gemma ~4B qua Ollama/vLLM, hoặc API | Phục vụ UC03, UC05, UC07, UC08 |
+| Dịch vụ LLM (hệ thống) | `qwen3:4b` cục bộ qua Ollama | Phục vụ UC03, UC05, UC07, UC08 |
 | Vector DB (hệ thống) | Lưu chunk và vector CV | Phục vụ UC02, UC05, UC08 |
 
 ## 5. Use case
@@ -121,7 +121,7 @@ Mỗi use case ghi tác nhân, điều kiện trước, luồng chính, ngoại 
 ### UC13 — Chạy đánh giá
 - **Tác nhân:** Admin.
 - **Luồng chính:** chọn file cấu hình và tập (val/test) → chạy → bảng chỉ số, chi phí, faithfulness, kiểm định, phân tích lỗi.
-- **Chức năng:** F9.1–F9.4, F9.6–F9.9.
+- **Chức năng:** F9.1–F9.4, F9.6, F9.8.
 
 ### UC14 — Kiểm tra thiên lệch
 - **Tác nhân:** Admin.
@@ -134,7 +134,7 @@ Mỗi use case ghi tác nhân, điều kiện trước, luồng chính, ngoại 
 
 ## 6. Bản đồ chức năng → spec
 
-71 chức năng, 10 module (51 P1). P1 bắt buộc cho demo, P2 nên có, P3 làm nếu còn thời gian.
+68 chức năng, 10 module (đủ 51 P1). Các quyết định chốt khi triển khai: `docs/DECISIONS.md`.
 
 | Module | Chức năng | Spec |
 |---|---|---|
@@ -147,10 +147,10 @@ Mỗi use case ghi tác nhân, điều kiện trước, luồng chính, ngoại 
 | M5 Retrieval & Ranking (rerank) | F5.6–F5.8 | `specs/rerank.md` |
 | M6 Explanation | F6.1–F6.6 | `specs/explanation.md` |
 | M7 RAG Q&A | F7.1–F7.10 | `specs/rag_qa.md` |
-| M8 Labeling | F8.1–F8.7 | `specs/labeling.md` (+ `docs/LABELING.md`) |
-| M9 Evaluation | F9.1–F9.9 | `specs/evaluation.md` (+ `docs/EVALUATION.md`) |
+| M8 Labeling | F8.1–F8.6 | `specs/labeling.md` (+ `docs/LABELING.md`) |
+| M9 Evaluation | F9.1–F9.6, F9.8 | `specs/evaluation.md` (+ `docs/EVALUATION.md`) |
 | M10 Admin | F10.1–F10.5 | `specs/admin.md` |
-| Giao diện | 4 trang Streamlit | `specs/ui.md` |
+| Giao diện | Trang HTML (Trang chủ, Sàng lọc, Hỏi đáp) và 5 trang Streamlit | `specs/ui.md` |
 
 ## 7. Yêu cầu phi chức năng
 
@@ -175,5 +175,4 @@ Mỗi use case ghi tác nhân, điều kiện trước, luồng chính, ngoại 
 | Yêu cầu nguyên tử | Một yêu cầu JD chỉ chứa một kỹ năng/điều kiện, ví dụ "≥ 3 năm React" |
 | Pooling | Lấy hợp top 10 của các phương pháp để chọn cặp gán nhãn |
 | RRF | Reciprocal Rank Fusion, gộp hai danh sách xếp hạng |
-| HyDE | Sinh "hồ sơ ứng viên lý tưởng" làm truy vấn |
 | Citation faithfulness | Tỷ lệ trích dẫn LLM đưa ra có thật trong CV |

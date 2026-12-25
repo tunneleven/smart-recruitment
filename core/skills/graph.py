@@ -31,7 +31,7 @@ class SkillGraph:
         "child" nghĩa là `a` là con trực tiếp của `b`. Cặp khai trong related_ids
         (một chiều là đủ) được ưu tiên hơn "sibling" theo AC3.3.2.
         """
-        # TODO(spec): tổ tiên cách từ hai bậc (redux–javascript) có tính là child?
+        # Đã chốt (docs/DECISIONS.md): chỉ tính cha, con trực tiếp.
         if a not in self._parent or b not in self._parent:
             return None
         if a == b:

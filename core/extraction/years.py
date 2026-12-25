@@ -30,7 +30,7 @@ def years_in(periods: Iterable[Period], *, today: date) -> float | None:
     Khoảng thiếu một mốc, ngược hoặc nằm ngoài tương lai bị bỏ; phần vượt quá
     tháng hiện tại bị cắt. Không còn khoảng nào thì trả None.
     """
-    # TODO(spec): vị trí chỉ có một mốc đang bị bỏ qua.
+    # Đã chốt (docs/DECISIONS.md): bỏ qua vị trí chỉ có một mốc.
     now = today.year * 12 + today.month - 1
     spans: list[tuple[int, int]] = []
     for start, end in periods:

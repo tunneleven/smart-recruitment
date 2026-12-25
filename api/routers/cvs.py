@@ -36,7 +36,7 @@ _UPLOAD_SOURCE = Literal["upload", "synthetic"]
 # Chỉ các loại dùng để liên hệ. SENSITIVE, DOB, ID và PERSON (người tham chiếu)
 # không bao giờ được giải mã qua API (AGENTS §6 điều 5).
 _CONTACT_TYPES = ("NAME", "EMAIL", "PHONE", "ADDRESS", "URL")
-# TODO(spec): demo một người dùng, không đăng nhập; spec không nói `actor` là gì.
+# Đã chốt (docs/DECISIONS.md): một người dùng, không đăng nhập.
 CONTACT_ACTOR = "recruiter"
 
 _AUDIT = logging.getLogger("audit.pii_access")

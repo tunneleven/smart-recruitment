@@ -106,8 +106,8 @@ def delete_cv(
         report.labels = purge(Label.cv_id)
         purge(ExtractedCV.cv_id)
         report.chunks = purge(CVChunk.cv_id)
-        # TODO(spec): CV trùng trỏ tới CV bị xóa giữ status=duplicate, chỉ bỏ tham
-        # chiếu; có nên cho ingestion lại các CV đó không?
+        # Đã chốt (docs/DECISIONS.md): CV trùng trỏ tới CV bị xóa giữ
+        # status=duplicate, chỉ bỏ tham chiếu.
         session.execute(
             update(CandidateCV)
             .where(CandidateCV.duplicate_of == cv_id)

@@ -15,10 +15,10 @@ Thu hẹp từ toàn kho CV xuống top N ứng viên bằng các phương pháp
 | `method` | Mã báo cáo | Luồng |
 |---|---|---|
 | `tfidf` | M-A | F5.1 trên toàn văn CV và toàn văn JD, xếp theo cosine; không rerank; không cần danh sách yêu cầu (F4.2) |
-| `dense` | M-B | Không cần F4.2. Bi-encoder: embedding JD (toàn văn) với embedding CV (trung bình chunk hoặc max-sim theo chunk, chọn một và ghi trong config, mặc định max-sim); không rerank |
+| `dense` | M-B | Không cần F4.2. Bi-encoder: embedding JD (toàn văn) với embedding từng chunk của CV, lấy giá trị lớn nhất (`max_sim`); không rerank |
 | `hybrid_ce` | M-C | F5.2 + F5.3 → F5.4 → F5.5 → F5.6; điểm cuối = điểm cross-encoder gộp theo yêu cầu |
 | `hybrid_ce_llm` | M-D | M-C → F5.7 → F6.2 → F5.8 |
-| `hybrid_ce_llm_api` | M-D' | Như M-D, `LLM_MODE=api`; chỉ chạy trên dữ liệu `public_dataset`/`synthetic` |
+| `hybrid_ce_llm_api` | (tùy chọn) | Như M-D với `LLM_MODE=api`; chỉ nhận dữ liệu `public_dataset`/`synthetic`. Bảng so sánh dùng bốn phương pháp M-A…M-D |
 | `all` | | Chạy M-A…M-D, trả kết quả theo từng phương pháp |
 
 Mọi phương pháp xếp hạng **cùng một tập CV ứng viên** (CV `indexed`, sau bộ lọc F5.11 nếu có) và trả `MatchResult` cùng schema; trường không có ở phương pháp đó để `null`.
@@ -43,7 +43,7 @@ def run_screening(jd_id: str, jd_version: int, method: Method, N: int = 20, k: i
 - **AC:** AC5.2.1 Query "Kubernetes" trả chunk chứa "Kubernetes" ở hạng 1. AC5.2.2 Query rỗng → danh sách rỗng, không lỗi.
 
 ### F5.3 — Truy xuất vector (P1)
-- **Đầu vào:** query; với e5 thêm tiền tố `query: `. **Đầu ra:** như F5.2.
+- **Đầu vào:** query, embedding bằng `bge-m3`. **Đầu ra:** như F5.2.
 - **AC:** AC5.3.1 Query "lập trình viên Python" trả chunk tiếng Anh "Python developer" trong top 5 (fixture `cv_synth_02_en`, model thật, slow). AC5.3.2 Áp `filters` (F5.11) bằng filter payload của Qdrant.
 
 ### F5.4 — Gộp kết quả lai RRF (P1)
@@ -54,7 +54,7 @@ def run_screening(jd_id: str, jd_version: int, method: Method, N: int = 20, k: i
 
 ### F5.5 — Gộp chunk thành CV (P1)
 - **Đầu vào:** danh sách chunk hợp nhất theo từng query, danh sách yêu cầu có `weight`.
-- **Công thức:** với mỗi CV `c` và yêu cầu `i`, `cov(c,i) = max RRF score của chunk thuộc c trong kết quả của query i` (0 nếu không có), chuẩn hóa min–max theo từng yêu cầu trên tập CV. `score(c) = Σ_i w_i·cov(c,i) / Σ_i w_i`; query HyDE có `w = 1`. Lấy top N (`TOP_N`, 20–50). Lưu `best_chunks[c][i]` = top 3 chunk của c cho yêu cầu i (dùng cho F5.6, F5.7).
+- **Công thức:** với mỗi CV `c` và yêu cầu `i`, `cov(c,i) = max RRF score của chunk thuộc c trong kết quả của query i` (0 nếu không có), chuẩn hóa min–max theo từng yêu cầu trên tập CV. `score(c) = Σ_i w_i·cov(c,i) / Σ_i w_i`. Lấy top N (`TOP_N` = 20). Lưu `best_chunks[c][i]` = top 3 chunk của c cho yêu cầu i (dùng cho F5.6, F5.7).
 - **AC:**
   - AC5.5.1 CV phủ 3/3 yêu cầu xếp trên CV có một chunk rất khớp với 1/3 yêu cầu (fixture đơn vị tự tạo).
   - AC5.5.2 Trả đúng `min(N, số CV)` CV.
@@ -77,3 +77,8 @@ def run_screening(jd_id: str, jd_version: int, method: Method, N: int = 20, k: i
 
 - Embedding query theo lô; cache embedding JD theo `jd_version`.
 - Thời gian mỗi tầng ghi vào `ScreeningRun.stage_timings`.
+
+## 6. Đã chốt khi triển khai
+
+- BM25 dùng `rank_bm25`, vector dùng Qdrant (cosine); trọng số RRF 1,0 cho mỗi danh sách.
+- N = 20, k = 10, 100 chunk mỗi query, tối đa 3 chunk mỗi yêu cầu cho cross-encoder.

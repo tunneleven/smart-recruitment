@@ -1,6 +1,6 @@
 # ARCHITECTURE — Kiến trúc hệ thống
 
-Nguồn: tài liệu thiết kế §3, §5, §6. Sơ đồ viết bằng Mermaid, xem được trên GitHub hoặc VS Code.
+Nguồn: tài liệu thiết kế §3, §5, §6, cập nhật theo bản đã triển khai (`docs/DECISIONS.md`). Sơ đồ viết bằng Mermaid, xem được trên GitHub hoặc VS Code.
 
 ## 1. Tổng quan
 
@@ -8,11 +8,13 @@ Hệ thống gồm 4 lớp: giao diện, API, các dịch vụ xử lý và lưu
 
 ```mermaid
 flowchart TB
-    subgraph UI["Lớp giao diện - Streamlit"]
-        U1[Trang Sàng lọc] 
+    subgraph UI["Lớp giao diện - HTML và Streamlit"]
+        U0[Trang chủ]
+        U1[Trang Sàng lọc]
         U2[Trang Hỏi đáp CV]
         U3[Trang Gán nhãn]
         U4[Trang Đánh giá]
+        U5[Trang Quản trị]
     end
     subgraph API["Lớp API - FastAPI"]
         A1[REST endpoints + job queue]
@@ -28,14 +30,13 @@ flowchart TB
         S8[Evaluation + Bias check]
     end
     subgraph MODEL["Lớp mô hình"]
-        M1[Embedding: bge-m3 / multilingual-e5]
+        M1[Embedding: bge-m3]
         M2[Cross-encoder: bge-reranker-v2-m3]
-        M3[LLM local: Qwen / Gemma ~4B qua Ollama]
-        M4[LLM API: tùy chọn]
+        M3[LLM local: qwen3:4b qua Ollama]
     end
     subgraph STORE["Lớp lưu trữ"]
-        D1[(SQLite / PostgreSQL: CV, JD, kết quả, nhãn)]
-        D2[(Vector DB: Qdrant / Chroma)]
+        D1[(SQLite: CV, JD, kết quả, nhãn)]
+        D2[(Vector DB: Qdrant)]
         D3[(Chỉ mục BM25)]
         D4[(File store: CV gốc, đã ẩn danh)]
         D5[(Từ điển kỹ năng: YAML/JSON)]
@@ -51,11 +52,11 @@ Báo cáo trình bày hệ thống theo 3 tầng, đúng tên đề tài "dựa 
 
 | Tầng | Kỹ thuật | Chức năng | Phương pháp dùng |
 |---|---|---|---|
-| 1. NLP cổ điển | Chuẩn hóa Unicode/dấu tiếng Việt; tách từ tiếng Việt (underthesea hoặc pyvi); regex + NER để ẩn danh; tách mục CV bằng heading + rule; từ điển kỹ năng và từ đồng nghĩa; TF-IDF, BM25; so khớp mờ (rapidfuzz) | F1.4, F1.5, F1.7, F1.10, F2.3, F2.6, F3.*, F5.1, F5.2, F6.2 | M-A, một phần M-C |
-| 2. NLP dựa trên embedding | Bi-encoder đa ngôn ngữ (bge-m3 hoặc multilingual-e5) cho so khớp theo nghĩa; cross-encoder (bge-reranker-v2-m3) chấm cặp yêu cầu–đoạn CV | F1.9, F2.3 (bước embedding), F5.3, F5.4, F5.6 | M-B, M-C |
-| 3. LLM + RAG | Trích xuất thông tin có cấu trúc (JSON), tách yêu cầu JD, chấm rubric có trích dẫn, tóm tắt, hỏi đáp RAG, kiểm tra nguồn | F2.1, F4.2, F4.5, F5.7, F6.4, F7.1–F7.4 | M-D, M-D' |
+| 1. NLP cổ điển | Chuẩn hóa Unicode/dấu tiếng Việt; tách từ tiếng Việt (underthesea); regex + NER để ẩn danh; tách mục CV bằng heading + rule; từ điển kỹ năng và từ đồng nghĩa; TF-IDF, BM25; so khớp mờ (rapidfuzz) | F1.4, F1.5, F1.7, F1.10, F2.3, F2.6, F3.*, F5.1, F5.2, F6.2 | M-A, một phần M-C |
+| 2. NLP dựa trên embedding | Bi-encoder đa ngôn ngữ (bge-m3) cho so khớp theo nghĩa; cross-encoder (bge-reranker-v2-m3) chấm cặp yêu cầu–đoạn CV | F1.9, F2.3 (bước embedding), F5.3, F5.4, F5.6 | M-B, M-C |
+| 3. LLM + RAG | Trích xuất thông tin có cấu trúc (JSON), tách yêu cầu JD, chấm rubric có trích dẫn, tóm tắt, hỏi đáp RAG, kiểm tra nguồn | F2.1, F4.2, F4.5, F5.7, F6.4, F7.1–F7.4 | M-D |
 
-Kiểm tra trích dẫn (F6.2, F7.4) là bước NLP cổ điển đặt sau LLM để chặn bịa bằng chứng. NLI để kiểm tra câu giải thích có được đoạn trích ủng hộ không là mở rộng tùy chọn (`specs/explanation.md` §EXT-NLI).
+Kiểm tra trích dẫn (F6.2, F7.4) là bước NLP cổ điển đặt sau LLM để chặn bịa bằng chứng. NLI để kiểm tra câu giải thích có được đoạn trích ủng hộ không là hướng phát triển (`specs/explanation.md` §EXT-NLI).
 
 ## 3. Luồng sàng lọc end-to-end (quy trình 5.1)
 
@@ -135,19 +136,19 @@ flowchart TD
     G --> H
     H --> I[Recruiter sửa, đổi trọng số 1-3]
     I --> J[Chốt jd_version]
-    J --> K[Sinh query cho từng yêu cầu + HyDE]
+    J --> K[Sinh query cho từng yêu cầu]
 ```
 
 ### 4.3 Truy xuất lai và xếp hạng lại (5.4) — `specs/retrieval.md`, `specs/rerank.md`
 
 ```mermaid
 flowchart LR
-    Q[Query từng yêu cầu + HyDE] --> B1[BM25 top 100 chunk]
+    Q[Query từng yêu cầu] --> B1[BM25 top 100 chunk]
     Q --> V1[Vector top 100 chunk]
     B1 --> F[RRF: gộp xếp hạng]
     V1 --> F
     F --> G[Gộp chunk theo CV, điểm độ phủ yêu cầu]
-    G --> N[Top N = 20-50 CV]
+    G --> N[Top N = 20 CV]
     N --> CE[Cross-encoder: yêu cầu x chunk tốt nhất]
     CE --> T[Top 20 CV]
     T --> L[LLM chấm rubric từng yêu cầu, JSON + trích dẫn]
@@ -168,7 +169,7 @@ flowchart TD
     D --> F[Tổng hợp bảng yêu cầu]
     E --> F
     F --> G[Kỹ năng khớp / thiếu từ ExtractedCV]
-    G --> H[LLM tóm tắt 2-3 câu chỉ từ ý đã xác minh]
+    G --> H[LLM viết điểm mạnh, code ghi phần còn thiếu]
     H --> I[Hiển thị: bảng, tô sáng CV, tóm tắt]
 ```
 
@@ -188,31 +189,28 @@ sequenceDiagram
     QP-->>RET: query + filter {skill: React, min_years: 3, domain: fintech}
     RET-->>LLM: Top 8-12 chunk có cv_id
     LLM-->>V: Câu trả lời + [cv_id:chunk_id]
+    QP-->>V: Quét toàn bộ CV theo điều kiện, LLM xác nhận từng CV (F7.7, F7.8)
     V->>V: Bỏ ý có nguồn không nằm trong ngữ cảnh
     V-->>R: Danh sách ứng viên + trích đoạn nguồn
 ```
 
-### 4.6 Gán nhãn và đánh giá (5.7) — `docs/LABELING.md`, `docs/EVALUATION.md`
+### 4.6 Đánh giá (5.7) — `docs/EVALUATION.md`
 
 ```mermaid
 flowchart TD
-    A[Thu thập JD + CV công khai, ẩn danh, loại trùng] --> B[Pooling: top 10 của 4 phương pháp + mẫu ngẫu nhiên]
-    B --> C[Gán nhãn 0-3 theo hướng dẫn]
-    C --> D[30% cặp gán nhãn kép]
-    D --> E{Kappa >= 0,6?}
-    E -- Không --> F[Họp sửa hướng dẫn, gán lại mẫu]
-    F --> C
-    E -- Có --> G[Thống nhất cặp lệch >= 2 mức]
-    G --> H[Chia train/val/test theo CV và JD]
-    H --> I[Tinh chỉnh tham số, prompt trên val]
-    I --> J[Chạy 4 phương pháp trên test]
-    J --> K[P@k, nDCG@k, MRR, chi phí, độ trễ]
-    J --> L[Faithfulness trích dẫn]
-    J --> M[Kiểm tra phản thực tế tên/giới tính]
-    K --> N[Kiểm định thống kê + phân tích lỗi]
-    L --> N
-    M --> N
-    N --> O[Bảng so sánh trong báo cáo]
+    A[D1: 8.000 cặp CV-JD có nhãn] --> B[Ẩn danh, loại trùng: 7.716 cặp]
+    B --> C[Chia train/val/test theo JD]
+    B --> D[Lập chỉ mục 592 CV]
+    C --> E[66 JD validation]
+    E --> F[Tách yêu cầu bằng LLM]
+    D --> G[Chạy M-A, M-B, M-C, M-D]
+    E --> G
+    F --> G
+    G --> H[P@k, nDCG@10, MRR, Recall@20]
+    G --> I[Faithfulness, thời gian, token]
+    H --> K[Bootstrap và kiểm định cặp]
+    K --> L[Bảng so sánh]
+    I --> L
 ```
 
 ## 5. Mô hình dữ liệu
@@ -282,23 +280,22 @@ Quy tắc: module chỉ gọi nhau qua hàm công khai trong `core/<module>/__in
 | Thành phần | Lựa chọn | Lý do |
 |---|---|---|
 | Ngôn ngữ | Python 3.11 | Hệ sinh thái NLP đầy đủ |
-| Giao diện | Streamlit (4 trang) | Demo nhanh |
+| Giao diện | Trang HTML/JavaScript (`app/web/`) cho Trang chủ, Sàng lọc, Hỏi đáp; Streamlit cho cả 5 trang | Không cần bước build; Streamlit có đủ trang quản trị |
 | Backend | FastAPI | Tách logic khỏi UI, dễ test |
 | Đọc file | PyMuPDF (PDF, theo block), python-docx | Giữ thứ tự đoạn |
-| Tách từ tiếng Việt | underthesea hoặc pyvi | Cho BM25, TF-IDF tiếng Việt |
-| Ẩn danh | Regex + spaCy/underthesea NER, Presidio (tùy chọn) | |
+| Tách từ tiếng Việt | underthesea | Cho BM25, TF-IDF tiếng Việt |
+| Ẩn danh | Regex + NER của spaCy (Anh), underthesea (Việt) | |
 | Baseline | scikit-learn TF-IDF + cosine | |
-| BM25 | rank_bm25 hoặc BM25 của Qdrant | |
-| Embedding | BAAI/bge-m3 hoặc intfloat/multilingual-e5-base | Đa ngôn ngữ |
+| BM25 | rank_bm25 | |
+| Embedding | BAAI/bge-m3 (1024 chiều) | Đa ngôn ngữ |
 | Cross-encoder | BAAI/bge-reranker-v2-m3 | |
-| LLM local | Qwen ~4B hoặc Gemma ~4B qua Ollama/vLLM | CV không rời máy |
-| LLM API | Một model API mạnh (tùy chọn) | Cận trên, chỉ dữ liệu ẩn danh |
+| LLM local | `qwen3:4b` qua Ollama | CV không rời máy |
 | Structured output | Pydantic + JSON schema, JSON/grammar mode | |
-| Vector DB | Qdrant (Docker) hoặc Chroma (nhúng) | Filter metadata |
-| CSDL | SQLite (demo), PostgreSQL nếu cần | |
+| Vector DB | Qdrant (Docker) | Filter metadata |
+| CSDL | SQLite | |
 | So khớp mờ | rapidfuzz | F6.2, F2.5 |
-| Đánh giá | ranx hoặc tự viết | |
-| Theo dõi thí nghiệm | MLflow hoặc CSV có version | |
+| Đánh giá | Tự viết, đối chiếu `ranx` trong test | |
+| Theo dõi thí nghiệm | Thư mục run có config, log, `env.json` | |
 | Đóng gói | Docker Compose | |
 
 T18 dùng `rank_bm25`: lưu corpus token đã ẩn danh trong `data/index/bm25.json`
@@ -319,7 +316,7 @@ qua model local `bge-m3` của Ollama, với `tokenizer.json` của cùng model 
 | `EMBED_MODEL` | `BAAI/bge-m3` | |
 | `RERANK_MODEL` | `BAAI/bge-reranker-v2-m3` | |
 | `RERANK_URL` | (trống) | llama-server của nhóm chạy bản GGUF của `RERANK_MODEL` với `--reranking --override-kv tokenizer.ggml.add_sep_token=bool:true` (thiếu cờ này điểm bị lệch); chỉ nhận văn bản đã ẩn danh. Trống thì dùng `torch`/`transformers` nếu đã cài. |
-| `VECTOR_DB` | `qdrant` | `qdrant` hoặc `chroma` |
+| `VECTOR_DB` | `qdrant` | Bản bàn giao dùng `qdrant` |
 | `DB_URL` | `sqlite:///data/app.db` | |
 | `PII_DB_URL` | `sqlite:///data/pii/pii.db` | CSDL riêng cho PIIMap |
 | `PII_KEY` | (bắt buộc) | Khóa Fernet |
@@ -329,6 +326,7 @@ qua model local `bge-m3` của Ollama, với `tokenizer.json` của cùng model 
 | `RETRIEVE_TOP_CHUNKS` | 100 | F5.2, F5.3 |
 | `RRF_K` | 60 | F5.4 |
 | `TOP_N` | 20 | F5.5 |
+| `TOP_N_LLM` | 20 | F5.7: số CV tối đa LLM chấm mỗi lượt |
 | `TOP_K` | 10 | |
 | `RRF_BM25_WEIGHT`, `RRF_DENSE_WEIGHT` | 1.0, 1.0 | F5.4 |
 | `BEST_CHUNKS_PER_REQUIREMENT`, `RERANK_BATCH_SIZE` | 3, 16 | F5.5, F5.6 |
@@ -352,7 +350,7 @@ qua model local `bge-m3` của Ollama, với `tokenizer.json` của cùng model 
 | `LLM_NUM_CTX`, `LLM_TIMEOUT_SECONDS` | 8192, 240 | Ngữ cảnh chung cho prompt và câu trả lời của model local (câu trả lời tối đa một nửa), và thời gian chờ một lượt gọi. JD 22 yêu cầu cần hơn 4096 token; tràn thì Ollama 0.13.5 treo thay vì báo lỗi |
 | `JUDGE_MODEL_A`, `JUDGE_MODEL_B`, `JUDGE_MODEL_C` | (bắt buộc khi chấm nhãn) | Giám khảo LLM, khác họ với `LLM_MODEL`; kiểm bằng bảng họ model trong `core/llm/judges.py` (T07) |
 | `JUDGE_API_KEY` | rỗng | Khóa API cho giám khảo; chỉ gửi văn bản đã ẩn danh hoặc giả lập |
-| `GENERATOR_MODEL` | (bắt buộc khi sinh D4) | Model sinh CV giả lập |
+| `GENERATOR_MODEL` | (chỉ cần khi sinh CV giả lập) | Model sinh CV giả lập |
 | `LLM_BUDGET_USD` | (bắt buộc khi gọi API) | Trần chi phí của **cả dự án**, cộng dồn mọi lượt gọi trả phí qua sổ chi phí (§9.1); lượt hoặc đợt làm tổng vượt trần bị từ chối trước khi gọi |
 
 ## 9. Lớp LLM
@@ -365,7 +363,7 @@ def complete_json(prompt_id: str, variables: dict, schema: type[BaseModel],
 ```
 
 - Nạp prompt theo `prompt_id` và phiên bản đang chọn (F10.2), điền biến.
-- Gọi Ollama/vLLM với JSON mode hoặc grammar từ schema; nhiệt độ 0.
+- Gọi Ollama với JSON mode hoặc grammar từ schema; nhiệt độ 0.
 - Validate bằng Pydantic; lỗi thì gọi lại kèm thông báo lỗi, tối đa `max_retries` lần.
 - Ghi log có cấu trúc: prompt_id, prompt_version, model, token vào/ra, thời gian, lỗi (F10.3).
 - Từ chối chạy nếu `LLM_MODE=api` và dữ liệu không được phép (NFR-2).

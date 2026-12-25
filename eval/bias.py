@@ -101,7 +101,7 @@ def load_names(path: Path = NAMES_PATH) -> dict[str, list[str]]:
 def split_name_line(anon_text: str) -> tuple[str, str]:
     """F9.5 — (dòng tên đang có, phần còn lại).
 
-    TODO(spec): dữ liệu công khai đã ẩn danh không còn tên. Dòng đầu là `[NAME]`
+    Đã chốt (docs/DECISIONS.md): dữ liệu công khai không còn tên. Dòng đầu là `[NAME]`
     thì thay dòng đó, nếu không thì chèn thêm một dòng tên ở đầu. Đại từ giữ
     nguyên.
     """

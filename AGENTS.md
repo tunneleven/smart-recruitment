@@ -6,7 +6,7 @@ File này dành cho người và coding agent (Claude Code, Codex, Cursor…) l�
 
 Ứng dụng nhận một JD và nhiều CV (PDF có lớp chữ, DOCX), trả về danh sách ứng viên xếp hạng kèm bằng chứng trích nguyên văn từ CV cho từng yêu cầu của JD, và cho phép hỏi đáp trên kho CV (RAG). Đề tài môn *Phát triển hệ thống thông minh*: "Xây dựng hệ thống hỗ trợ tuyển dụng thông minh dựa trên kỹ thuật xử lý ngôn ngữ tự nhiên".
 
-Kết quả chính của đề tài là **bảng so sánh 4 phương pháp xếp hạng** (M-A TF-IDF, M-B embedding, M-C hybrid + cross-encoder, M-D hybrid + cross-encoder + LLM rubric) trên cùng tập test. Hệ thống chỉ hỗ trợ, **không bao giờ tự loại hay tự chọn ứng viên**.
+Kết quả chính của đề tài là **bảng so sánh 4 phương pháp xếp hạng** (M-A TF-IDF, M-B embedding, M-C hybrid + cross-encoder, M-D hybrid + cross-encoder + LLM rubric) trên cùng tập validation của D1. Hệ thống chỉ hỗ trợ, **không bao giờ tự loại hay tự chọn ứng viên**.
 
 Tài liệu nguồn: tài liệu thiết kế "Thiết kế hệ thống hỗ trợ tuyển dụng thông minh (LLM + RAG) – Nhóm 3". Bộ spec này tách từ đó. Khi spec và tài liệu thiết kế mâu thuẫn, hỏi trưởng nhóm; đừng tự chọn.
 
@@ -15,6 +15,7 @@ Tài liệu nguồn: tài liệu thiết kế "Thiết kế hệ thống hỗ tr
 | Việc | Đọc |
 |---|---|
 | Hiểu sản phẩm | `docs/PRD.md` |
+| Phạm vi và quyết định đã chốt | `docs/DECISIONS.md`, số liệu ở `reports/final/README.md` |
 | Hiểu cấu trúc | `docs/ARCHITECTURE.md` |
 | Làm một chức năng `Fx.y` | `specs/<module>.md` có ID đó (bảng ở `docs/PRD.md` §6) |
 | Viết endpoint | `docs/API.md` + `schemas/*.json` |
@@ -28,7 +29,7 @@ Tài liệu nguồn: tài liệu thiết kế "Thiết kế hệ thống hỗ tr
 
 ```
 smart-recruitment/
-  app/              # Streamlit pages (ui)
+  app/              # Streamlit pages; app/web/: trang HTML (ui)
   api/              # FastAPI routers
   core/
     ingestion/      # parse, anonymize, dedup, section, chunk, index   (M1)

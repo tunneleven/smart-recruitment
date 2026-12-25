@@ -40,7 +40,7 @@ def _anon_text(cv_id: str) -> str | None:
 
 def _quote_found(claim: Mapping[str, Any]) -> str | None:
     """Chỉ hiện trích dẫn tìm được nguyên văn trong CV nguồn (AGENTS §6 điều 7)."""
-    # TODO(spec): QAAnswer không có cờ `verified` cho `quote`; UI tự đối chiếu
+    # Đã chốt (docs/DECISIONS.md): UI tự đối chiếu `quote`
     # nguyên văn, chấp nhận ẩn các trích dẫn chỉ khớp mờ theo F6.2.
     quote = claim.get("quote")
     if not isinstance(quote, str) or not quote.strip():
@@ -60,7 +60,7 @@ def _source_panel(source: Mapping[str, Any]) -> None:
         if not text:
             st.warning("Không đọc được CV nguồn; CV có thể đã bị xóa.")
             return
-        # TODO(spec): API chưa có endpoint lấy một chunk; hiện toàn bộ CV ẩn danh.
+        # Đã chốt (docs/DECISIONS.md): hiện toàn bộ CV ẩn danh.
         with st.container(height=300):
             st.text(text)
 

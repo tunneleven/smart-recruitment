@@ -84,4 +84,10 @@ def ask(question: str, session_id: str | None = None) -> QAAnswer: ...
 
 20–30 câu hỏi mẫu kèm danh sách CV đúng do nhóm soạn trên kho dev (`eval/qa_set.yaml`); đo tỷ lệ câu trả lời có ≥ 1 CV đúng, tỷ lệ claim có nguồn hợp lệ (sau F7.4, phải là 100%), tỷ lệ `not_found` đúng với câu không có đáp án. Chỉ số phụ, báo cáo riêng.
 
-`eval/qa_set.yaml` là tập phát triển, được dùng để chỉnh hệ thống. `eval/qa_test_set.yaml` gồm 10 câu khác chủ đề, chỉ chấm khi cấu hình đã chốt và không dùng để chỉnh; báo cáo hai tập riêng. Đáp án cả hai do LLM soạn.
+`eval/qa_set.yaml` gồm 25 câu, dùng để phát triển và là bộ có số liệu trong `reports/final/qa.csv`; đáp án do LLM soạn. `eval/qa_test_set.yaml` gồm 10 câu khác chủ đề, giữ riêng.
+
+## 5. Đã chốt khi triển khai
+
+- Prompt: `qa@3`, `qa_judge@1`, `qa_person@1`, `qa_person_review@1`, `qa_rewrite@1`.
+- Danh sách người do bước quét và xác nhận (F7.7, F7.8) quyết định; F7.2–F7.4 viết phần giải thích.
+- Hỏi đáp luôn dùng LLM cục bộ.
