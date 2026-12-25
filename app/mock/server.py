@@ -1,13 +1,16 @@
-"""T60 — Máy chủ dữ liệu mẫu cho trang Sàng lọc: `python -m app.mock.server`.
+"""T60 — Máy chủ dữ liệu mẫu cho các trang HTML: `python -m app.mock.server`.
 
 Không cần Ollama, Qdrant hay cơ sở dữ liệu. Trang hiện nhãn “Dữ liệu mẫu”.
 """
 
 import argparse
+import asyncio
+from collections.abc import AsyncIterator
 from typing import Any
 
 import uvicorn
 from fastapi import FastAPI, Request, Response
+from fastapi.responses import StreamingResponse
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 
@@ -32,7 +35,15 @@ async def _body(request: Request) -> tuple[Any, dict[str, str], list[Any]]:
     return None, form, files
 
 
-def create_app() -> FastAPI:
+async def _slowly(lines: bytes, pause: float) -> AsyncIterator[bytes]:
+    """F7.9 — Danh sách tạm tới trước, câu trả lời đầy đủ tới sau như API thật."""
+    for index, line in enumerate(lines.splitlines(keepends=True)):
+        if index == 1:
+            await asyncio.sleep(pause)
+        yield line
+
+
+def create_app(pause: float = 3.0) -> FastAPI:
     """T60 — Cùng đường dẫn với API thật, trả lời từ `app.mock.backend`."""
     app = FastAPI(title="Dữ liệu mẫu")
 
@@ -50,6 +61,12 @@ def create_app() -> FastAPI:
             files=files,
             headers={"X-Confirm": confirm} if confirm else None,
         )
+        if path == "qa/stream" and reply.status_code == 200:
+            return StreamingResponse(
+                _slowly(reply.content, pause),
+                headers={"X-Mock": "1"},
+                media_type="application/x-ndjson",
+            )
         return Response(
             reply.content,
             reply.status_code,

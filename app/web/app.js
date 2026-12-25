@@ -1,5 +1,6 @@
 // UC01–UC07, UC15 — Trang Sàng lọc: năm bước từ kho CV tới kết quả.
-import { api, ApiError, message, POLL_MS, whenMock } from './api.js';
+import { api, message, POLL_MS } from './api.js';
+import { $, dialog, download, load, problem, toast } from './shell.js';
 import { clip, CONTACT, CV_FLAGS, CV_STATUS, date, esc, EXCLUDED, FLAGS, fmt, highlight, isScored, LANG, listed, met, METHODS, num, OCR, PRI, quotes, RELATIONS, STATUS, STEPS, TYPES } from './text.js';
 
 const LLM = 'hybrid_ce_llm', PAGE = 100, MAX_CHOSEN = 50, KEEP = 'sang-loc';
@@ -11,17 +12,12 @@ const S = {
   job: null, run: null, lists: {}, method: null, view: 'list', cv: null, req: null, tab: 'req', cmp: [], diff: false, table: null,
   people: {}, detail: {}, texts: {}, feedback: {}, notes: {}, summary: {}, contact: null, msg: null,
 };
-const $ = s => document.querySelector(s);
 const opts = (o, v) => Object.entries(o).map(([k, t]) => `<option value="${esc(k)}"${k === String(v ?? '') ? ' selected' : ''}>${esc(t)}</option>`).join('');
 const skill = id => S.skills[id] || id;
 const names = ids => (ids || []).map(skill);
 const indexed = () => (S.cvs || []).filter(c => c.status === 'indexed').length;
 const scoring = rows => rows.filter(r => !r.excluded_reason);
-const load = t => `<p class="load" role="status">${t}</p>`;
-let toastTimer;
-const toast = t => { $('#toast').textContent = t; clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('#toast').textContent = ''; }, 4000); };
 const say = (kind, text) => { S.msg = [kind, text]; };
-const problem = e => { if (!(e instanceof ApiError)) console.error(e); return e instanceof ApiError ? e.message : 'Không hiển thị được phần này. Hãy tải lại trang.'; };
 
 // ---------- lượt đang xem ----------
 const rows = () => S.lists[S.method] || [];
@@ -294,7 +290,6 @@ function remember() {
 }
 
 // ---------- hành động ----------
-function dialog(html) { const d = $('#dlg'); d.innerHTML = html; if (!d.open) d.showModal(); }
 async function upload(files) {
   files = [...files]; if (!files.length || S.uploading || S.ingest) return;
   if (files.length > S.limits.files) { say('err', `Mỗi lần chỉ tải tối đa ${S.limits.files} tệp.`); return draw(); }
@@ -347,7 +342,7 @@ const ACT = {
       await api.removeCv(v); $('#dlg').close();
       S.cvs = S.cvs.filter(c => c.cv_id !== v); S.cmp = S.cmp.filter(x => x !== v); S.chosen = S.chosen.filter(x => x !== v); S.upload = null; S.table = null;
       // Bỏ mọi bản đệm còn dữ liệu của CV đã xóa.
-      delete S.people[v]; delete S.texts[v];
+      delete S.people[v]; delete S.texts[v]; sessionStorage.removeItem('hoi-dap');
       for (const store of [S.detail, S.summary, S.notes, S.feedback]) for (const k of Object.keys(store)) if (k.endsWith(`|${v}`)) delete store[k];
       for (const m of Object.keys(S.lists)) S.lists[m] = S.lists[m].filter(r => r.cv_id !== v);
       toast(`Đã xóa ${v}.`);
@@ -425,7 +420,7 @@ const ACT = {
     if (S.view === 'compare' && pick.join() === S.cmp.join()) { S.table = t; refresh(4); }
   },
   csv: async () => {
-    try { const u = URL.createObjectURL(await api.csv(runId())), a = document.createElement('a'); a.href = u; a.download = `${runId()}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(u), 1000); } catch (e) { toast(problem(e)); }
+    try { download(await api.csv(runId()), `${runId()}.csv`); } catch (e) { toast(problem(e)); }
   },
 };
 let contactTurn = 0;
@@ -482,13 +477,12 @@ for (const n of ['dragover', 'dragleave', 'drop']) document.addEventListener(n, 
 addEventListener('beforeunload', e => { if (S.jd && S.jd.dirty) e.preventDefault(); });
 
 // ---------- khởi động ----------
-whenMock(() => { $('#sample').hidden = false; });
-// Các trang khác vẫn là Streamlit, chạy ở cổng 8501 trên cùng máy.
-for (const a of document.querySelectorAll('[data-page]')) a.href = `${location.protocol}//${location.hostname}:8501/${a.dataset.page}`;
 let kept = {}; try { kept = JSON.parse(sessionStorage.getItem(KEEP)) || {}; } catch { /* dữ liệu cũ hỏng */ }
 const asked = new URLSearchParams(location.search).get('cv_ids');
 S.chosen = (asked ? [...new Set(asked.split(',').filter(Boolean))].slice(0, MAX_CHOSEN) : kept.chosen) || [];
 S.step = asked ? 1 : kept.step || 0;
+// Bỏ tham số để tải lại trang không chọn lại các CV người dùng đã bỏ.
+if (asked) { window.history.replaceState(null, '', location.pathname); remember(); }
 draw();
 api.skills().then(list => { S.skills = Object.fromEntries(list.map(s => [s.skill_id, s.name])); refresh(2, 3, 4); }, () => {});
 api.health().then(h => { S.llm = h.llm !== 'unavailable'; if (!S.llm && (S.cfg.method === LLM || S.cfg.method === 'all')) S.cfg.method = 'tfidf'; refresh(3); }, () => {});

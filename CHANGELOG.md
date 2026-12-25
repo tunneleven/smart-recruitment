@@ -112,3 +112,4 @@
 - T66: Test trình duyệt thử lại khi trang vẽ lại đúng lúc cuộn.
 - UC01–UC07, UC15: Bản HTML của trang Sàng lọc (`app/web/`) tại `/sang-loc/`, gọi API thật; `python -m app.mock.server` để xem với dữ liệu mẫu. Trang Streamlit giữ nguyên.
 - F7.3, F7.8 (`qa@3`): câu trả lời trong Hỏi đáp viết tự nhiên ("Có 8 người biết Kafka."), mỗi người một câu kể việc đã làm, trích dẫn mở khi cần; bỏ ý lẫn việc của ứng viên khác.
+- UC08: Bản HTML của trang Hỏi đáp CV tại `/hoi-dap/`: danh sách theo nhóm dùng được ngay khi hệ thống còn xem kỹ, CV mở bên cạnh, chuyển người đã chọn sang `/sang-loc/`. Trang Streamlit giữ nguyên.

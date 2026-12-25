@@ -14,8 +14,9 @@ from app.mock import backend, server
 WEB = Path(__file__).resolve().parents[2] / "app/web"
 
 
-def test_web_page_is_served_with_disclaimer() -> None:
-    page = TestClient(create_app()).get("/sang-loc/")
+@pytest.mark.parametrize("path", ["/sang-loc/", "/hoi-dap/", "/hoi-dap"])
+def test_web_page_is_served_with_disclaimer(path: str) -> None:
+    page = TestClient(create_app()).get(path)
     assert page.status_code == 200
     assert "Kết quả chỉ để tham khảo, quyết định thuộc về nhà tuyển dụng." in page.text
     assert page.headers["cache-control"] == "no-cache"

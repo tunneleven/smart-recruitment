@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>Hỏi đáp CV</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="qa.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Tới nội dung</a>
+<aside class="side">
+  <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5"/><path d="M6.5 8.5l1.5 1.5 2.5-3M6.5 15.5L8 17l2.5-3M13.5 8.5h4.5M13.5 15.5h4.5"/></svg>Hỗ trợ tuyển dụng</div>
+  <nav aria-label="Các trang">
+    <a data-page="" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5L12 4l8 6.5V20h-5.5v-5.5h-5V20H4z"/></svg>Trang chủ</a>
+    <a href="../sang-loc/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>Sàng lọc</a>
+    <a href="#content" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11.5H10L5.5 20v-3.5H4z"/></svg>Hỏi đáp CV</a>
+    <p class="grp">Dữ liệu và đánh giá</p>
+    <a data-page="Gan_nhan" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h10.5L20 12l-5.5 5.5H4z"/></svg>Gán nhãn</a>
+    <a data-page="Danh_gia" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-8M12 20V4M19 20v-5"/></svg>Đánh giá</a>
+    <a data-page="Quan_tri" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h8M18 8h2M4 16h2M12 16h8M15 5.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5zM9 13.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5z"/></svg>Quản trị</a>
+  </nav>
+</aside>
+<div class="app">
+  <header class="top line">
+    <div><h1>Hỏi đáp CV</h1><p>Kết quả chỉ để tham khảo, quyết định thuộc về nhà tuyển dụng.</p></div>
+    <div class="top-r"><span class="sample" id="sample" hidden>Dữ liệu mẫu</span><button class="btn" id="fresh" data-act="fresh" disabled>Bắt đầu lại</button></div>
+  </header>
+  <main id="content" class="qa" tabindex="-1"></main>
+  <footer class="foot"><div class="chosen" id="picked"></div>
+  <form class="ask" id="ask"><textarea id="q" rows="1" maxlength="500" aria-label="Câu hỏi về kho CV" placeholder="Hỏi về kỹ năng, kinh nghiệm của ứng viên"></textarea><button class="btn pri" id="send">Hỏi</button><button class="btn" id="stop" type="button" data-act="stop" hidden>Dừng</button></form></footer>
+</div>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript>Trang này cần bật JavaScript.</noscript>
+</body>
+</html>

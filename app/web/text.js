@@ -59,3 +59,13 @@ export function highlight(text, spans, rows, current) {
   }
   return html;
 }
+
+/** Tìm trích dẫn nguyên văn, bỏ qua khác biệt khoảng trắng và hoa thường; vị trí đếm theo ký tự Unicode. */
+export function locate(text, quote) {
+  const words = String(quote || '').trim().split(/\s+/).filter(Boolean); if (!words.length || !text) return null;
+  const found = new RegExp(words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+'), 'iu').exec(text); if (!found) return null;
+  const start = Array.from(text.slice(0, found.index)).length;
+  return { start, end: start + Array.from(found[0]).length, quote: found[0] };
+}
+/** F7.7 — Cùng định dạng với `admin/export.py`: BOM, CRLF, chặn công thức ở đầu ô. */
+export const csv = (head, rows) => `\ufeff${[head, ...rows].map(r => r.map(v => { let t = v == null ? '' : String(v); if (typeof v === 'string' && /^[=+\-@\t\r\n]/.test(t)) t = `'${t}`; return /[",\r\n]/.test(t) ? `"${t.replaceAll('"', '""')}"` : t; }).join(',')).join('\r\n')}\r\n`;

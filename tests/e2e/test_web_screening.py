@@ -3,7 +3,6 @@
 Cần Python Playwright và Chromium; thiếu thì bỏ qua. Không gọi Ollama hay mạng.
 """
 
-import os
 import threading
 from collections.abc import Iterator
 from pathlib import Path
@@ -15,25 +14,11 @@ import uvicorn
 
 from app.mock import backend, data, server
 from tests.e2e.fake_stack import serve
+from tests.e2e.web import SIZES, shot
 
 pytestmark = pytest.mark.slow
 
 ROOT = Path(__file__).resolve().parents[2]
-SIZES = [(1366, 768), (1920, 1080), (390, 844)]
-
-
-@pytest.fixture(scope="module")
-def browser() -> Iterator[Any]:
-    sync_api = pytest.importorskip("playwright.sync_api")
-    with sync_api.sync_playwright() as driver:
-        try:
-            chromium = driver.chromium.launch(
-                executable_path=os.getenv("CHROMIUM_PATH") or None
-            )
-        except sync_api.Error:
-            pytest.skip("Chưa có Chromium cho Playwright")
-        yield chromium
-        chromium.close()
 
 
 @pytest.fixture(params=SIZES, ids=lambda size: f"{size[0]}px")
@@ -57,17 +42,6 @@ def page(request: Any, browser: Any, tmp_path: Path) -> Iterator[Any]:
         yield tab
         tab.close()
         assert errors == []
-
-
-def shot(page: Any, name: str) -> None:
-    """Không tràn ngang ở mọi bước; lưu ảnh khi có WEB_SHOTS_DIR."""
-    folder = os.getenv("WEB_SHOTS_DIR")
-    if folder:
-        Path(folder).mkdir(parents=True, exist_ok=True)
-        width = page.viewport_size["width"]
-        page.screenshot(path=f"{folder}/{width}-{name}.png", full_page=width < 800)
-    extra = page.evaluate("document.documentElement.scrollWidth - innerWidth")
-    assert extra <= 0, f"{name}: tràn ngang {extra}px"
 
 
 def wait_step(page: Any, text: str) -> None:

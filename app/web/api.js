@@ -16,12 +16,12 @@ export class ApiError extends Error {
 let onMock = () => {};
 export const whenMock = f => { onMock = f; };
 
-async function send(method, path, { json, form, params, headers = {}, timeout = 20_000 } = {}) {
+async function send(method, path, { json, form, params, headers = {}, timeout = 20_000, signal } = {}) {
   const query = new URLSearchParams(Object.entries(params || {}).filter(([, v]) => v != null && v !== ''));
   let res;
   try {
     res = await fetch(`${BASE}${path}${query.size ? `?${query}` : ''}`, {
-      method, cache: 'no-store', signal: AbortSignal.timeout(timeout),
+      method, cache: 'no-store', signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeout)]) : AbortSignal.timeout(timeout),
       headers: json === undefined ? headers : { ...headers, 'Content-Type': 'application/json' },
       body: json === undefined ? form : JSON.stringify(json),
     });
@@ -42,6 +42,24 @@ async function all(path) {
     if (!Array.isArray(page.items)) throw new ApiError('invalid_response');
     items.push(...page.items);
     if (!page.items.length || items.length >= page.total) return items;
+  }
+}
+/** F7.9 — Lần lượt các QAAnswer; thiếu dòng kết thúc là mất kết nối, không phải kết quả cuối. */
+async function* askSteps(question, session_id, signal) {
+  const res = await send('POST', '/qa/stream', { json: { question, session_id }, timeout: SLOW, signal });
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  for (let rest = ''; ;) {
+    let part;
+    try { part = await reader.read(); } catch (e) { throw new ApiError(e.name === 'TimeoutError' ? 'api_timeout' : 'api_unreachable'); }
+    const lines = (rest + (part.value || '')).split('\n'); rest = part.done ? '' : lines.pop();
+    for (const line of lines.filter(l => l.trim())) {
+      let body; try { body = JSON.parse(line); } catch { throw new ApiError('invalid_response'); }
+      if (body.done === true) return;
+      if (body.error) throw new ApiError(body.error.code || 'invalid_response');
+      if (!body.answer) throw new ApiError('invalid_response');
+      yield body.answer;
+    }
+    if (part.done) throw new ApiError('api_unreachable');
   }
 }
 const seg = encodeURIComponent;
@@ -73,5 +91,8 @@ export const api = {
   summary: (run, cv) => call('POST', `/screenings/${seg(run)}/candidates/${seg(cv)}/summary`, { timeout: SLOW }),
   compare: (run, cvs) => call('GET', `/screenings/${seg(run)}/compare`, { params: { cv_ids: cvs.join(',') } }),
   feedback: (run, body) => call('POST', `/screenings/${seg(run)}/feedback`, { json: body }),
+  ready: async () => (await call('GET', '/cvs', { params: { status: 'indexed', limit: 1 } })).total,
+  askSteps,
+  askPerson: (cv, question) => call('POST', `/qa/cvs/${seg(cv)}`, { json: { question }, timeout: SLOW }),
   csv: async run => (await send('GET', `/screenings/${seg(run)}/export`, { timeout: 60_000 })).blob(),
 };

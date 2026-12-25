@@ -46,6 +46,16 @@ Bản HTML, CSS, JS không cần bước build, do API phục vụ tại `/sang-
 - Dưới CV đang mở có ô "Hỏi về người này" (F7.10); câu trả lời là văn tự nhiên, trích dẫn nằm trong khung "Xem trong CV" đóng sẵn, các câu đã hỏi giữ theo từng CV trong phiên.
 - Gợi ý 3 câu hỏi mẫu khi trang trống.
 
+### 3.1. Bản HTML của trang Hỏi đáp CV
+
+Phục vụ tại `/hoi-dap/`, cùng cách làm với §2.1; trang Streamlit giữ nguyên làm dự phòng.
+
+- Kết quả là danh sách để làm việc: mỗi người một dòng, gồm câu kể việc đã làm hoặc trích dẫn, chia theo nhóm F7.8. Nhóm “Chỉ nhắc tới” thu gọn nhưng luôn mở được.
+- Danh sách tạm (F7.9) dùng được ngay: chọn người và mở CV trong lúc hệ thống còn xem kỹ. Dừng, mất kết nối hay tải lại trang thì danh sách đã có vẫn còn.
+- Mở một người: trích dẫn và ô hỏi riêng (F7.10) ở bên trái, CV đã ẩn danh ở bên phải, bấm trích dẫn thì tô sáng trong CV. Ý có trích dẫn không khớp nguyên văn CV thì không hiện.
+- Chọn CV rồi tải CSV hoặc chuyển sang `/sang-loc/?cv_ids=`, tối đa 50 CV mỗi lượt.
+- Câu hỏi và câu trả lời (đã ẩn danh) giữ trong `sessionStorage` của tab; mất khi đóng tab, bấm “Bắt đầu lại” hoặc xóa một CV.
+
 ## 4. Trang Gán nhãn (`3_Gan_nhan.py`) — UC09, UC10
 
 Theo `specs/labeling.md` F8.2: trang chỉ để xem nhãn do giám khảo LLM tạo (không chấm tay); JD trái, CV phải; nhãn và lý do của A, B, C, nhãn cuối; lọc cặp lệch. Tab "Bất đồng" (F8.5): danh sách cặp A và B lệch nhau, kèm nhãn và lý do của C (nhãn cuối do C quyết, trang không cho chọn tay). Tab "Đồng thuận": kappa A–B và kappa từng giám khảo với D1 (F8.4).
