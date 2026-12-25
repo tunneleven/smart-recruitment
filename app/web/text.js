@@ -69,3 +69,5 @@ export function locate(text, quote) {
 }
 /** F7.7 — Cùng định dạng với `admin/export.py`: BOM, CRLF, chặn công thức ở đầu ô. */
 export const csv = (head, rows) => `\ufeff${[head, ...rows].map(r => r.map(v => { let t = v == null ? '' : String(v); if (typeof v === 'string' && /^[=+\-@\t\r\n]/.test(t)) t = `'${t}`; return /[",\r\n]/.test(t) ? `"${t.replaceAll('"', '""')}"` : t; }).join(',')).join('\r\n')}\r\n`;
+/** F10.1 — Tên dễ hiểu của các dịch vụ trong `/health`. */
+export const SERVICES = { api: 'API', db: 'Cơ sở dữ liệu', ingestion: 'Bộ nạp CV', llm: 'Mô hình ngôn ngữ', embedding: 'Mô hình tìm theo ý nghĩa', vector_db: 'Kho tìm kiếm', reranker: 'Mô hình đọc lại' };

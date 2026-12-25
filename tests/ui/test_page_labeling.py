@@ -19,7 +19,7 @@ def test_f8_2_page_shows_a_b_c_final_and_reasons_from_mock_fixture(
     assert not page.exception
     text = "\n".join(item.value for item in page.text)
     assert "CV ẩn danh" in text
-    assert "JD fixture" in text
+    assert "Lập trình viên Backend Python" in text
     assert "Giám khảo A: 1/3" in text
     assert "Giám khảo B: 2/3" in text
     assert "Giám khảo C: 1/3" in text

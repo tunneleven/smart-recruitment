@@ -193,3 +193,50 @@ def test_f9_5_api_bias_job_writes_into_reports(env, monkeypatch) -> None:
         "/api/v1/eval/bias", json={"config": _config(split="test")}
     )
     assert _code(response) == (422, "final_required")
+
+
+def test_f9_1_f9_2_api_lists_configs_and_reads_reports(
+    env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = env.tmp / "reports"
+    monkeypatch.setenv("REPORTS_DIR", str(root))
+    assert env.client.get("/api/v1/eval/reports").json() == {"items": []}
+    (root / "2026-12-01").mkdir(parents=True)
+    (root / "2026-12-01/comparison.csv").write_text(
+        'Dataset,Phương pháp,nDCG@10\nD1,M-A TF-IDF,"0.1234 [0.1000, 0.1500]"\n',
+        encoding="utf-8",
+    )
+    (root / "final").mkdir()
+    (root / "final/comparison.csv").write_text(
+        "phuong_phap,MRR,MRR_ci_thap,MRR_ci_cao,Recall@N,giay_moi_cv\n"
+        "M-B Embedding,0.7385,0.6264,0.8477,,0.03\n",
+        encoding="utf-8",
+    )
+    (root / "final/significance.csv").write_text(
+        "so_sanh,chi_so,so_jd,chenh_lech,ci95_thap,ci95_cao,p_value,p_duoi_0_05\n"
+        "M-A -> M-B,P@5,29,-0.0690,-0.1241,-0.0207,0.0096,co\n",
+        encoding="utf-8",
+    )
+    listed = env.client.get("/api/v1/eval/reports").json()["items"]
+    assert listed == ["final", "2026-12-01"]
+
+    body = env.client.get("/api/v1/eval/reports/2026-12-01").json()
+    row = body["tables"]["comparison"][0]
+    assert row["nDCG@10"] == "0.1234 [0.1000, 0.1500]"
+    assert body["tables"]["bias"] is None and "circularity" in body["warning"]
+    final = env.client.get("/api/v1/eval/reports/final").json()["tables"]
+    assert final["comparison"][0]["MRR"] == "0.7385 [0.6264, 0.8477]"
+    assert final["comparison"][0]["Recall@N"] == "—"
+    assert final["significance"][0]["Kết luận"] == "p < 0.05"
+
+    # Tên lạ hoặc liên kết ra ngoài thư mục báo cáo không được đọc.
+    outside = env.tmp / "outside"
+    outside.mkdir()
+    (outside / "comparison.csv").write_text("a\n1\n", encoding="utf-8")
+    (root / "link").symlink_to(outside)
+    for name in ("link", "khong-co", "..", "%2e%2e%2foutside"):
+        assert env.client.get(f"/api/v1/eval/reports/{name}").status_code == 404
+
+    configs = env.client.get("/api/v1/eval/configs").json()["items"]
+    methods = {item["file"]: item["config"]["method"] for item in configs}
+    assert methods["m_d.yaml"] == "hybrid_ce_llm"

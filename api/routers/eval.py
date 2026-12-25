@@ -1,5 +1,6 @@
 """F9.1–F9.6, F9.8 — API đánh giá; gọi cùng hàm với các lệnh `python -m eval.*`."""
 
+import csv
 import os
 import re
 from dataclasses import dataclass
@@ -7,6 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Any
 
+import yaml
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -14,14 +16,14 @@ from api.errors import APIError
 from api.jobs import Jobs, JobWork, Progress
 from api.routers.screenings import _check_models, _translate, get_screening_deps
 from api.routers.system import get_jobs
-from core.config import EVAL_ERROR_TOP
+from core.config import EVAL_ERROR_TOP, EVAL_SIGNIFICANCE_LEVEL
 from core.ingestion.chunk import load_embedding_tokenizer
 from core.models.embedding import Embedder, OllamaEmbedder
 from core.retrieval.screening import ScreeningDeps, ScreeningError
 from core.schemas import RunConfig
 from eval.bias import TEST_MANIFEST, BiasResources, run_bias
 from eval.errors import top_errors
-from eval.report import compare_runs
+from eval.report import CIRCULARITY_WARNING, compare_runs
 from eval.run import IndexedVectors, check_gate, has_test_run, parse_config, run_config
 from eval.screening_run import HYBRID_METHODS, effective_settings
 
@@ -31,6 +33,8 @@ router = APIRouter(prefix="/eval", tags=["eval"])
 _RUN_ID = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 _ATTEMPT = re.compile(r"[0-9a-f]{32}")
 _MAX_ID_CHARS = 200
+_FINAL_METRICS = ("P@5", "P@10", "nDCG@10", "MRR", "Recall@N", "Faithfulness")
+_TABLES = ("comparison", "significance", "cost", "bias", "errors")
 
 
 @dataclass
@@ -149,6 +153,99 @@ def _submit(jobs: Jobs, job_type: str, work: JobWork) -> dict[str, str]:
             503, "jobs_unavailable", "Không thể xếp lượt xử lý vào hàng đợi."
         ) from None
     return {"job_id": job.job_id, "status": job.status}
+
+
+@router.get("/configs")
+def list_configs() -> dict[str, list[dict[str, Any]]]:
+    """F9.1 — Các tệp cấu hình thí nghiệm có sẵn; bỏ tệp không đọc được."""
+    items = []
+    for path in sorted(
+        Path(os.getenv("EVAL_CONFIG_DIR", "eval/configs")).glob("*.yaml")
+    ):
+        try:
+            value = yaml.safe_load(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, yaml.YAMLError):
+            continue
+        if isinstance(value, dict) and {"name", "dataset", "method"} <= set(value):
+            items.append({"file": path.name, "config": value})
+    return {"items": items}
+
+
+def _reports() -> dict[str, Path]:
+    root = Path(os.getenv("REPORTS_DIR", "reports"))
+    names = sorted((p.parent for p in root.glob("*/comparison.csv")), reverse=True)
+    # Symlink trỏ ra ngoài thư mục báo cáo không được đọc.
+    return {p.name: p for p in names if p.resolve().parent == root.resolve()}
+
+
+def _read_csv(path: Path) -> list[dict[str, str]] | None:
+    try:
+        with path.open(encoding="utf-8-sig", newline="") as source:
+            return [
+                {key: value or "" for key, value in row.items() if key}
+                for row in csv.DictReader(source)
+            ]
+    except (OSError, UnicodeError, csv.Error):
+        return None
+
+
+def _interval(row: dict[str, str], value: str, low: str, high: str) -> str:
+    if not row.get(value):
+        return "—"
+    return f"{row[value]} [{row.get(low) or '—'}, {row.get(high) or '—'}]"
+
+
+def _from_final(table: str, row: dict[str, str]) -> dict[str, str]:
+    """F9.2 — Bảng gọn của `reports/final` (D1, validation) về cột của comparison."""
+    if table == "comparison" and "phuong_phap" in row:
+        return {
+            "Dataset": "D1",
+            "Split": "val",
+            "Phương pháp": row["phuong_phap"],
+            **{
+                name: _interval(row, name, f"{name}_ci_thap", f"{name}_ci_cao")
+                for name in _FINAL_METRICS
+            },
+            "Giây/CV": (row.get("giay_moi_cv") or "—").replace(
+                "rieng buoc LLM", "riêng bước LLM"
+            ),
+            "Token/CV": row.get("token_moi_cv") or "—",
+        }
+    if table == "significance" and "so_sanh" in row:
+        return {
+            "So sánh": row["so_sanh"],
+            "Chỉ số": row.get("chi_so", ""),
+            "Số JD": row.get("so_jd", ""),
+            "Chênh lệch (B − A)": _interval(row, "chenh_lech", "ci95_thap", "ci95_cao"),
+            "p-value": row.get("p_value", ""),
+            "Kết luận": f"p < {EVAL_SIGNIFICANCE_LEVEL}"
+            if row.get("p_duoi_0_05") == "co"
+            else "không có ý nghĩa thống kê",
+        }
+    return row
+
+
+@router.get("/reports")
+def list_reports() -> dict[str, list[str]]:
+    """F9.2 — Tên các báo cáo đã lưu, mới nhất trước."""
+    return {"items": list(_reports())}
+
+
+@router.get("/reports/{name}")
+def get_report(name: str) -> dict[str, Any]:
+    """F9.2–F9.8 — Các bảng CSV của một báo cáo, giữ nguyên chữ; thiếu thì null."""
+    folder = _reports().get(name)
+    tables: dict[str, list[dict[str, str]] | None] = {}
+    for table in _TABLES if folder else ():
+        rows = _read_csv(folder / f"{table}.csv") if folder else None
+        tables[table] = rows and [_from_final(table, row) for row in rows]
+    if not tables.get("comparison"):
+        raise APIError(404, "report_not_found", "Không tìm thấy báo cáo.")
+    return {
+        "report": name,
+        "warning": CIRCULARITY_WARNING.removeprefix("> "),
+        "tables": tables,
+    }
 
 
 @router.post("/runs", status_code=202)

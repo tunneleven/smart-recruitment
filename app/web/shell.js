@@ -1,5 +1,6 @@
 // Phần chung của các trang HTML: menu, thông báo, nhãn dữ liệu mẫu, tải tệp.
 import { ApiError, whenMock } from './api.js';
+import { esc } from './text.js';
 
 export const $ = s => document.querySelector(s);
 let toastTimer;
@@ -12,6 +13,18 @@ export function download(blob, name) {
   a.href = u; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 1000);
 }
 
+const here = $('nav [aria-current]'); here.parentElement.scrollLeft = here.offsetLeft - 60; // điện thoại: menu cuộn ngang
 whenMock(() => { $('#sample').hidden = false; });
-// Các trang chưa có bản HTML vẫn là Streamlit, chạy ở cổng 8501 trên cùng máy.
-for (const a of document.querySelectorAll('[data-page]')) a.href = `${location.protocol}//${location.hostname}:8501/${a.dataset.page}`;
+
+/** Bảng chữ thuần từ các hàng `{cột: giá trị}`; `cols` là [khóa, tiêu đề, cách vẽ]. */
+export const grid = (rows, cols, cls = '') => `<div class="tw ${cls}"><table><thead><tr>${cols.map(([, t]) => `<th>${t}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${cols.map(([k, , f]) => `<td>${f ? f(r[k], r) : esc(r[k] ?? '—')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+export const tabs = (list, on) => Object.entries(list).map(([k, t]) => `<button role="tab" id="t-${k}" data-act="tab" data-v="${k}" aria-selected="${k === on}">${t}</button>`).join('');
+export const failed = (e, act = 'reload') => `<p class="note err" role="alert">${esc(problem(e))} <button class="link" data-act="${act}">Thử lại</button></p>`;
+/** Mọi nút dùng `data-act`; lỗi bất ngờ thành thông báo, không làm hỏng trang. */
+export function actions(ACT) {
+  document.addEventListener('click', e => {
+    if (e.target.closest('label,input,select,textarea')) return;
+    const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
+    $('#toast').textContent = ''; Promise.resolve(ACT[b.dataset.act](b.dataset.v, b)).catch(x => toast(problem(x)));
+  });
+}

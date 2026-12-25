@@ -11,14 +11,6 @@ from app.client import APIClientError, is_mock
 from app.components.common import guard, md, method_label, page_header, show_error
 from app.components.jobs import follow_job, pending_job, start_job
 
-# Chép nguyên văn từ docs/EVALUATION.md §7.
-CIRCULARITY_WARNING = (
-    "Nhãn xếp hạng của D1 là nhãn công khai có sẵn. Đáp án của bộ câu hỏi "
-    "Hỏi đáp do LLM soạn. Vì hệ thống được đánh giá cũng dùng LLM, số đo Hỏi đáp "
-    "có nguy cơ vòng lặp (circularity): model soạn đáp án và hệ thống có thể cùng "
-    "thiên lệch. Bảng so sánh bốn phương pháp trên D1 là thước đo chính; số đo "
-    "Hỏi đáp là bổ trợ."
-)
 DATASETS = {
     "resume_jd_fit_en": "D1 (tiếng Anh, công khai)",
     "resume_fit_data_en": "D2 (tiếng Anh, công khai)",
@@ -170,7 +162,7 @@ def _table(rows: list[dict[str, str]], columns: list[str] | None = None) -> None
 
 def _report_section() -> None:
     st.subheader("Kết quả đã lưu")
-    st.warning(CIRCULARITY_WARNING)
+    st.warning(reports.CIRCULARITY_WARNING)
     names = reports.list_reports()
     if not names:
         st.info(

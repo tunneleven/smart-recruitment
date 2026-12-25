@@ -23,7 +23,7 @@ from eval.faithfulness import citation_faithfulness
 from eval.metrics import JDMetrics, RankingMetrics, evaluate_rankings
 from eval.stats import bootstrap_ci, median, paired_bootstrap
 
-_CIRCULARITY_WARNING = (
+CIRCULARITY_WARNING = (
     "> Nhãn xếp hạng của D1 là nhãn công khai có sẵn. Đáp án của bộ câu hỏi "
     "Hỏi đáp do LLM soạn. Vì hệ thống được đánh giá cũng dùng LLM, số đo Hỏi đáp "
     "có nguy cơ vòng lặp (circularity): model soạn đáp án và hệ thống có thể cùng "
@@ -537,7 +537,7 @@ def compare_runs(
     runs = [_read_run(Path(path)) for path in run_paths]
     tests, skipped = _paired_tests(runs, resamples)
     return {
-        "warning": _CIRCULARITY_WARNING.removeprefix("> "),
+        "warning": CIRCULARITY_WARNING.removeprefix("> "),
         "note": _UNLABELED_NOTE,
         "runs": [
             {
@@ -597,7 +597,7 @@ def generate_report(
             row["Split"] = _BASELINE_SPLIT
     output.mkdir(parents=True, exist_ok=True)
 
-    markdown = [_CIRCULARITY_WARNING, ""]
+    markdown = [CIRCULARITY_WARNING, ""]
     if strict_baseline:
         markdown.extend((f"Baseline M-A, M-B — split: {_BASELINE_SPLIT}.", ""))
     dataset_order = ("D1", "D2", "D4")
