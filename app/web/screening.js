@@ -381,7 +381,7 @@ const ACT = {
       await api.removeCv(v); $('#dlg').close();
       S.cvs = S.cvs.filter(c => c.cv_id !== v); S.cmp = S.cmp.filter(x => x !== v); S.chosen = S.chosen.filter(x => x !== v); S.upload = null; S.table = null;
       // Bỏ mọi bản đệm còn dữ liệu của CV đã xóa.
-      delete S.people[v]; delete S.texts[v]; sessionStorage.removeItem('qa');
+      delete S.people[v]; delete S.texts[v];
       for (const store of [S.detail, S.summary, S.notes, S.feedback]) for (const k of Object.keys(store)) if (k.endsWith(`|${v}`)) delete store[k];
       for (const m of Object.keys(S.lists)) S.lists[m] = S.lists[m].filter(r => r.cv_id !== v);
       toast(`Deleted ${v}.`);

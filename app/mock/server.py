@@ -15,7 +15,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 
 from api.web import mount_web
-from app.mock import backend
+from app.mock import backend, data
 
 
 async def _body(request: Request) -> tuple[Any, dict[str, str], list[Any]]:
@@ -79,13 +79,22 @@ def create_app(pause: float = 3.0) -> FastAPI:
 
 
 def seed() -> None:
-    """T60 — Một JD đã chốt và một lượt đã lưu để Trang chủ không trống."""
+    """T60, F7.11 — Một JD đã chốt, một lượt sàng lọc và một cuộc chat đã lưu."""
     run = {"jd_id": "jd_1", "jd_version": 1, "method": "hybrid_ce_llm"}
     for path, body in (
         ("/jds/jd_1/analyze", None),
         ("/jds/jd_1/lock", None),
         ("/screenings", {**run, "N": 20, "k": 10}),
     ):
+        reply = backend.handle("POST", path, json=body)
+        if not reply.is_success:
+            raise RuntimeError(f"{path}: {reply.status_code}")
+
+    for path, asked in (
+        ("/qa", "Which candidates have PostgreSQL experience in fintech?"),
+        (f"/qa/cvs/{data.CV01}", "Has this person used PostgreSQL?"),
+    ):
+        body = {"question": asked, "session_id": "sample"}
         reply = backend.handle("POST", path, json=body)
         if not reply.is_success:
             raise RuntimeError(f"{path}: {reply.status_code}")

@@ -180,7 +180,11 @@ Lỗi: `jd_not_found`, `screening_not_found`, `candidate_not_found` (404); `jd_n
 |---|---|---|---|
 | POST | `/qa` | `{"question", "session_id"}` → QAAnswer | F7.1–F7.6 |
 | POST | `/qa/stream` | Cùng payload → các dòng JSON (`application/x-ndjson`) | F7.9 |
-| POST | `/qa/cvs/{cv_id}` | `{"question"}` → QAAnswer về riêng CV đó, không có `matches` | F7.10 |
+| POST | `/qa/cvs/{cv_id}` | `{"question", "session_id"}` → QAAnswer về riêng CV đó, không có `matches` | F7.10 |
+| GET | `/qa/sessions` | Các cuộc đã lưu, mới dùng nhất trước: `{"items": [{"session_id", "title", "created_at", "updated_at", "turns"}], "total"}`; `limit`, `offset` | F7.11 |
+| GET | `/qa/sessions/{session_id}` | Một cuộc; `turns` là danh sách `{"turn_id", "cv_id", "question", "status", "answer", "created_at"}` | F7.11 |
+| PUT | `/qa/sessions/{session_id}` | `{"title"}` → 204 | F7.11 |
+| DELETE | `/qa/sessions/{session_id}` | Xóa cuộc và mọi lượt → 204 | F7.11 |
 
 `question` bắt buộc, không rỗng, tối đa `QA_MAX_QUESTION_CHARS` (500) ký tự; `session_id` tùy chọn (1–100 ký tự). Trả `200` cho cả ba `status`: `answered`, `not_found`, `refused`.
 
@@ -198,7 +202,7 @@ Lỗi: `jd_not_found`, `screening_not_found`, `candidate_not_found` (404); `jd_n
 ```
 
 - `/qa/cvs/{cv_id}`: thêm lỗi `cv_not_found` (404) và `cv_not_indexed` (409).
-- `/qa/stream`: mỗi dòng `{"answer": QAAnswer}`; dòng đầu có thể là danh sách tạm với mọi `verdict` là `unchecked`, dòng `answer` cuối giống kết quả của `/qa`. Kết thúc bằng `{"done": true}`, hoặc `{"error": {"code", "message"}}` nếu lỗi giữa chừng. Lỗi trước dòng đầu trả mã HTTP như `/qa`. Thiếu dòng kết thúc nghĩa là kết nối bị ngắt.
+- `/qa/stream`: mỗi dòng `{"answer": QAAnswer}`, dòng đầu có thêm `turn_id` nếu lượt được lưu; dòng đầu có thể là danh sách tạm với mọi `verdict` là `unchecked`, dòng `answer` cuối giống kết quả của `/qa`. Kết thúc bằng `{"done": true}`, hoặc `{"error": {"code", "message"}}` nếu lỗi giữa chừng. Lỗi trước dòng đầu trả mã HTTP như `/qa`. Thiếu dòng kết thúc nghĩa là kết nối bị ngắt.
 - `answer` và `candidates` do hệ thống đặt từ các ý còn lại sau F7.4; câu chữ của model chỉ nằm trong `claims[].text`.
 - `quote` là đoạn nguyên văn đã xác minh trong chunk nguồn; ý không có trích dẫn kiểm được bị bỏ (F7.4).
 - `matches[].total_years` là tổng số năm kinh nghiệm hệ thống ước lượng từ mốc thời gian trong CV; `null` là chưa rõ.
@@ -206,7 +210,8 @@ Lỗi: `jd_not_found`, `screening_not_found`, `candidate_not_found` (404); `jd_n
 - `matches[].verdict` (F7.8): `confirmed` (LLM đọc bằng chứng và thấy đáp ứng), `mentioned` (chỉ nhắc tới), `unchecked` (chưa kiểm tra), `estimated` (câu chỉ hỏi số năm: xếp theo số năm ước lượng, LLM không đọc; `evidence` là các mốc thời gian, có thể trống). `mentioned` không bị loại khỏi danh sách; `not_found` vẫn có thể kèm `matches`.
 - `not_found` khi không có đoạn nào qua bộ lọc hoặc không còn ý nào hợp lệ, và quét toàn kho cũng không có CV nào. `refused` (F7.5) có `refusal_reason` và `claims`, `candidates` rỗng.
 - Hỏi đáp luôn dùng model local, kể cả khi `LLM_MODE=api`.
-- Có `session_id` thì server giữ `QA_HISTORY_TURNS` (5) lượt gần nhất trong bộ nhớ (mất khi khởi động lại) và viết lại câu nối tiếp thành câu độc lập; câu viết lại đi qua F7.5 như câu gõ trực tiếp. Lượt bị từ chối hoặc lỗi không được lưu.
+- Có `session_id` thì server dùng `QA_HISTORY_TURNS` (5) lượt gần nhất (nạp lại từ cuộc đã lưu sau khi khởi động lại) và viết lại câu nối tiếp thành câu độc lập; câu viết lại đi qua F7.5 như câu gõ trực tiếp. Lượt bị từ chối hoặc lỗi không được dùng làm ngữ cảnh.
+- Có `session_id` thì lượt hỏi được lưu (F7.11). `turns[].status`: `running` (`answer` trống hoặc là danh sách tạm), `done`, `failed`; `turns[].cv_id` khác `null` là câu hỏi về riêng CV đó. Thêm lỗi `qa_session_not_found` (404).
 
 Lỗi: `validation_error` (422); `index_unavailable`, `embedding_unavailable`, `reranker_unavailable`, `llm_unavailable` (503). Lỗi LLM ở bước phân tích câu hỏi không báo lỗi: dùng nguyên câu hỏi, không lọc.
 

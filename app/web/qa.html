@@ -22,15 +22,21 @@
     <a href="../evaluation/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-8M12 20V4M19 20v-5"/></svg>Evaluation</a>
     <a href="../admin/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h8M18 8h2M4 16h2M12 16h8M15 5.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5zM9 13.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5z"/></svg>Admin</a>
   </nav>
+  <section class="chats" id="chats" aria-label="Chats"></section>
 </aside>
 <div class="app">
   <header class="top line">
     <div><h1>CV Q&amp;A</h1><p>Results are for reference only. The recruiter makes the decision.</p></div>
-    <div class="top-r"><span class="sample" id="sample" hidden>Sample data</span><button class="btn" id="fresh" data-act="fresh" disabled>Start over</button></div>
+    <div class="top-r"><span class="sample" id="sample" hidden>Sample data</span><button class="btn narrow-only" id="history" data-act="history">Chats</button><button class="btn narrow-only" id="new2" data-act="fresh">New chat</button></div>
   </header>
-  <main id="content" class="qa" tabindex="-1"></main>
-  <footer class="foot"><div class="chosen" id="picked"></div>
-  <form class="ask" id="ask"><textarea id="q" rows="1" maxlength="500" aria-label="Question about the CV library" placeholder="Ask about candidates' skills or experience"></textarea><button class="btn pri" id="send">Ask</button><button class="btn" id="stop" type="button" data-act="stop" hidden>Stop</button></form></footer>
+  <div class="talk">
+    <div class="talk-l">
+      <main id="content" class="thread" tabindex="-1"></main>
+      <footer class="foot"><div id="picked"></div>
+      <form class="box" id="ask"><div id="about"></div><div class="box-r"><textarea id="q" rows="1" maxlength="500" aria-label="Your question"></textarea><button class="round" id="send" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button><button class="round" id="stop" type="button" data-act="stop" aria-label="Stop waiting" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg></button></div></form></footer>
+    </div>
+    <aside class="viewer" id="viewer" aria-label="Anonymized CV" hidden></aside>
+  </div>
 </div>
 <dialog id="dlg"></dialog>
 <div id="toast" role="status" aria-live="polite"></div>

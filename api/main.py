@@ -30,6 +30,7 @@ from core.ingestion.chunk import load_embedding_tokenizer
 from core.ingestion.pipeline import IngestionPipeline, build_ingestion_pipeline
 from core.ingestion.vector_index import VectorIndex
 from core.models.embedding import OllamaEmbedder
+from core.qa.sessions import fail_unfinished
 from core.skills.taxonomy import DEFAULT_SKILLS_PATH, SkillTaxonomy
 
 _LOG = logging.getLogger(__name__)
@@ -98,6 +99,7 @@ def create_app(
         api.state.probe_http = probe_http
         api.state.data_dir = data_dir
         try:
+            fail_unfinished(factories.app_sessions)
             taxonomy = SkillTaxonomy.load(skills_path, sessions=factories.app_sessions)
             api.state.skill_taxonomy = taxonomy
             with _ingestion_resources(

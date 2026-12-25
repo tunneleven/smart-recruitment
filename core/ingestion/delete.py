@@ -21,6 +21,7 @@ from core.db.pii_models import PIIMap
 from core.db.session import SessionFactories
 from core.ingestion.bm25_index import BM25Index
 from core.ingestion.vector_index import VectorIndex
+from core.qa.sessions import forget_cv
 
 _LOG = logging.getLogger(__name__)
 _RAW_SUFFIXES = (".pdf", ".docx")
@@ -105,6 +106,7 @@ def delete_cv(
         report.results = purge(MatchResult.cv_id)
         report.labels = purge(Label.cv_id)
         purge(ExtractedCV.cv_id)
+        forget_cv(session, cv_id)
         report.chunks = purge(CVChunk.cv_id)
         # Đã chốt (docs/DECISIONS.md): CV trùng trỏ tới CV bị xóa giữ
         # status=duplicate, chỉ bỏ tham chiếu.

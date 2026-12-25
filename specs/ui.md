@@ -61,11 +61,12 @@ Bản HTML, CSS, JS không cần bước build, do API phục vụ tại `/scree
 
 Phục vụ tại `/qa/`, cùng cách làm với §2.1; trang Streamlit giữ nguyên làm dự phòng.
 
-- Kết quả là danh sách để làm việc: mỗi người một dòng, gồm câu kể việc đã làm hoặc trích dẫn, chia theo nhóm F7.8. Nhóm “Chỉ nhắc tới” thu gọn nhưng luôn mở được.
-- Danh sách tạm (F7.9) dùng được ngay: chọn người và mở CV trong lúc hệ thống còn xem kỹ. Dừng, mất kết nối hay tải lại trang thì danh sách đã có vẫn còn.
-- Mở một người: trích dẫn và ô hỏi riêng (F7.10) ở bên trái, CV đã ẩn danh ở bên phải, bấm trích dẫn thì tô sáng trong CV. Ý có trích dẫn không khớp nguyên văn CV thì không hiện.
-- Chọn CV rồi tải CSV hoặc chuyển sang `/screening/?cv_ids=`, tối đa 50 CV mỗi lượt.
-- Câu hỏi và câu trả lời (đã ẩn danh) giữ trong `sessionStorage` của tab; mất khi đóng tab, bấm “Bắt đầu lại” hoặc xóa một CV.
+- Bố cục như các ứng dụng chat AI: danh sách cuộc chat trong menu trái, luồng chat ở giữa, ô nhập ở dưới, CV mở ở cột phải.
+- Cuộc chat lưu trên máy chủ (F7.11): mở lại, tìm theo tên, đổi tên, xóa. Địa chỉ trang có mã cuộc (`/qa/#<session_id>`), không có câu hỏi. Tải lại trang hay sang cuộc khác trong lúc chờ thì câu trả lời vẫn hiện khi xong.
+- Kết quả tìm người là danh sách ngay trong câu trả lời: mỗi người một dòng, gồm câu kể việc đã làm hoặc trích dẫn, chia theo nhóm F7.8, hiện 5 người đầu mỗi nhóm rồi “Show more”. Nhóm “Only mentioned” thu gọn nhưng luôn mở được.
+- Danh sách tạm (F7.9) dùng được ngay: chọn người và mở CV trong lúc hệ thống còn xem kỹ.
+- Mở một người: CV đã ẩn danh ở cột phải, trích dẫn được tô sáng và chuyển lần lượt được, tải về dạng `.txt`. Ô nhập chuyển sang hỏi riêng người đó (F7.10) và có nhãn “About …”; bỏ nhãn thì hỏi lại cả kho. Câu trả lời nằm trong cùng luồng chat. Ý có trích dẫn không khớp nguyên văn CV thì không hiện.
+- Lựa chọn dùng chung cho cả cuộc chat: tải CSV hoặc chuyển sang `/screening/?cv_ids=`, tối đa 50 CV mỗi lượt.
 
 ## 4. Trang Gán nhãn (`3_Gan_nhan.py`) — UC09, UC10
 

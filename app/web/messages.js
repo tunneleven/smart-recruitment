@@ -14,6 +14,7 @@ export const MESSAGES = {
   "job_not_found": "The job was not found (the API may have just restarted).",
   "job_failed": "The job failed. Try running it again.",
   "job_timeout": "The job ran longer than the watching time limit.",
+  "qa_session_not_found": "This chat no longer exists.",
   "cv_not_indexed": "This CV is not indexed yet, so it cannot be used for Q&A.",
   "cv_not_found": "The CV was not found. It may have been deleted.",
   "ingestion_unavailable": "The CV intake service is not ready.",

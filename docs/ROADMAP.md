@@ -16,7 +16,7 @@ Phạm vi và quyết định đã chốt: `docs/DECISIONS.md`. Số liệu: `re
 | 0. Nền tảng | Repo, CI, Docker Compose, cấu hình, schema, lớp LLM, log, CSDL | CI chạy `pytest`, `ruff`, `mypy`; `/health` báo trạng thái từng dịch vụ |
 | 1. Dữ liệu và tiếp nhận CV | F1.1–F1.11, F2.1–F2.6, F3.1–F3.4; tải, ẩn danh, loại trùng D1 | 592 CV của D1 đã lập chỉ mục, 2.756 đoạn |
 | 2. Baseline và gán nhãn | M-A, M-B; F9.1, F9.2; công cụ F8.1–F8.6; chia tập D1 | `reports/baseline/`, `data/splits/d1_split_v3.json` |
-| 3. LLM và RAG | F4.1–F4.6, F5.2–F5.11, F6.1–F6.6, F7.1–F7.10 | M-C, M-D và Hỏi đáp chạy với model thật |
+| 3. LLM và RAG | F4.1–F4.6, F5.2–F5.11, F6.1–F6.6, F7.1–F7.11 | M-C, M-D và Hỏi đáp chạy với model thật |
 | 4. Giao diện | 5 trang Streamlit; trang HTML cho Trang chủ, Sàng lọc, Hỏi đáp | UC01–UC15 (`reports/demo/use_cases.md`), kịch bản demo 7 bước |
 | 5. Đánh giá | M-A…M-D trên 66 JD validation của D1; khoảng tin cậy và kiểm định; bộ câu hỏi Hỏi đáp | `reports/final/` |
 | 6. Đóng gói | README, tài liệu, số liệu cho báo cáo | Nhánh `main` |

@@ -383,3 +383,39 @@ class Feedback(Base):
     agree: Mapped[bool]
     note: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(_UTCDateTime(), default=_utc_now)
+
+
+class QASession(Base):
+    """F7.11 — Một cuộc hỏi đáp đã lưu."""
+
+    __tablename__ = "qa_session"
+    session_id: Mapped[str] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(_UTCDateTime(), default=_utc_now)
+    updated_at: Mapped[datetime] = mapped_column(
+        _UTCDateTime(), default=_utc_now, index=True
+    )
+
+
+class QATurn(Base):
+    """F7.11 — Một câu hỏi và QAAnswer; có `cv_id` là câu hỏi riêng về một CV (F7.10)."""
+
+    __tablename__ = "qa_turn"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('running','done','failed')", name="ck_qa_turn_status"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    session_id: Mapped[str] = mapped_column(
+        ForeignKey("qa_session.session_id"), index=True
+    )
+    cv_id: Mapped[str | None] = mapped_column(
+        ForeignKey("candidate_cv.cv_id"), index=True
+    )
+    question: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(default="running", server_default="running")
+    # Theo schemas/qa_answer.schema.json; trống khi chưa có danh sách tạm.
+    answer: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
+    created_at: Mapped[datetime] = mapped_column(_UTCDateTime(), default=_utc_now)

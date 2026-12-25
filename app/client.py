@@ -45,6 +45,7 @@ ERROR_MESSAGES: dict[str, str] = {
     "job_failed": "Tiến trình xử lý thất bại. Hãy thử chạy lại.",
     "job_timeout": "Tiến trình chạy quá thời gian theo dõi.",
     # CV
+    "qa_session_not_found": "Không tìm thấy cuộc hỏi đáp này.",
     "cv_not_indexed": "CV này chưa được lập chỉ mục nên chưa hỏi đáp được.",
     "cv_not_found": "Không tìm thấy CV. Có thể CV đã bị xóa.",
     "ingestion_unavailable": "Dịch vụ tiếp nhận CV chưa sẵn sàng.",

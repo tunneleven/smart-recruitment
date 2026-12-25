@@ -100,7 +100,8 @@ Mỗi use case ghi tác nhân, điều kiện trước, luồng chính, ngoại 
 - **Luồng chính:** gõ câu hỏi → kiểm tra thuộc tính nhạy cảm → tách query + filter → truy xuất top 8–12 chunk → LLM trả lời kèm `[cv_id:chunk_id]` → bỏ ý sai nguồn → hiển thị.
 - **Ngoại lệ:** câu hỏi nhạy cảm → từ chối; không đủ bằng chứng → "Không tìm thấy ứng viên phù hợp trong dữ liệu".
 - **Mở rộng:** chọn một CV trong danh sách và hỏi riêng về CV đó; trả lời chỉ từ CV đó, kèm trích dẫn.
-- **Chức năng:** F7.1–F7.10.
+- **Mở lại:** các cuộc hỏi đáp được lưu; mở lại, đổi tên, xóa, hỏi tiếp.
+- **Chức năng:** F7.1–F7.11.
 
 ### UC09 — Gán nhãn cặp CV–JD
 - **Tác nhân:** Admin khởi chạy; giám khảo LLM A, B chấm.
@@ -148,7 +149,7 @@ Mỗi use case ghi tác nhân, điều kiện trước, luồng chính, ngoại 
 | M5 Retrieval & Ranking | F5.1–F5.5, F5.9–F5.11 | `specs/retrieval.md` |
 | M5 Retrieval & Ranking (rerank) | F5.6–F5.8 | `specs/rerank.md` |
 | M6 Explanation | F6.1–F6.6 | `specs/explanation.md` |
-| M7 RAG Q&A | F7.1–F7.10 | `specs/rag_qa.md` |
+| M7 RAG Q&A | F7.1–F7.11 | `specs/rag_qa.md` |
 | M8 Labeling | F8.1–F8.6 | `specs/labeling.md` (+ `docs/LABELING.md`) |
 | M9 Evaluation | F9.1–F9.6, F9.8 | `specs/evaluation.md` (+ `docs/EVALUATION.md`) |
 | M10 Admin | F10.1–F10.5 | `specs/admin.md` |

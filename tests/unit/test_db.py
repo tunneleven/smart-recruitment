@@ -22,6 +22,8 @@ from core.db.models import (
     Label,
     LLMCacheEntry,
     MatchResult,
+    QASession,
+    QATurn,
     RequirementScore,
     ScreeningRun,
     Skill,
@@ -53,6 +55,8 @@ APP_TABLES = {
     "label",
     "feedback",
     "llm_cache",
+    "qa_session",
+    "qa_turn",
 }
 
 
@@ -169,6 +173,9 @@ def _seed(db: SessionFactories) -> None:
                 LLMCacheEntry(key="fixture", cv_id=CV_ID, data={}),
             ]
         )
+        session.add(QASession(session_id="fixture", title="Python"))
+        session.flush()
+        session.add(QATurn(session_id="fixture", cv_id=CV_ID, question="Python"))
     with db.pii_sessions.begin() as session:
         session.add(
             PIIMap(cv_id=CV_ID, token="[NAME_1]", original_value=b"fixture-ciphertext")
@@ -203,7 +210,7 @@ def _assert_round_trip(db: SessionFactories) -> None:
         "ocr_mean_confidence",
     }
     with db.app_sessions() as session:
-        assert len(Base.metadata.tables) == 13
+        assert len(Base.metadata.tables) == 15
         for table in Base.metadata.sorted_tables:
             assert len(session.execute(table.select()).all()) == (
                 2 if table.name == "job_description" else 1
@@ -436,7 +443,7 @@ def test_disk_migrations(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
         with db.app_sessions() as session:
             assert (
                 session.scalar(text("SELECT version_num FROM alembic_version"))
-                == "0006_app_cv_ocr"
+                == "0007_app_qa_sessions"
             )
             assert session.get_one(CandidateCV, CV_ID).anon_text == "Python"
         with db.pii_sessions() as session:

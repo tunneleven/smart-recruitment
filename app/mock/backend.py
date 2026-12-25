@@ -6,6 +6,7 @@ import io
 import json as json_lib
 import re
 from collections.abc import Callable, Mapping, Sequence
+from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import unquote
 
@@ -44,6 +45,7 @@ class MockState:
         self.jobs: dict[str, dict[str, Any]] = {}
         self.runs: dict[str, dict[str, Any]] = {}
         self.feedback: dict[tuple[str, str], dict[str, Any]] = {}
+        self.chats: dict[str, dict[str, Any]] = {}
         self.sequence = 0
 
     def next_id(self) -> int:
@@ -559,7 +561,47 @@ def _person_answer(answer: dict[str, Any], cv_id: str) -> dict[str, Any]:
     }
 
 
-def _answer_lines(answer: dict[str, Any]) -> str:
+def _save_turn(
+    body: dict[str, Any], answer: dict[str, Any], cv_id: str | None = None
+) -> int | None:
+    """F7.11 — Lưu lượt hỏi như API thật."""
+    if not (key := body.get("session_id")):
+        return None
+    now = datetime.now(UTC).isoformat()
+    head = {"session_id": key, "title": body["question"][:120], "created_at": now}
+    chat = STATE.chats.setdefault(key, {**head, "turns": []})
+    turn_id = STATE.next_id()
+    chat["updated_at"] = now
+    chat["turns"].append(
+        {
+            "turn_id": turn_id,
+            "cv_id": cv_id,
+            "question": body["question"],
+            "status": "done",
+            "answer": answer,
+            "created_at": now,
+        }
+    )
+    return turn_id
+
+
+def _chat_route(method: str, parts: list[str], params: Any, json: Any) -> Any:
+    """F7.11 — Danh sách, mở lại, đổi tên và xóa cuộc hỏi đáp."""
+    if not parts:
+        rows = sorted(STATE.chats.values(), key=lambda c: c["updated_at"], reverse=True)
+        return 200, _page([{**c, "turns": len(c["turns"])} for c in rows], params)
+    if parts[0] not in STATE.chats:
+        raise _MockError(404, "qa_session_not_found")
+    if method == "DELETE":
+        del STATE.chats[parts[0]]
+        return 204, None
+    if method == "PUT":
+        STATE.chats[parts[0]]["title"] = json["title"]
+        return 204, None
+    return 200, copy.deepcopy(STATE.chats[parts[0]])
+
+
+def _answer_lines(answer: dict[str, Any], turn_id: int | None = None) -> str:
     """F7.9 — Danh sách chưa kiểm tra trước, câu trả lời đầy đủ sau."""
     steps: list[dict[str, Any]] = []
     if matches := answer.get("matches"):
@@ -567,7 +609,10 @@ def _answer_lines(answer: dict[str, Any]) -> str:
         text = f"Có {len(matches)} người có nhắc tới."
         listed = {**answer, "answer": text, "claims": [], "candidates": []}
         steps.append({"answer": {**listed, "matches": unchecked}})
-    steps += [{"answer": answer}, {"done": True}]
+    steps.append({"answer": answer})
+    if turn_id is not None:
+        steps[0]["turn_id"] = turn_id
+    steps.append({"done": True})
     return "".join(json_lib.dumps(step) + "\n" for step in steps)
 
 
@@ -866,10 +911,15 @@ def _route(
         if parts[2] == "export":
             return 200, _export(parts[1])
     if head == "qa":
+        if len(parts) > 1 and parts[1] == "sessions":
+            return _chat_route(method, parts[2:], params, json)
         answer = _answer(json["question"])
         if len(parts) == 3:
-            return 200, _person_answer(answer, _cv(parts[2])["cv_id"])
-        return 200, _answer_lines(answer) if len(parts) > 1 else answer
+            answer = _person_answer(answer, _cv(parts[2])["cv_id"])
+            _save_turn(json, answer, parts[2])
+            return 200, answer
+        turn_id = _save_turn(json, answer)
+        return 200, _answer_lines(answer, turn_id) if len(parts) > 1 else answer
     if head == "skills":
         return 200, _skill_route(method, parts, params, json)
     if head == "labeling":

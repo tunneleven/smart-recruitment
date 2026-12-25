@@ -44,7 +44,7 @@ async function all(path) {
     if (!page.items.length || items.length >= page.total) return items;
   }
 }
-/** F7.9 — Lần lượt các QAAnswer; thiếu dòng kết thúc là mất kết nối, không phải kết quả cuối. */
+/** F7.9 — Lần lượt các `{answer, turn_id}`; thiếu dòng kết thúc là mất kết nối, không phải kết quả cuối. */
 async function* askSteps(question, session_id, signal) {
   const res = await send('POST', '/qa/stream', { json: { question, session_id }, timeout: SLOW, signal });
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -57,7 +57,7 @@ async function* askSteps(question, session_id, signal) {
       if (body.done === true) return;
       if (body.error) throw new ApiError(body.error.code || 'invalid_response');
       if (!body.answer) throw new ApiError('invalid_response');
-      yield body.answer;
+      yield body;
     }
     if (part.done) throw new ApiError('api_unreachable');
   }
@@ -94,7 +94,11 @@ export const api = {
   feedback: (run, body) => call('POST', `/screenings/${seg(run)}/feedback`, { json: body }),
   count: async status => (await call('GET', '/cvs', { params: { status, limit: 1 } })).total,
   askSteps,
-  askPerson: (cv, question) => call('POST', `/qa/cvs/${seg(cv)}`, { json: { question }, timeout: SLOW }),
+  askPerson: (cv, question, session_id) => call('POST', `/qa/cvs/${seg(cv)}`, { json: { question, session_id }, timeout: SLOW }),
+  chats: () => all('/qa/sessions'),
+  chat: id => call('GET', `/qa/sessions/${seg(id)}`),
+  renameChat: (id, title) => send('PUT', `/qa/sessions/${seg(id)}`, { json: { title } }),
+  removeChat: id => send('DELETE', `/qa/sessions/${seg(id)}`),
   pairs: params => call('GET', '/labeling/pairs', { params }),
   agreement: () => call('GET', '/labeling/agreement'),
   suggestions: () => all('/skills/suggestions'),
