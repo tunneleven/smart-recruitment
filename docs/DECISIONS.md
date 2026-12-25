@@ -35,7 +35,7 @@ Bản chốt ngày 25/12/2026. Khi tài liệu khác ghi khác file này, theo f
 | Tách từ, nhận tên riêng | `underthesea` (tiếng Việt), spaCy (tiếng Anh), cộng regex |
 | Chỉ số | Tự viết trong `eval/metrics.py`, đối chiếu với `ranx` trong test |
 | Theo dõi thí nghiệm | Thư mục run (`config.yaml`, `results.jsonl`, `log.jsonl`, `env.json`) |
-| Giao diện | 6 trang HTML (`app/web/`), chữ tiếng Anh; 5 trang Streamlit dự phòng, chữ tiếng Việt |
+| Giao diện | 5 trang HTML (`app/web/`), chữ tiếng Anh; 4 trang Streamlit dự phòng, chữ tiếng Việt |
 
 Prompt đang dùng: `prompts/ACTIVE.yaml`.
 
@@ -73,4 +73,4 @@ Prompt đang dùng: `prompts/ACTIVE.yaml`.
 
 ## 5. Hướng phát triển
 
-Bộ dữ liệu tiếng Việt có nhãn (D4), đánh giá trích xuất kỹ năng (F9.7), ablation (F9.9), truy vấn HyDE, kiểm tra câu giải thích bằng NLI (EXT-NLI).
+Fine-tune model (embedding, cross-encoder) trên nguồn dữ liệu lớn sẵn có; bộ dữ liệu tiếng Việt có nhãn (D4); thử với ngân hàng CV lớn hơn; chức năng quản lý khách hàng; đánh giá trích xuất kỹ năng (F9.7), ablation (F9.9), truy vấn HyDE, kiểm tra câu giải thích bằng NLI (EXT-NLI).

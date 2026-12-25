@@ -1,4 +1,4 @@
-"""UC09–UC14 — Gán nhãn, Đánh giá, Quản trị bản HTML: xem, chạy, sửa, báo lỗi.
+"""UC11–UC14 — Đánh giá, Quản trị bản HTML: xem, chạy, sửa, báo lỗi.
 
 Cần Python Playwright và Chromium; thiếu thì bỏ qua. Không gọi Ollama hay mạng.
 """
@@ -14,37 +14,6 @@ from tests.e2e.web import shot
 
 pytestmark = pytest.mark.slow
 HOSTILE = '<img src=x onerror="window.hacked=1">'
-
-
-def test_web_labels_are_read_only_and_marked_as_llm(sample_site: Any) -> None:
-    """F8.2, F8.4, F8.5 — Xem nhãn, lọc bất đồng, đồng thuận; không chấm tay."""
-    page = sample_site
-    backend.STATE.jds["jd_1"]["text"] = HOSTILE
-    page.goto(f"{page.base}/labels/")
-    page.get_by_text("not by people").wait_for()
-    page.locator(".labels tbody tr").nth(2).wait_for()
-    shot(page, "gn")
-    page.select_option("#only", "true")
-    page.get_by_text("1–1 of 1 pair").wait_for()
-    page.locator("#p0").click()
-    page.locator(".judges").get_by_text("judge-model-c").first.wait_for()
-    assert HOSTILE in page.locator(".cv").first.inner_text()
-    assert page.evaluate("window.hacked") is None
-    assert page.locator("main input, main textarea").count() == 0
-    shot(page, "gn-cap")
-    page.click("#back")
-    page.locator("#p0").wait_for()
-    page.click("#t-agree")
-    page.get_by_text("0.75").wait_for()
-    page.get_by_text("Simulated", exact=True).wait_for()
-    shot(page, "gn-dong-thuan")
-
-    page.route("**/labeling/pairs*", lambda route: route.abort())
-    page.reload()
-    page.get_by_text("Cannot reach the recruitment API").wait_for()
-    page.unroute("**/labeling/pairs*")
-    page.click("[data-act=reload]")
-    page.locator("#p0").wait_for()
 
 
 def test_web_eval_reads_report_and_runs(sample_site: Any) -> None:
@@ -146,8 +115,6 @@ def test_web_internal_pages_on_real_api(tab: Any, tmp_path: Path) -> None:
     page = tab
     with serve(tmp_path / "stack") as base:
         root = base.replace("/api/v1", "")
-        page.goto(f"{root}/labels/")
-        page.get_by_text("No labels yet").wait_for()
         page.goto(f"{root}/evaluation/")
         page.locator(".plot").wait_for()
         assert page.locator("#rep").input_value() == "final"

@@ -336,6 +336,8 @@ def test_web_long_lists_strange_text_and_lost_connection(big: Any) -> None:
     page.locator(".cv mark.cur").wait_for()
     assert page.locator(".cv mark.cur").inner_text() == "Dùng Python 🐍 và Docker"
     assert EVIL in page.locator(".cv").inner_text()
+    head = page.locator(".dh").inner_text()
+    assert "Years unknown" in head and "extraction" not in head.casefold()
     assert page.evaluate("window.hacked") is None
     shot(page, "lon-chi-tiet")
 

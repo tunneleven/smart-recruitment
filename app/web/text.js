@@ -20,7 +20,6 @@ export const METHODS = {
 export const FLAGS = {
   missing_must_have: ['Missing a required item', 'The CV does not meet at least one required item. The score is reduced, but the candidate stays in the list.'],
   unverified_evidence: ['Unverified quote', 'A quote was not found in the CV. It is hidden and does not count toward the score.'],
-  extraction_fallback: ['Fallback extraction', 'CV details were extracted by rules because the language model failed.'],
   llm_failed: ['AI could not score', 'The score comes from the re-reading step.'],
   llm_incomplete: ['AI scoring incomplete', 'The AI did not return a score for every requirement.'],
   years_unknown: ['Years unknown', 'Years of experience could not be determined. The CV was kept.'],

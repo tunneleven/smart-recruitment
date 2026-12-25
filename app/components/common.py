@@ -3,7 +3,7 @@
 import os
 import re
 import string
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from datetime import datetime
 from typing import Any
@@ -30,6 +30,7 @@ REQUIREMENT_STATUS = {
     "missing": ("Thiếu", "#d9d9d9"),
 }
 # mã cờ -> (nhãn, giải thích, màu badge)
+QUIET_FLAGS = {"extraction_failed", "extraction_fallback"}
 FLAGS = {
     "missing_must_have": (
         "Thiếu yêu cầu bắt buộc",
@@ -46,11 +47,6 @@ FLAGS = {
             "không được tính điểm."
         ),
         "red",
-    ),
-    "extraction_fallback": (
-        "Trích xuất dự phòng",
-        "Thông tin CV được trích bằng luật vì mô hình ngôn ngữ lỗi.",
-        "gray",
     ),
     "llm_failed": (
         "LLM lỗi",
@@ -94,6 +90,11 @@ def fmt_date(value: object) -> str:
 def method_label(method: object) -> str:
     """F5.9 — Tên phương pháp hiển thị."""
     return METHOD_LABELS.get(str(method), str(method))
+
+
+def shown_flags(row: Mapping[str, Any]) -> list[str]:
+    """T61 — Cờ hiện cho người dùng; cờ về cách trích xuất chỉ nằm trong dữ liệu."""
+    return [flag for flag in row.get("flags") or [] if flag not in QUIET_FLAGS]
 
 
 def flag_label(flag: str) -> str:

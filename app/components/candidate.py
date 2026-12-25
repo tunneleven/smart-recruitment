@@ -18,6 +18,7 @@ from app.components.common import (
     md,
     method_label,
     show_error,
+    shown_flags,
 )
 
 _STAGES = {
@@ -326,7 +327,7 @@ def render_candidate(
     ]
     if stages:
         st.caption("Điểm theo tầng: " + " · ".join(stages))
-    flags = list(result.get("flags") or [])
+    flags = shown_flags(result)
     if flags:
         with st.container(horizontal=True, gap="small"):
             flag_badges(flags)

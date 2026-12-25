@@ -6,7 +6,7 @@
 
 ## 1. Nguyên tắc
 
-- Trang HTML (`app/web/`): Trang chủ, Sàng lọc, Hỏi đáp CV, Gán nhãn, Đánh giá, Quản trị. Streamlit có 5 trang, giữ làm dự phòng.
+- Trang HTML (`app/web/`): Trang chủ, Sàng lọc, Hỏi đáp CV, Đánh giá, Quản trị. Streamlit có 4 trang, giữ làm dự phòng.
 - Dòng cố định ở đầu trang Sàng lọc và Hỏi đáp: **"Kết quả chỉ để tham khảo, quyết định thuộc về nhà tuyển dụng."**
 - Chỉ hiển thị `anon_text`. Nút "Xem thông tin liên hệ" (gọi `deanonymize`) chỉ có ở trang chi tiết ứng viên, có xác nhận và ghi log.
 - Việc chạy lâu (ingestion, sàng lọc M-D, thí nghiệm) gọi endpoint tạo job rồi poll `/jobs/{job_id}` mỗi 2 giây, hiện thanh tiến độ.
@@ -29,7 +29,7 @@ Bố cục theo 5 bước của quy trình 5.1, dạng các khối mở/đóng:
 2. **JD:** chọn JD có sẵn hoặc tạo mới (dán văn bản/tải file) → `POST /jds`, `POST /jds/{id}/analyze`.
 3. **Yêu cầu:** `st.data_editor` với các cột `text, type, priority, weight (1–3), min_years, skill` (selectbox từ từ điển); dòng bị loại do nhạy cảm hiện riêng, nền vàng, kèm lý do; nút "Chốt yêu cầu" → `POST /jds/{id}/lock`, hiện `jd_version`.
 4. **Chạy:** chọn phương pháp (M-A, M-B, M-C, M-D, Tất cả), N (10–50), k (5–N) → `POST /screenings`. Có CV được chọn từ Hỏi đáp thì đầu trang nêu rõ, ẩn N, k và bộ lọc, chấm và hiện đủ các CV đó; có nút bỏ chọn.
-5. **Kết quả:** bảng top k: hạng, `cv_id`, điểm (thanh 0–1), cờ (biểu tượng + tooltip: thiếu yêu cầu bắt buộc, trích dẫn không xác minh, trích xuất fallback, LLM lỗi), kỹ năng khớp/thiếu dạng chip, 👍/👎 (F10.4). Khi chọn "Tất cả": 4 cột cạnh nhau, mỗi cột một phương pháp. Nút xuất CSV (F10.5).
+5. **Kết quả:** bảng top k: hạng, `cv_id`, điểm (thanh 0–1), cờ (biểu tượng + tooltip: thiếu yêu cầu bắt buộc, trích dẫn không xác minh, LLM lỗi), kỹ năng khớp/thiếu dạng chip, 👍/👎 (F10.4). Khi chọn "Tất cả": 4 cột cạnh nhau, mỗi cột một phương pháp. Nút xuất CSV (F10.5).
    - **Chi tiết ứng viên (UC07):** bảng yêu cầu F6.1 (điểm, trạng thái màu: met xanh, mostly_met xanh nhạt, partial vàng, missing xám), trích dẫn có thể bấm để cuộn tới chỗ tô sáng trong CV (F6.5), tóm tắt F6.4, kỹ năng khớp/qua quan hệ/thiếu.
    - **Mở lại kết quả đã lưu (F5.8):** khối riêng ngay trước bước 5, liệt kê lượt đã xong (mới nhất trước; lọc theo phương pháp hoặc JD đang chọn) → `GET /screenings`; mở một lượt thì hiện ở bước 5, không chạy lại model.
    - **So sánh (F6.6):** chọn 2–3 ứng viên → bảng cạnh nhau.
@@ -43,7 +43,7 @@ Bản HTML, CSS, JS không cần bước build, do API phục vụ tại `/scree
 - `?cv_ids=a,b` (tối đa 50) chỉ xếp hạng các CV đó, dùng khi chuyển từ Hỏi đáp sang.
 - Tổng quan kết quả khi chạy cả bốn phương pháp: mỗi hàng một CV, mỗi cột một phương pháp, mỗi ô có hạng, thanh điểm và điểm. Hàng gồm mọi CV vào top k của ít nhất một phương pháp; hạng dưới k vẫn hiện. Bấm tên phương pháp để xếp theo cột đó, bấm ô để mở CV ở phương pháp đó. Trang chi tiết có hạng của CV ở cả bốn phương pháp và đổi được tại chỗ.
 - Thanh điểm dài theo người đứng đầu của chính phương pháp đó (trang nói rõ), vì thang điểm mỗi phương pháp khác nhau; con số bên cạnh là điểm thật. Danh sách của phương pháp M-D có dải ô yêu cầu, cùng thứ tự ở mọi hàng.
-- Kho CV không hiện cờ `extraction_failed`, `extraction_fallback`; cờ vẫn lưu trong dữ liệu.
+- Giao diện không hiện cờ `extraction_failed`, `extraction_fallback` ở kho CV, kết quả và bảng so sánh; cờ vẫn lưu trong dữ liệu.
 - Tải lại trang vẫn giữ JD, lượt đang chạy và kết quả đang xem (`sessionStorage` chỉ chứa mã, không chứa nội dung CV).
 - Trang không tải gì từ bên ngoài. Mọi mục trong menu là trang HTML.
 - Xem thử không cần AI: `python -m app.mock.server` rồi mở `http://127.0.0.1:8600/screening/`.
@@ -70,13 +70,9 @@ Phục vụ tại `/qa/`, cùng cách làm với §2.1; trang Streamlit giữ ng
 - Dưới mỗi câu trả lời có dãy icon: tốt, chưa tốt (F7.12), hỏi lại, sao chép. Hỏi lại thêm câu trả lời mới ở cuối, câu cũ vẫn còn.
 - Lựa chọn dùng chung cho cả cuộc chat: tải CSV hoặc chuyển sang `/screening/?cv_ids=`, tối đa 50 CV mỗi lượt.
 
-## 4. Trang Gán nhãn (`3_Gan_nhan.py`) — UC09, UC10
+## 4. Trang Gán nhãn — UC09, UC10
 
-Theo `specs/labeling.md` F8.2: trang chỉ để xem nhãn do giám khảo LLM tạo (không chấm tay); JD trái, CV phải; nhãn và lý do của A, B, C, nhãn cuối; lọc cặp lệch. Tab "Bất đồng" (F8.5): danh sách cặp A và B lệch nhau, kèm nhãn và lý do của C (nhãn cuối do C quyết, trang không cho chọn tay). Tab "Đồng thuận": kappa A–B và kappa từng giám khảo với D1 (F8.4).
-
-### 4.1. Bản HTML (`/labels/`)
-
-Cùng cách làm với §2.1. Đầu trang ghi rõ nhãn do LLM chấm, không phải người. Danh sách cặp với nhãn A, B, C và nhãn cuối; bấm vào một cặp để xem lý do, model, prompt, ngày chấm cùng JD và CV ẩn danh cạnh nhau. Cặp lệch là một bộ lọc của danh sách thay cho tab riêng. Không có thao tác chấm.
+Đã bỏ khỏi giao diện ngày 25/12/2026 vì việc gán nhãn chưa thực hiện.
 
 ## 5. Trang Đánh giá (`4_Danh_gia.py`) — UC13, UC14
 

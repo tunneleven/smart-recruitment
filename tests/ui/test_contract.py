@@ -211,7 +211,7 @@ def test_ac_ui_1_pages_drive_the_real_api(
     assert best not in html_bodies(page)
 
     monkeypatch.setenv("REPORTS_DIR", str(sample_reports(tmp_path / "reports")))
-    for name in ("pages/3_Gan_nhan.py", "pages/4_Danh_gia.py", "pages/5_Quan_tri.py"):
+    for name in ("pages/4_Danh_gia.py", "pages/5_Quan_tri.py"):
         assert_clean(open_page(name))
 
 

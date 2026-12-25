@@ -19,8 +19,8 @@ Công cụ tạo nhãn mức phù hợp 0–3 cho cặp CV–JD bằng hai giám
 - **AC:** AC8.1.1 Không cặp nào trùng. AC8.1.2 Mỗi JD có ≥ 5 cặp ngẫu nhiên ngoài pool. AC8.1.3 Cùng seed → cùng hàng đợi.
 
 ### F8.2 — Giao diện xem nhãn (P1)
-- Trang Streamlit "Gán nhãn" chỉ để **xem và kiểm tra** nhãn LLM: hai cột JD và CV ẩn danh, nhãn của A, B, C và lý do, nhãn cuối, bộ lọc theo cặp lệch. Không có thao tác chấm tay. Endpoint `/labeling/labels` vẫn nhận nhãn (dùng cho script giám khảo).
-- **AC:** AC8.2.1 Trang hiện đủ nhãn và lý do của cả ba giám khảo cho một cặp fixture. AC8.2.2 Nhãn lưu qua API validate theo `schemas/label.schema.json`, có `model`, `prompt_version`, `judged_at`. AC8.2.3 Smoke `AppTest` của trang qua.
+- Trang xem nhãn đã bỏ khỏi giao diện ngày 25/12/2026 vì việc gán nhãn chưa thực hiện. Endpoint `/labeling/labels` vẫn nhận nhãn (dùng cho script giám khảo).
+- **AC:** AC8.2.2 Nhãn lưu qua API validate theo `schemas/label.schema.json`, có `model`, `prompt_version`, `judged_at`.
 
 ### F8.3 — Gán nhãn kép bằng hai giám khảo LLM (P1)
 - `labeling/judge.py`: gửi mỗi cặp cho giám khảo A và B độc lập bằng `prompts/label_judge_v1.md` (hướng dẫn `docs/LABELING.md` §1–§5 và 3 ví dụ cố định), JSON `{grade, requirement_notes[], reason}`, nhiệt độ 0; **100%** cặp được chấm hai lần (thay cho 30% của thiết kế gốc). Kiểm tra họ model như `docs/LABELING.md` §6 bước 1 trước khi chạy; gọi qua sổ chi phí chung (`docs/LABELING.md` §9), ước tính cả đợt và dừng nếu tổng cộng dồn vượt `LLM_BUDGET_USD`.

@@ -7,7 +7,7 @@ import streamlit as st
 
 from app import client
 from app.client import APIClientError, friendly_message
-from app.components.common import colored_table, fmt_date, show_error
+from app.components.common import colored_table, fmt_date, show_error, shown_flags
 from app.components.jobs import pending_job, start_job
 
 OCR_MESSAGE = "CV dạng ảnh, hệ thống chưa đọc được. Hãy tải bản PDF có chữ hoặc DOCX."
@@ -21,7 +21,6 @@ CV_STATUS = {
 }
 JOB_KEY = "ingest_job"
 _CV_FLAGS = {
-    "extraction_fallback": "Trích xuất dự phòng",
     "anonymization_degraded": "Ẩn danh chỉ bằng luật",
 }
 
@@ -41,7 +40,7 @@ def _note(row: dict[str, Any]) -> str:
         notes.append(f"Đọc từ ảnh bằng OCR, độ tin cậy {confidence:.0f}%")
     if row.get("duplicate_of"):
         notes.append(f"Trùng với {row['duplicate_of']}")
-    notes.extend(_CV_FLAGS.get(flag, str(flag)) for flag in row.get("flags") or [])
+    notes.extend(_CV_FLAGS.get(flag, str(flag)) for flag in shown_flags(row))
     return "; ".join(notes)
 
 

@@ -62,7 +62,7 @@ Nội dung mở rộng so với kế hoạch dự án (dùng cho 1.2):
 | 3.5 Bốn phương pháp xếp hạng | M-A đến M-D, công thức điểm cuối | `reports/final/README.md` §3 |
 | 3.6 Giải thích kết quả | Bảng yêu cầu, xác minh trích dẫn, tóm tắt | `specs/explanation.md` |
 | 3.7 Hỏi đáp trên kho CV | Quét kho CV, LLM xác nhận, chặn câu hỏi nhạy cảm | `specs/rag_qa.md` |
-| 3.8 Giao diện | Trang chủ, Sàng lọc, Hỏi đáp, Gán nhãn, Đánh giá, Quản trị | `specs/ui.md`, ảnh chụp bản tiếng Anh |
+| 3.8 Giao diện | Trang chủ, Sàng lọc, Hỏi đáp, Đánh giá, Quản trị | `specs/ui.md`, ảnh chụp bản tiếng Anh |
 
 Trong 3.3, mỗi bước viết một đoạn ngắn có độ dài tương đương. OCR là một bước của luồng: áp dụng khi PDF không có lớp chữ, chạy trên máy, sau đó CV đi tiếp qua ẩn danh như CV thường.
 
@@ -80,7 +80,7 @@ Trong 3.3, mỗi bước viết một đoạn ngắn có độ dài tương đư
 
 ### KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN (1 trang), TÀI LIỆU THAM KHẢO, PHỤ LỤC
 
-- Hướng phát triển: một đoạn ngắn, theo `docs/DECISIONS.md` §5.
+- Hướng phát triển: fine-tune model trên nguồn dữ liệu lớn sẵn có, rồi các mục còn lại theo `docs/DECISIONS.md` §5.
 - Tài liệu tham khảo: TF-IDF và BM25, RRF, bge-m3, bge-reranker, Qwen3, RAG, nDCG, bộ dữ liệu D1. Mở và kiểm tra từng nguồn trước khi ghi.
 - Phụ lục (ngắn): cài đặt, danh sách API, ví dụ prompt.
 

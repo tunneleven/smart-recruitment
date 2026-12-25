@@ -22,6 +22,7 @@ from app.components.common import (
     md,
     method_label,
     show_error,
+    shown_flags,
 )
 
 _WIDTHS = [0.6, 1.8, 1.8, 2.2, 3, 2.2]
@@ -56,7 +57,7 @@ def _export(run_id: str, method: str) -> None:
 
 
 def _legend(results: list[dict[str, Any]]) -> None:
-    present = sorted({flag for row in results for flag in row.get("flags") or []})
+    present = sorted({flag for row in results for flag in shown_flags(row)})
     if present:
         st.caption(
             "Giải thích cờ: "
@@ -86,8 +87,8 @@ def _ranking_table(
             columns[1].markdown(md(cv_id))
             _score_bar(columns[2], row.get("final_score"))
             with columns[3]:
-                if row.get("flags"):
-                    flag_badges(row["flags"])
+                if flags := shown_flags(row):
+                    flag_badges(flags)
                 else:
                     st.caption("Không có cờ")
             with columns[4]:
@@ -115,7 +116,7 @@ def _side_by_side(runs: list[tuple[str, str, list[dict[str, Any]]]]) -> None:
                 with st.container(border=True):
                     st.markdown(f"**{int(row['rank'])}.** {md(cv_id)}")
                     _score_bar(st, row.get("final_score"))
-                    for flag in row.get("flags") or []:
+                    for flag in shown_flags(row):
                         st.caption(f"Cờ: {flag_label(flag)}")
                     st.button(
                         "Xem chi tiết",
@@ -173,7 +174,7 @@ def comparison_frame(
         line(
             "Cờ",
             [
-                ", ".join(flag_label(flag) for flag in row.get("flags") or []) or "—"
+                ", ".join(flag_label(flag) for flag in shown_flags(row)) or "—"
                 for row in candidates
             ],
         )
