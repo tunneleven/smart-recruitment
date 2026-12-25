@@ -206,7 +206,9 @@ def _from_final(table: str, row: dict[str, str]) -> dict[str, str]:
                 name: _interval(row, name, f"{name}_ci_thap", f"{name}_ci_cao")
                 for name in _FINAL_METRICS
             },
-            "Giây/CV": row.get("giay_moi_cv") or "—",
+            "Giây/CV": (row.get("giay_moi_cv") or "—").replace(
+                "rieng buoc LLM", "riêng bước LLM"
+            ),
             "Token/CV": row.get("token_moi_cv") or "—",
         }
     if table == "significance" and "so_sanh" in row:
