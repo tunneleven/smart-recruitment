@@ -1,0 +1,5 @@
+tap,so_jd,so_cv,so_cap,no_fit,potential_fit,good_fit
+train,205,565,4574,2327,1083,1164
+validation,66,468,1497,780,362,355
+test,77,439,1645,812,473,360
+tong,348,592,7716,3919,1918,1879

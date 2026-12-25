@@ -1,5 +1,7 @@
 # TASKS — Danh sách task cho coding agent
 
+> **Phạm vi bàn giao (25/12/2026):** hệ thống đủ UC01–UC15 và đánh giá bốn phương pháp trên tập validation của D1. Số liệu chính thức: `reports/final/README.md`. Các task còn `[ ]` là hướng phát triển.
+
 Mỗi task vừa một phiên làm việc của agent: một mục tiêu rõ, ít file, có lệnh kiểm tra chứng minh xong. Task xếp theo giai đoạn của `docs/ROADMAP.md`; trong một giai đoạn, làm theo thứ tự ID trừ khi phụ thuộc cho phép làm song song. Không phân theo người.
 
 ## Cách dùng
@@ -262,7 +264,7 @@ Tổng: 85 mục: 65 task agent trong giai đoạn 0–6 (T26 thuộc phần VI)
   - **Nghiệm thu:** test đơn vị với 2 CV mẫu tính đúng recall; trên `data/labels/pii_gold.jsonl` (D02), recall email và SĐT ≥ 95%; recall tên và địa chỉ được in ra để ghi vào báo cáo.
   - **Kiểm tra:** `python eval/pii_recall.py --gold data/labels/pii_gold.jsonl`
 
-- [ ] **T27 — Đưa D1 vào kho CV và chỉ mục** `[model thật]` `[mạng]`
+- [x] **T27 — Đưa D1 vào kho CV và chỉ mục** `[model thật]` `[mạng]`
   - **Mục tiêu:** đường nạp văn bản `ingest_text(cv_id, anon_text, source="public_dataset")` trong pipeline của T23: bỏ F1.1–F1.3 và F1.5–F1.6 (đã làm ở T24), chạy từ F1.4 tới F1.10 và M2 theo cùng máy trạng thái; nạp toàn bộ CV của D1 đã chuẩn bị ở T24. M-B, M-C, M-D và RAG trên D1 đọc chunk và chỉ mục tạo ở đây. Chạy sau Q01 vì bước M2 dùng `LLM_MODEL` đã chốt.
   - **File:** `core/ingestion/pipeline.py` (`ingest_text`), `scripts/ingest_public.py`, `tests/integration/test_ingest_public.py`
   - **Thực hiện:** `specs/ingestion.md` §4–§5, `docs/DATA.md` §3 (D1), Cổng 1

@@ -1,5 +1,7 @@
 # ROADMAP — Lộ trình theo giai đoạn
 
+> **Phạm vi bàn giao (25/12/2026):** hệ thống đủ UC01–UC15 và đánh giá bốn phương pháp trên tập validation của D1. Số liệu chính thức: `reports/final/README.md`. Các mục khác trong file này là kế hoạch ban đầu và hướng phát triển.
+
 Không gắn ngày. Mỗi giai đoạn kết thúc bằng một đầu ra kiểm tra được ("cổng"); chỉ sang giai đoạn sau khi qua cổng, trừ các việc được đánh dấu chạy song song. Làm hết P1 trước; P2, P3 chỉ sau khi có bảng so sánh.
 
 Danh sách task chi tiết cho agent ở `docs/TASKS.md`. Không có bước gán tay hay chấm tay; việc duy nhất của người là quyết định Q01 (xác nhận model local, chọn model giám khảo và bộ sinh, ngân sách API cho cả dự án) và duyệt B11. Agent dừng thêm khi vượt ngân sách, khi Cổng VI không đạt (luật dưới đây) và khi thiếu hạ tầng.

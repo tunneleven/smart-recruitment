@@ -10,9 +10,9 @@ Nhà tuyển dụng phải đọc và đối chiếu thủ công nhiều CV vớ
 
 | Mã | Mục tiêu | Cách kiểm tra |
 |---|---|---|
-| G1 | So sánh 4 phương pháp xếp hạng M-A, M-B, M-C, M-D trên cùng tập test | Bảng chỉ số trong `docs/EVALUATION.md` §6 được sinh tự động |
+| G1 | So sánh 4 phương pháp xếp hạng M-A, M-B, M-C, M-D trên cùng tập validation của D1 | Bảng chỉ số trong `docs/EVALUATION.md` §6 được sinh tự động |
 | G2 | Báo cáo P@5, P@10, nDCG@10, MRR, Recall@N, chi phí và thời gian mỗi CV | F9.2, F9.3 |
-| G3 | Đo độ trung thực của giải thích và độ lệch khi đổi tên/giới tính | F9.4, F9.5 |
+| G3 | Đo độ trung thực của giải thích | F9.4 |
 | G4 | Demo chạy trọn: nhập JD → tải CV → xếp hạng → giải thích → hỏi đáp | Kịch bản demo trong `specs/ui.md` §6 chạy không lỗi |
 
 Không đặt mục tiêu con số chất lượng trước; mọi số lấy từ thực nghiệm.
@@ -30,7 +30,7 @@ Không đặt mục tiêu con số chất lượng trước; mọi số lấy t�
 | Xếp hạng | Truy xuất lai BM25 + embedding, cross-encoder, LLM chấm theo rubric |
 | Giải thích | Kỹ năng khớp, kỹ năng thiếu, trích dẫn nguyên văn từ CV cho mỗi ý |
 | RAG Q&A | Hỏi bằng ngôn ngữ tự nhiên trên kho CV hoặc về một CV đã chọn, trả lời kèm nguồn |
-| Đánh giá | Bộ dữ liệu công khai tiếng Anh có nhãn sẵn là thước đo chính; phần bổ sung làm sau: 225–375 cặp CV–JD tiếng Việt (CV giả lập) do hai giám khảo LLM chấm, có phân xử (không có bước gán tay); chia tập không trùng JD (D4 thêm không trùng CV) |
+| Đánh giá | Bộ dữ liệu công khai D1 tiếng Anh có nhãn sẵn; chia tập không trùng JD; số liệu ở `reports/final/README.md` |
 | Triển khai | Chạy local hoặc một máy có GPU; LLM local (mặc định) hoặc LLM qua API (chỉ dữ liệu đã ẩn danh) |
 
 ### Ngoài phạm vi

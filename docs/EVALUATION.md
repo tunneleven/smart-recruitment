@@ -1,5 +1,7 @@
 # EVALUATION — Thiết kế thí nghiệm
 
+> **Phạm vi bàn giao (25/12/2026):** hệ thống đủ UC01–UC15 và đánh giá bốn phương pháp trên tập validation của D1. Số liệu chính thức: `reports/final/README.md`. File này mô tả phương pháp đo; các bước về tập test và D4 là hướng phát triển.
+
 Kết quả chính của đề tài là một bảng so sánh 4 phương pháp trên cùng tập test, đo cả chất lượng xếp hạng, chi phí và độ tin cậy của giải thích. Phần cài đặt ở `specs/evaluation.md`.
 
 ## 1. Câu hỏi nghiên cứu
