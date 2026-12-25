@@ -1,9 +1,9 @@
-"""UC01–UC08, UC15 — Phục vụ trang Sàng lọc và Hỏi đáp (HTML tĩnh, `app/web/`)."""
+"""UC01–UC08, UC15 — Phục vụ các trang HTML tĩnh trong `app/web/`."""
 
 from pathlib import Path
 
 from fastapi import FastAPI
-from starlette.responses import Response
+from starlette.responses import RedirectResponse, Response
 from starlette.staticfiles import StaticFiles
 from starlette.types import Scope
 
@@ -27,6 +27,12 @@ class _PageFiles(StaticFiles):
 
 
 def mount_web(api: FastAPI) -> None:
-    """UC05, UC08 — Các trang cùng nguồn với API nên không cần CORS."""
+    """UC05, UC08, T60 — Các trang cùng nguồn với API nên không cần CORS."""
+    api.mount("/trang-chu", _PageFiles("trang-chu.html"), name="web_home")
     api.mount("/sang-loc", _PageFiles("index.html"), name="web")
     api.mount("/hoi-dap", _PageFiles("hoi-dap.html"), name="web_qa")
+
+    @api.get("/", include_in_schema=False)
+    def home() -> RedirectResponse:
+        """T60 — Mở địa chỉ gốc thì tới Trang chủ."""
+        return RedirectResponse("/trang-chu/")

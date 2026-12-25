@@ -1,5 +1,5 @@
 // UC01–UC07, UC15 — Trang Sàng lọc: năm bước từ kho CV tới kết quả.
-import { api, message, POLL_MS } from './api.js';
+import { api, ApiError, message, POLL_MS } from './api.js';
 import { $, dialog, download, load, problem, toast } from './shell.js';
 import { clip, CONTACT, CV_FLAGS, CV_STATUS, date, esc, EXCLUDED, FLAGS, fmt, highlight, isScored, LANG, listed, met, METHODS, num, OCR, PRI, quotes, RELATIONS, STATUS, STEPS, TYPES } from './text.js';
 
@@ -391,7 +391,7 @@ const ACT = {
     S.busy = ''; remember(); draw(); if (S.job) followRun();
   },
   saved: () => history(),
-  openrun: v => { const r = S.saved[+v]; $('#dlg').close(); openRun({ run_id: r.run_id, jd_id: r.jd_id, jd_version: r.jd_version, method: r.method, k: r.k, title: r.jd_title || r.jd_id, at: r.started_at, filters: describe(r.filters || {}), selected: r.selected_cvs }); },
+  openrun: v => { const r = S.saved[+v]; $('#dlg').close(); openRun(metaOf(r)); },
   method: v => { S.method = v; S.cmp = []; S.msg = null; draw(); },
   open: v => { S.tab = 'req'; S.req = null; openCandidate(v); },
   list: () => { S.view = 'list'; draw(); const e = document.getElementById(`o-${S.cv}`); if (e) e.focus(); },
@@ -423,6 +423,7 @@ const ACT = {
     try { download(await api.csv(runId()), `${runId()}.csv`); } catch (e) { toast(problem(e)); }
   },
 };
+const metaOf = r => ({ run_id: r.run_id, jd_id: r.jd_id, jd_version: r.jd_version, method: r.method, k: r.k, title: r.jd_title || r.jd_id, at: r.started_at, filters: describe(r.filters || {}), selected: r.selected_cvs });
 let contactTurn = 0;
 const hideContact = () => { contactTurn++; if (S.contact) { S.contact = null; return true; } return false; };
 
@@ -478,17 +479,23 @@ addEventListener('beforeunload', e => { if (S.jd && S.jd.dirty) e.preventDefault
 
 // ---------- khởi động ----------
 let kept = {}; try { kept = JSON.parse(sessionStorage.getItem(KEEP)) || {}; } catch { /* dữ liệu cũ hỏng */ }
-const asked = new URLSearchParams(location.search).get('cv_ids');
+const from = new URLSearchParams(location.search), asked = from.get('cv_ids'), wantRun = from.get('run'), wantJd = from.get('jd');
 S.chosen = (asked ? [...new Set(asked.split(',').filter(Boolean))].slice(0, MAX_CHOSEN) : kept.chosen) || [];
-S.step = asked ? 1 : kept.step || 0;
-// Bỏ tham số để tải lại trang không chọn lại các CV người dùng đã bỏ.
-if (asked) { window.history.replaceState(null, '', location.pathname); remember(); }
+S.step = asked || wantJd !== null ? 1 : from.has('cvs') ? 0 : wantRun ? 4 : from.has('job') ? (kept.job ? 3 : 4) : kept.step || 0;
+if (from.has('cvs')) S.cvFilter = CV_STATUS[from.get('cvs')] ? from.get('cvs') : '';
+if (wantJd === 'new') S.creating = true;
+if (wantRun) S.busy = 'open';
 draw();
 api.skills().then(list => { S.skills = Object.fromEntries(list.map(s => [s.skill_id, s.name])); refresh(2, 3, 4); }, () => {});
 api.health().then(h => { S.llm = h.llm !== 'unavailable'; if (!S.llm && (S.cfg.method === LLM || S.cfg.method === 'all')) S.cfg.method = 'tfidf'; refresh(3); }, () => {});
 api.config().then(c => { S.limits = { mb: c.max_file_mb || S.limits.mb, files: c.max_files_per_upload || S.limits.files }; refresh(0); }, () => {});
 loadCvs(); loadJds();
-if (kept.jd) openJd(kept.jd);
+if (wantJd && wantJd !== 'new') openJd(wantJd); else if (kept.jd && wantJd !== 'new') openJd(kept.jd);
 if (kept.ingest) { S.ingest = { ...kept.ingest, p: 0 }; followIngest(); }
 if (kept.job) { S.job = { ...kept.job, p: 0 }; followRun(); }
-if (kept.run) openRun(kept.run, S.step === 4);
+if (wantRun) {
+  api.runs({}).then(p => { const r = p.items.find(x => x.run_id === wantRun); if (r) return openRun(metaOf(r)); throw new ApiError('screening_not_found'); }).catch(e => { S.busy = ''; say('err', problem(e)); draw(); });
+} else if (kept.run) openRun(kept.run, S.step === 4);
+if (wantRun === '') history();
+// Bỏ tham số để tải lại trang không làm lại việc người dùng đã rời đi.
+if (from.size) { window.history.replaceState(null, '', location.pathname); remember(); }

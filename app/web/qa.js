@@ -223,4 +223,6 @@ if (Array.isArray(kept.turns)) {
   S.turns = kept.turns.map(t => t.phase === 'done' || t.phase === 'lost' ? t : { ...t, phase: 'lost', error: 'Trang đã được tải lại giữa chừng.' });
 }
 draw('now'); loadPeople();
-api.ready().then(n => { S.ready = n; if (!S.turns.length) draw(); }, e => { if (!S.turns.length) toast(problem(e)); });
+const passed = sessionStorage.getItem('hoi-dap-cau');
+if (passed) { sessionStorage.removeItem('hoi-dap-cau'); ask(passed).catch(fail); }
+api.count('indexed').then(n => { S.ready = n; if (!S.turns.length) draw(); }, e => { if (!S.turns.length) toast(problem(e)); });

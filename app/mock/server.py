@@ -78,12 +78,26 @@ def create_app(pause: float = 3.0) -> FastAPI:
     return app
 
 
+def seed() -> None:
+    """T60 — Một JD đã chốt và một lượt đã lưu để Trang chủ không trống."""
+    run = {"jd_id": "jd_1", "jd_version": 1, "method": "hybrid_ce_llm"}
+    for path, body in (
+        ("/jds/jd_1/analyze", None),
+        ("/jds/jd_1/lock", None),
+        ("/screenings", {**run, "N": 20, "k": 10}),
+    ):
+        reply = backend.handle("POST", path, json=body)
+        if not reply.is_success:
+            raise RuntimeError(f"{path}: {reply.status_code}")
+
+
 def main() -> None:
     """T60 — Chỉ mở trên máy này trừ khi đổi `--host`."""
     parser = argparse.ArgumentParser(description="Trang Sàng lọc với dữ liệu mẫu.")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8600)
     args = parser.parse_args()
+    seed()
     uvicorn.run(create_app(), host=args.host, port=args.port, log_level="warning")
 
 

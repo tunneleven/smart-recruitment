@@ -12,6 +12,15 @@
 - Việc chạy lâu (ingestion, sàng lọc M-D, thí nghiệm) gọi endpoint tạo job rồi poll `/jobs/{job_id}` mỗi 2 giây, hiện thanh tiến độ.
 - Giao diện tiếng Việt; dữ liệu (JD, CV) giữ nguyên ngôn ngữ gốc.
 
+### 1.1. Trang chủ bản HTML (`/trang-chu/`, địa chỉ gốc `/` chuyển tới đây)
+
+Cùng cách làm với §2.1; `app/Home.py` giữ nguyên.
+
+- Ô hỏi kho CV (chuyển sang `/hoi-dap/`, câu hỏi không nằm trên địa chỉ trang), lượt đang chạy của tab, các lượt sàng lọc gần đây, JD chưa có lượt nào.
+- Kho CV: số CV sẵn sàng và số CV cần xem lại theo từng lý do, bấm vào là tới danh sách đã lọc.
+- Tình trạng hệ thống (F10.1) nói bằng việc nào chưa làm được, không dùng tên dịch vụ.
+- Một phần tải lỗi thì các phần khác vẫn hiện.
+
 ## 2. Trang Sàng lọc (`app/pages/1_Sang_loc.py`) — UC01–UC07, UC15
 
 Bố cục theo 5 bước của quy trình 5.1, dạng các khối mở/đóng:

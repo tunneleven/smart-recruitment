@@ -14,7 +14,9 @@ from app.mock import backend, server
 WEB = Path(__file__).resolve().parents[2] / "app/web"
 
 
-@pytest.mark.parametrize("path", ["/sang-loc/", "/hoi-dap/", "/hoi-dap"])
+@pytest.mark.parametrize(
+    "path", ["/", "/trang-chu/", "/sang-loc/", "/hoi-dap/", "/hoi-dap"]
+)
 def test_web_page_is_served_with_disclaimer(path: str) -> None:
     page = TestClient(create_app()).get(path)
     assert page.status_code == 200

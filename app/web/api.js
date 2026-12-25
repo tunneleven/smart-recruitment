@@ -91,7 +91,7 @@ export const api = {
   summary: (run, cv) => call('POST', `/screenings/${seg(run)}/candidates/${seg(cv)}/summary`, { timeout: SLOW }),
   compare: (run, cvs) => call('GET', `/screenings/${seg(run)}/compare`, { params: { cv_ids: cvs.join(',') } }),
   feedback: (run, body) => call('POST', `/screenings/${seg(run)}/feedback`, { json: body }),
-  ready: async () => (await call('GET', '/cvs', { params: { status: 'indexed', limit: 1 } })).total,
+  count: async status => (await call('GET', '/cvs', { params: { status, limit: 1 } })).total,
   askSteps,
   askPerson: (cv, question) => call('POST', `/qa/cvs/${seg(cv)}`, { json: { question }, timeout: SLOW }),
   csv: async run => (await send('GET', `/screenings/${seg(run)}/export`, { timeout: 60_000 })).blob(),
